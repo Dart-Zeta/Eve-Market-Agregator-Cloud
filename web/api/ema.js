@@ -31,10 +31,22 @@ async function read(path){
  requireOk(r.statusCode===200&&r.blob.etag,503)
  return {data:open(path,await new Response(r.stream).text()),etag:r.blob.etag}
 }
+function storageKind(e){
+ const name=e.constructor?.name||''
+ const message=String(e.message)
+ if(/precondition|etag|if.match/i.test(name+message))return 'conflict'
+ if(/rate.limit|too many requests/i.test(name+message))return 'rate'
+ if(/timeout|aborted/i.test(name+message))return 'timeout'
+ if(/too large|too big|size limit/i.test(name+message))return 'size'
+ if(/overwrite|already exists/i.test(message))return 'exists'
+ if(/^[A-Za-z]+Error$/.test(name))return name
+ return 'write'
+}
 async function write(path,data,etag){
  try{return await putRecord(path,data,etag)}
  catch(e){
-  const kind=e.name==='BlobPreconditionFailedError'?'conflict':e.name==='BlobRequestAbortedError'?'timeout':'write'
+  const kind=storageKind(e)
+  console.warn('EMA blob',kind,etag?'update':'create')
   throw Object.assign(new Error('Storage'),{reason:'storage_'+kind})
  }
 }
@@ -243,12 +255,30 @@ export default async function handler(req,res){
      await write(testPath,{stage:3},updated)
     }catch(e){return res.status(503).json({ready:false,storage:e.reason||'cas'})}
    }
+   const large='health/market-v1'
+   let step='init'
+   try{
+    let obj=await read(large)
+    if(!obj){
+     await write(large,{stage:1})
+     obj=await read(large)
+    }
+    if(obj.data.stage===1){
+     step='rows'
+     const rows=Array.from({length:25000},(_,i)=>({mode:'trades',ref:String(i),character:1,date:new Date(1700000000000+i*5000).toISOString(),buy:i%2===0,type:i%150,location:60003760,total:i+1,left:0,price:i*2.35}))
+     const tag=await write(large,{stage:2,rows},obj.etag)
+     step='check'
+     requireOk((await read(large)).data.rows.length===25000)
+     step='reduce'
+     await write(large,{stage:3},tag)
+    }else if(obj.data.stage===2)await write(large,{stage:3},obj.etag)
+   }catch(e){return res.status(503).json({step,error:e.reason||storageKind(e)})}
    const start=await dispatch('start',{lang:'fr'},'')
    const request=new URL(start.url)
    requireOk(request.searchParams.get('redirect_uri')===origin+'/callback'&&request.searchParams.get('client_id')===client)
    const keys=await fetch(login+'/oauth/jwks',{redirect:'error',signal:AbortSignal.timeout(7000)})
    if(!keys.ok||!(await keys.json()).keys.some(k=>k.kty==='RSA'))return res.status(503).json({ready:false,ccp:'unavailable'})
-   return res.json({ready:true,callback:origin+'/callback',storage:'private',sso:'PKCE',ccpKeys:true,conditional:(await read(testPath))?.data.stage===3,scopes})
+   return res.json({ready:true,callback:origin+'/callback',storage:'private',sso:'PKCE',marketProbe:true,ccpKeys:true,conditional:(await read(testPath))?.data.stage===3,scopes})
   }catch{return res.status(503).json({ready:false,storage:'unavailable'})}
  }
  try{
