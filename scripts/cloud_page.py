@@ -33,4 +33,11 @@ page=page.replace("if(!r.ok)throw Error(action==='finish'?invalid:r.status===400
 page=page.replace("const key=reasons[d.error]||","const key=d.error.startsWith('esi_')?'Échec ESI. Dernières données conservées.':d.error.startsWith('storage_')?'Enregistrement du profil impossible. Réessayez.':reasons[d.error]||")
 page=page.replace("if(d.error){","if(d.error){")
 page=page.replace("+(e.reason?' ['+e.reason+']':'')", "+' ['+(e.reason||'interface_'+e.name)+']'")
+page=page.replace("const reasons={","const reasons={account_name:'Nom de compte déjà utilisé.',link_changed:'Le rattachement a changé. Relancez l’ajout.',")
+page=page.replace("if(!confirm(t('Confirmer le rattachement')", """if(d.reuse&&!confirm(t('Ce compte existe déjà. Y ajouter le personnage ?')+'\\n'+d.name+' → '+d.label))return
+  if(d.external){
+   if(!confirm(d.name+' → '+d.label+'\\n\\n'+t('Ce personnage a déjà un profil. Synchroniser ses données ici sans fusionner les profils ? La connexion avec ce personnage continuera d’ouvrir son profil initial.')))return
+  }else if(!confirm(t('Confirmer le rattachement')""")
+page=page.replace("api('confirm',{ticket:d.ticket})","api('confirm',{ticket:d.ticket,syncOnly:!!d.external})")
+page=page.replace("if(!callback){if(token)await api('profile');return}","if(!callback){if(token)await api('profile');return}")
 (root/'web/index.html').write_text(page,encoding='utf8')

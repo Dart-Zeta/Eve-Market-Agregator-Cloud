@@ -185,25 +185,34 @@ async function dispatch(action,p,token){
    const {access,...c}=await exchange({grant_type:'authorization_code',code:p.code,code_verifier:pending.verifier})
    info={c,...pending,until:Date.now()+180000}
    if(token){
-    const target=d.accounts.find(a=>a.id===info.account||a.characters.some(x=>x.cid===c.cid&&x.owner===c.owner))
-    return {ticket:seal('confirm',info),name:c.name,label:target?.label||info.title}
+    const existing=d.accounts.find(a=>a.characters.some(x=>x.cid===c.cid&&x.owner===c.owner))
+    const target=existing||d.accounts.find(a=>a.id===info.account||a.label===info.title)
+    const reuse=!!target&&!existing&&info.account===null
+    if(target)info.account=target.id
+    const mapping=await read(indexPath(c))
+    info.external=!!mapping&&mapping.data.uid!==uid
+    info.destination=target?.label||info.title
+    return {ticket:seal('confirm',info),name:c.name,label:info.destination,external:info.external,reuse}
    }
   }else{
    requireOk(token,403);info=open('confirm',p.ticket);requireOk(info.bind===hash(token),403)
   }
   const c=info.c,path=indexPath(c),index=await read(path)
   if(index){
-   if(token)requireOk(index.data.uid===uid,409)
-   else await load(index.data.uid)
-  }else if(!token){
+   if(!token)await load(index.data.uid)
+   else if((index.data.uid!==uid)!==!!info.external)return {error:'link_changed'}
+  }else if(token&&info.external)return {error:'link_changed'}
+  else if(!token){
    uid=id();d={accounts:[],lang:info.lang,sessions:{},next:1}
   }
+  if(token&&info.external&&p.syncOnly!==true)return {error:'link_changed'}
+  if(token&&info.account!=null&&!d.accounts.some(a=>a.id===info.account&&a.label===info.destination))return {error:'link_changed'}
   let person=chars(d).find(x=>x.cid===c.cid&&x.owner===c.owner)
   if(!person){
    let a=d.accounts.find(x=>x.id===info.account)
    if(!a){
     const name=info.title||c.name
-    requireOk(!d.accounts.some(x=>x.label===name),409)
+    if(d.accounts.some(x=>x.label===name))return {error:'account_name'}
     a={label:name,id:d.next++,characters:[]};d.accounts.push(a)
    }
    person={id:d.next++};a.characters.push(person)
@@ -228,7 +237,7 @@ async function dispatch(action,p,token){
  if(action==='language'){d.lang=language(p.lang);await save()}
  else if(action==='rename'){
   const a=d.accounts.find(x=>x.id===p.account);requireOk(a)
-  const name=label(p.label);requireOk(!d.accounts.some(x=>x!==a&&x.label===name),409)
+  const name=label(p.label);if(d.accounts.some(x=>x!==a&&x.label===name))return {error:'account_name'}
   a.label=name;await save()
  }else if(action==='orders')return orders(d,p.offset??0)
  else if(action==='sync'||action==='closed'){

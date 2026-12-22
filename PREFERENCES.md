@@ -33,3 +33,4 @@ Vercel est la cible du premier déploiement demandé. Aucun achat. Conserver la 
 Le domaine de production est eve-market-aggregator-cloud.vercel.app. Réserver la configuration CCP aux variables Vercel. Conserver la démonstration à part et ne jamais envoyer les données des joueurs dans Git.
 En cas d’erreur de synchronisation, distinguer les étapes sans consigner les données du joueur ni ses autorisations.
 En cas de conflit, préserver la version déjà enregistrée et ne jamais forcer un écrasement.
+Pour un personnage déjà associé à un autre profil, autoriser uniquement une synchronisation indépendante après consentement CCP et confirmation explicite. Ne pas fusionner les profils.
