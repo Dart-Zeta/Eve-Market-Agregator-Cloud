@@ -122,10 +122,11 @@ async function dispatch(action,p,token){
    d.sessions=Object.fromEntries(Object.entries(d.sessions).filter(([,v])=>v>Date.now()).slice(-15))
    d.sessions[hash(token)]=until
   }
-  if(!index&&etag)await write(path,{uid})
+  const firstLogin=!index&&!etag
+  if(!index&&!firstLogin)await write(path,{uid})
   await save()
   if(!index&&!etag)throw Error('Storage')
-  if(!index&&!info.account&&!info.title)await write(path,{uid})
+  if(firstLogin)await write(path,{uid})
   return {...profile(d,current),token,added:person.id}
  }
  requireOk(token,403)
@@ -208,8 +209,19 @@ export default async function handler(req,res){
  if(req.method==='GET'&&req.query.action==='health'){
   if(!ready)return res.status(503).json({ready:false})
   try{
-   await read('health/probe')
-   return res.json({ready:true,callback:origin+'/callback',storage:'private',sso:'PKCE'})
+   const path='health/probe-v1'
+   let check=await read(path)
+   if(!check){
+    try{await write(path,{ok:true})}catch{}
+    check=await read(path)
+   }
+   requireOk(check?.data.ok===true,503)
+   const start=await dispatch('start',{lang:'fr'},'')
+   const request=new URL(start.url)
+   requireOk(request.searchParams.get('redirect_uri')===origin+'/callback'&&request.searchParams.get('client_id')===client)
+   const keys=await fetch(login+'/oauth/jwks',{redirect:'error',signal:AbortSignal.timeout(7000)})
+   if(!keys.ok||!(await keys.json()).keys.some(k=>k.kty==='RSA'))return res.status(503).json({ready:false,ccp:'unavailable'})
+   return res.json({ready:true,callback:origin+'/callback',storage:'private',sso:'PKCE',ccpKeys:true,scopes})
   }catch{return res.status(503).json({ready:false,storage:'unavailable'})}
  }
  try{
