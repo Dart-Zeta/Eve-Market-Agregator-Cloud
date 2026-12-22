@@ -70,7 +70,7 @@ Cles-Cloud.cmd crée `cles-cloud.env` avec la nouvelle clé, le secret quotidien
 1. Se connecter avec un personnage administrateur, puis ouvrir Administration.
 2. Si la nouvelle clé est active, choisir Appliquer la nouvelle clé. L’opération peut être répétée.
 3. Télécharger la sauvegarde chiffrée et la conserver ailleurs que sur Vercel.
-4. Contrôler le fichier avec `node scripts/sauvegarde_cloud.mjs SAUVEGARDE.json cles-cloud.env`. L’option `--restaurer` remet les fichiers absents sans remplacer ceux qui existent.
+4. Contrôler le fichier : ouvrir `Verifier-Sauvegarde.html` dans le navigateur et choisir la sauvegarde puis `cles-cloud.env`. Rien n’est envoyé. Avec Node.js : `node scripts/sauvegarde_cloud.mjs SAUVEGARDE.json cles-cloud.env`, dont l’option `--restaurer` remet les fichiers absents sans remplacer ceux qui existent.
 
 Chaque joueur peut aussi exporter ses données depuis Comptes EVE et restaurer les transactions et ordres clôturés de ses personnages autorisés. Avec PostgreSQL, la sauvegarde de cette page contient aussi la base, dans le même format chiffré : le contrôle et la restauration vers Blob ne changent pas.
 

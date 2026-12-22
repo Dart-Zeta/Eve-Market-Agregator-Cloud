@@ -1,10 +1,11 @@
 """Browser checks on the local demonstration site. Requires playwright and Chrome (EMA_CHROME for its path)."""
-import json,os,subprocess,sys,time
+import json,os,secrets,subprocess,sys,time
 from pathlib import Path
 from urllib.parse import urlparse,parse_qs
 from playwright.sync_api import sync_playwright
 root=Path(__file__).resolve().parents[1];site='http://localhost:4173';shots=os.environ.get('EMA_SHOTS')
-server=subprocess.Popen(['node','--import','./tests/hooks.mjs','tests/server.mjs'],cwd=root,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,env={**os.environ,'EMA_ORIGIN':site})
+key=secrets.token_hex(32)
+server=subprocess.Popen(['node','--import','./tests/hooks.mjs','tests/server.mjs'],cwd=root,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,env={**os.environ,'EMA_ORIGIN':site,'EMA_DATA_KEY':key})
 errors=[];pilot='a'
 def ok(name,value):
     print('OK' if value else 'ECHEC',name,flush=True)
@@ -48,6 +49,12 @@ try:
         g.click('#admin');g.wait_for_selector('#tools:not([hidden])');ok('administration','Joueurs' in g.inner_text('#totals'));shot('administration')
         with g.expect_download() as d:g.click('#backup')
         ok('sauvegarde chiffree',json.loads(Path(d.value.path()).read_text())['format']=='ema-backup-1' and 'accounts' not in Path(d.value.path()).read_text())
+        v=c.new_page();v.goto((root/'Verifier-Sauvegarde.html').as_uri())
+        def verify(k):
+            v.set_input_files('#backup',d.value.path());v.set_input_files('#key',{'name':'cles-cloud.env','mimeType':'text/plain','buffer':('EMA_DATA_KEY_V2='+k+'\r\nCRON_SECRET=x\r\n').encode()})
+            v.click('#go');v.wait_for_function("()=>document.getElementById('result').className");return v.get_attribute('#result','class')
+        ok('verificateur hors ligne',verify(key)=='good' and 'Ana' in v.inner_text('#people'));shots and v.screenshot(path=shots+'/verificateur.png')
+        ok('verificateur mauvaise cle',verify('0'*64)=='bad' and not v.is_visible('#people'));v.close()
         g.goto(site);g.wait_for_selector('#lines tr');settle();g.set_viewport_size({'width':375,'height':812});g.click('[data-mode=trades]');shot('mobile')
         ok('mobile sans debordement',g.evaluate("document.documentElement.scrollWidth<=innerWidth && document.querySelector('.gridWrap').scrollWidth<=document.querySelector('.gridWrap').clientWidth+1"))
         g.click('#switch');g.click('#remove');g.click('#dialogOk');settle();ok('suppression',g.is_visible('#sso'))

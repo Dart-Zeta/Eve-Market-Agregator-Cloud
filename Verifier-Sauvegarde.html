@@ -1,0 +1,53 @@
+<!doctype html><html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>EMA Cloud · Vérifier une sauvegarde</title>
+<!-- Works offline. The policy below blocks every network connection, so the key cannot leave this computer. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'">
+<style>body{font:16px/1.5 system-ui,sans-serif;max-width:720px;margin:40px auto;padding:0 16px;color:#1b2430;background:#fff}label{display:block;margin:16px 0;font-weight:600}input{display:block;margin-top:6px;font:inherit}button{font:inherit;padding:8px 16px}table{border-collapse:collapse;width:100%;margin-top:12px}th,td{text-align:left;padding:6px 8px;border-bottom:1px solid #ccd3dc}#result{font-weight:600;margin-top:20px}.bad{color:#a11818}.good{color:#17632f}</style>
+<h1>Vérifier une sauvegarde</h1>
+<p>Tout se passe sur cet ordinateur : cette page n’envoie rien et ne modifie rien.</p>
+<label>1. La sauvegarde (ema-sauvegarde-….json)<input type="file" id="backup" accept=".json"></label>
+<label>2. Le fichier de clé (cles-cloud.env)<input type="file" id="key"></label>
+<button id="go">Vérifier</button>
+<p id="result" role="status"></p><table id="people" hidden><thead><tr><th>Personnage</th><th>Ordres ouverts</th><th>Ordres clôturés</th><th>Transactions</th></tr></thead><tbody></tbody></table>
+<script>
+const $=id=>document.getElementById(id),say=(text,kind)=>{$('result').textContent=text;$('result').className=kind||''}
+const bytes=s=>Uint8Array.from(atob(s.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0))
+const unzip=async s=>JSON.parse(await new Response(new Blob([bytes(s)]).stream().pipeThrough(new DecompressionStream('gzip'))).text())
+async function open(keys,path,value){
+ const b=bytes(value)
+ for(const key of keys)try{
+  const d=await crypto.subtle.decrypt({name:'AES-GCM',iv:b.slice(0,12),additionalData:new TextEncoder().encode(path)},key,b.slice(12))
+  return JSON.parse(new TextDecoder().decode(d))
+ }catch{}
+ return null
+}
+$('go').onclick=async()=>{
+ $('people').hidden=true;const body=$('people').tBodies[0];body.replaceChildren()
+ const [file]=$('backup').files,[env]=$('key').files
+ if(!file||!env)return say('Choisissez les deux fichiers.','bad')
+ say('Vérification…')
+ try{
+  const backup=JSON.parse(await file.text()),found=[...(await env.text()).matchAll(/^EMA_DATA_KEY(?:_V2)?=["']?([0-9a-f]{64})["']?\s*$/gim)]
+  if(backup.format!=='ema-backup-1')return say('Ce fichier n’est pas une sauvegarde EMA Cloud.','bad')
+  if(!found.length)return say('Aucune clé trouvée dans le deuxième fichier.','bad')
+  const keys=await Promise.all(found.map(m=>crypto.subtle.importKey('raw',Uint8Array.from(m[1].match(/../g),x=>parseInt(x,16)),'AES-GCM',false,['decrypt'])))
+  let bad=0,players=0
+  for(const [path,value] of backup.files){
+   const data=await open(keys,path,value)
+   if(!data){bad++;continue}
+   if(!data.accounts)continue
+   players++
+   for(const c of data.accounts.flatMap(a=>a.characters)){
+    const rows=c.packed?await unzip(c.packed):c.rows||[],tr=body.insertRow()
+    if(c.packedFees)await unzip(c.packedFees)
+    if(c.packedStock)await unzip(c.packedStock)
+    for(const v of [c.name,...['open','closed','trades'].map(m=>rows.filter(r=>r.mode===m).length)])tr.insertCell().textContent=v
+   }
+  }
+  const date=new Date(backup.date).toLocaleString('fr')
+  $('people').hidden=!body.rows.length
+  if(bad)say(bad+' fichier(s) sur '+backup.files.length+' illisible(s) avec cette clé. Sauvegarde du '+date+'.','bad')
+  else if(!players)say('Fichiers lisibles, mais aucun profil de joueur dans cette sauvegarde.','bad')
+  else say('Sauvegarde valide : '+backup.files.length+' fichiers sur '+backup.files.length+' lisibles, '+players+' profil(s). Date : '+date+'.','good')
+ }catch{say('Fichier endommagé ou navigateur trop ancien.','bad')}
+}
+</script></html>
