@@ -1,6 +1,6 @@
 import pg from 'pg'
 import {open,seal,hash,requireOk,fail,chars,identityOf} from './util.js'
-import {mergeMeta,visible} from './rows.js'
+import {mergeMeta,visible,past,forgetHistory} from './rows.js'
 import {blobStore,backupPage,pack} from './blobstore.js'
 
 // One line per order and transaction. Names, CCP identifiers, tokens and sessions stay encrypted in doc.
@@ -175,6 +175,22 @@ export function pgStore(connectionString){
    const {rows}=await tx(q=>q('select distinct on(k) h,uid from ema_identities order by k,h'))
    for(const r of rows){let uid;try{uid=open('identity/'+r.h,r.uid).uid}catch{continue}yield uid}
   },
+  // ref designates one profile for resetHistory. It never leaves the server unsealed.
+  players:cursor=>tx(async q=>{
+   const r=await q('select k,doc,(select count(*)::int from ema_rows r where r.k=p.k and mode=any($2)) lines from ema_profiles p where k>$1 order by k limit 50',[String(cursor||''),past])
+   const items=[];let unreadable=0
+   for(const x of r.rows)try{items.push({ref:x.k,d:open(purpose(x.k),x.doc),lines:x.lines})}catch{unreadable++}
+   return {items,unreadable,next:r.rowCount===50?r.rows.at(-1).k:null}
+  }),
+  resetHistory:k=>tx(async q=>{
+   const r=await q('select doc from ema_profiles where k=$1 for update',[k])
+   requireOk(r.rowCount)
+   const d=open(purpose(k),r.rows[0].doc)
+   forgetHistory(d)
+   await q('delete from ema_rows where k=$1 and mode=any($2)',[k,past])
+   await q('delete from ema_fees where k=$1',[k])
+   await save(q,k,d)
+  }),
   stats:()=>tx(async q=>{
    const one=async s=>(await q(s)).rows[0]
    return {...await one('select count(*)::int players from ema_profiles'),...await one('select count(*)::int characters from ema_identities'),...await one('select count(*)::int lines from ema_rows'),

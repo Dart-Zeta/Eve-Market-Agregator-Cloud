@@ -44,7 +44,7 @@ La version Web est indépendante des programmes Windows décrits plus haut. Raci
 | Dossier ou fichier | Rôle |
 | --- | --- |
 | web/index.html, app.js, app.css | Page joueur, à modifier directement |
-| web/admin.html, admin.js | Administration, sans donnée commerciale |
+| web/admin.html, admin.js | Administration : Comptes connectés et Système, sans ordre, prix ni solde |
 | web/texts.js | Textes générés par `python scripts/web_texts.py` depuis player.tsv, scripts/preview.tsv et web.tsv |
 | web/api/ema.js, web/api/cron.js | Points d’entrée du serveur |
 | web/lib | Connexion CCP, lectures ESI, règles, stockages Blob et PostgreSQL |
@@ -67,7 +67,7 @@ Cles-Cloud.cmd crée `cles-cloud.env` avec la nouvelle clé, le secret quotidien
 
 ## Sauvegarder et restaurer
 
-1. Se connecter avec un personnage administrateur, puis ouvrir Administration.
+1. Se connecter avec un personnage administrateur, puis ouvrir Administration et le menu Système.
 2. Si la nouvelle clé est active, choisir Appliquer la nouvelle clé. L’opération peut être répétée.
 3. Télécharger la sauvegarde chiffrée et la conserver ailleurs que sur Vercel.
 4. Contrôler le fichier : ouvrir `Verifier-Sauvegarde.html` dans le navigateur et choisir la sauvegarde puis `cles-cloud.env`. Rien n’est envoyé. Avec Node.js : `node scripts/sauvegarde_cloud.mjs SAUVEGARDE.json cles-cloud.env`, dont l’option `--restaurer` remet les fichiers absents sans remplacer ceux qui existent.

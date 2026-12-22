@@ -68,7 +68,6 @@ body.connected main{display:block;margin:0 auto}
 #totals div{padding:10px 16px;border:1px solid #2e435e;border-radius:10px;background:#0b1525}
 #totals span{font-size:13px}#totals b{display:block;font-size:19px;font-variant-numeric:tabular-nums}
 #data button,.pilot button{width:auto;display:inline-block}.pilot button{margin-right:8px!important;padding:6px 12px}
-#admin{padding:6px 12px}
 footer{max-width:1580px;margin:auto;padding:10px 5% 30px;font-size:12px}footer p{font-size:12px;max-width:900px;color:#8da6c1}
 button.link{display:inline;width:auto;background:none!important;border:0;padding:0;color:#7de0fc!important;text-decoration:underline;font-weight:400}
 dialog{max-width:min(620px,94vw);border:1px solid #405371;border-radius:14px;background:#101b2c;color:#edf6ff;padding:24px}
@@ -84,3 +83,23 @@ dialog .row{justify-content:flex-end;margin-top:18px}
 #adminMain{display:block}#adminMain #tools{justify-content:flex-start;margin-top:18px}#adminMain #tools button{padding:10px 16px}#events{margin-top:24px}
 .connected #scopeLeft{justify-content:flex-start}
 @media(max-width:560px){#totals{grid-template-columns:1fr 1fr;gap:8px}#totals div{padding:8px 10px}#totals b{font-size:15px;overflow-wrap:anywhere}}
+/* Left menu, shared by the player page and the administration */
+.connected section:has(>.shell:not([hidden])){padding:0}
+.shell:not([hidden]){display:grid;grid-template-columns:220px minmax(0,1fr)}
+.shell .content{padding:clamp(12px,2.1vw,30px);min-width:0}
+.menu{border-right:1px solid #28384d;padding:22px 12px;display:flex;flex-direction:column;gap:6px}
+#profile .menu button,.menu button,.menu a{display:block;width:100%;margin:0;padding:11px 14px;border:1px solid transparent;border-radius:8px;background:transparent;color:#aec4df;font-size:15px;font-weight:600;line-height:1.4;text-align:left;text-decoration:none}
+#profile .menu a[hidden],.menu a[hidden]{display:none}
+.menu button:hover,.menu a:hover{background:#13243a!important}
+#profile .menu [aria-current],.menu [aria-current]{background:#18374a;border-color:#42758e;color:#a0edff}
+.menu :focus-visible{outline:2px solid #7de0fc;outline-offset:2px}
+.connected .shell:not([hidden])~#status{margin:0;padding:12px clamp(12px,2.1vw,30px);border-radius:0 0 18px 18px}
+.connected .shell:not([hidden])~#status:not(:empty){border-top:1px solid #28384d}
+#players article:first-child{margin-top:0;border-top:0}
+#players .facts{display:flex;flex-wrap:wrap;gap:4px 26px;margin:6px 0 0;font-size:14px}#players .facts b{color:#edf6ff}
+#players button{width:auto;margin:0;padding:7px 12px;font-size:14px}
+@media(max-width:740px){
+ .shell:not([hidden]){grid-template-columns:minmax(0,1fr)}
+ .menu{flex-direction:row;flex-wrap:wrap;border-right:0;border-bottom:1px solid #28384d;padding:10px}
+ #profile .menu button,.menu button,.menu a{width:auto;padding:8px 12px;font-size:14px}
+}

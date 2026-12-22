@@ -1,3 +1,17 @@
+// What an administrator can erase: executions, closed orders and fees. Open orders, assets and balances stay.
+export const past=['closed','trades']
+export function forgetHistory(d){
+ const at=Date.now()
+ for(const a of d.accounts)for(const c of a.characters){
+  if(c.rows)c.rows=c.rows.filter(r=>!past.includes(r.mode))
+  delete c.fees
+  // No ETag or expiry: the next update asks CCP for everything it still holds.
+  // The date stops a request already running from bringing the old ETag back.
+  c.esi={...c.esi}
+  for(const r of ['orders/history','wallet/transactions','wallet/journal'])c.esi[r]={at}
+ }
+ d.reset=at
+}
 // Merge rules shared by both storage engines.
 // c.rows: open, closed and trades. c.fees: market fees and taxes. c.stock: [type, location, quantity].
 export const visible=r=>r.mode!=='closed'||r.left<r.total

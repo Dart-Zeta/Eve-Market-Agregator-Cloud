@@ -113,6 +113,8 @@ export async function dispatch(action,p,token){
    if(r.error)throw fail(r.error)
    added=current=r.added
    session_??=seal('session',{uid,current,until})
+   // Counted once, even when a write is confirmed late and runs again.
+   if(!x.sessions[hash(session_)]){x.signins=(x.signins||0)+1;x.signinsFrom??=Date.now()}
    x.sessions=Object.fromEntries(Object.entries(x.sessions).filter(([,v])=>v>Date.now()).slice(-15))
    x.sessions[hash(session_)]=until
    x.seen=Date.now()
@@ -185,6 +187,19 @@ export async function dispatch(action,p,token){
  if(action.startsWith('admin-')){
   requireOk(admins.has(chars(d).find(c=>c.id===current)?.cid),403)
   if(action==='admin-status')return {...await store.stats(),storage:store.kind,keys:keyState,cron:!!cronSecret,region:process.env.VERCEL_REGION||'',commit:(process.env.VERCEL_GIT_COMMIT_SHA||'').slice(0,7)}
+  if(action==='admin-players'){
+   // Names and visits only: no order, price, balance or token.
+   const {items,unreadable,next}=await store.players(p.cursor)
+   return {unreadable,next,players:items.map(({ref,d,lines})=>({ref:seal('admin-player',{ref,until:Date.now()+3600000}),lines,signins:d.signins||0,signinsFrom:d.signinsFrom||null,seen:d.seen||null,reset:d.reset||null,
+    sessions:Object.values(d.sessions).filter(v=>v>Date.now()).length,
+    accounts:d.accounts.map(a=>({label:a.label,characters:a.characters.map(({cid,name,synced,status})=>({cid,name,synced:synced||null,status:status||''}))}))}))}
+  }
+  if(action==='admin-reset'){
+   requireOk(p.confirm===true&&typeof p.ref==='string')
+   await store.resetHistory(open('admin-player',p.ref).ref)
+   console.log('EMA admin history reset')
+   return {done:true}
+  }
   if(action==='admin-backup')return store.backup(p.cursor)
   if(action==='admin-reseal'){
    requireOk(keyState.v2==='active')

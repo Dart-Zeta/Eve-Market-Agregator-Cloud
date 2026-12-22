@@ -7,9 +7,15 @@
 <p><span data-i="Stocks"></span> · <span data-i="Achats"></span> · <span data-i="Ventes"></span> · <span data-i="Portefeuille"></span></p></aside>
 <section>
 <div id="login" hidden><h2 data-i="Comptes EVE"></h2><button id="sso" data-i="Connexion avec EVE Online"></button><p><a href="/demo.html" data-i="Exemple"></a></p></div>
-<div id="profile" hidden>
+<div id="profile" class="shell" hidden>
+<nav class="menu" id="menu">
+<button id="goOrders" data-i="Ordres de marché"></button>
+<a id="admin" href="/admin.html" data-i="Administration" hidden></a>
+<button id="goAccounts" data-i="Comptes EVE"></button>
+</nav>
+<div class="content">
 <div class="row head"><h2 id="screenTitle"></h2>
-<div class="row"><a id="admin" href="/admin.html" data-i="Administration" hidden></a><button id="switch" class="secondary"></button><button class="secondary" id="logout" data-i="Se déconnecter"></button></div></div>
+<div class="row"><button class="secondary" id="logout" data-i="Se déconnecter"></button></div></div>
 <div class="row scope">
 <div class="row" id="scopeLeft"><select id="accounts"></select><select id="characters"></select></div>
 <button id="sync" data-i="Tout mettre à jour"></button>
@@ -59,6 +65,7 @@
 <article><h3 data-i="Mes données"></h3><div class="row" id="data">
 <button class="secondary" id="export" data-i="Exporter mes données"></button><button class="secondary" id="restore" data-i="Restaurer un export"></button><input id="restoreFile" type="file" accept=".json,application/json" hidden>
 <button class="secondary" id="logoutAll" data-i="Déconnecter tous les appareils"></button><button class="danger" id="remove" data-i="Supprimer mon compte"></button></div></article>
+</div>
 </div>
 </div><p role="status" id="status"></p></section></main>
 <footer><button class="link" id="privacy" data-i="Confidentialité"></button>

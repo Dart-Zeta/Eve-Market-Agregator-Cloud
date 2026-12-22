@@ -3,7 +3,7 @@ import {gzipSync,gunzipSync} from 'node:zlib'
 import {get,put,head,del,list} from '@vercel/blob'
 import {keys} from './config.js'
 import {open,openWith,seal,hash,requireOk,fail,wait,chars,identityOf} from './util.js'
-import {mergeMeta,mergeRows,visible} from './rows.js'
+import {mergeMeta,mergeRows,visible,past,forgetHistory} from './rows.js'
 
 const profilePath=uid=>'v2/'+hash(uid)+'.bin'
 const legacyPath=uid=>'profiles/'+uid
@@ -135,6 +135,17 @@ export const blobStore={
    if(o&&!seen.has(o.data.uid)){seen.add(o.data.uid);yield o.data.uid}
   }
  },
+ // ref designates one profile for resetHistory. It never leaves the server unsealed.
+ async players(cursor){
+  const all=[],items=[],start=Number(cursor||0);let unreadable=0
+  requireOk(Number.isSafeInteger(start)&&start>=0)
+  for await(const uid of this.profiles())all.push(uid)
+  for(const uid of all.slice(start,start+20)){
+   try{const d=await load(uid);items.push({ref:uid,d,lines:chars(d).flatMap(c=>c.rows||[]).filter(r=>past.includes(r.mode)).length})}catch{unreadable++}
+  }
+  return {items,unreadable,next:start+20<all.length?String(start+20):null}
+ },
+ resetHistory:uid=>update(uid,forgetHistory),
  async stats(){
   const out={files:0,bytes:0,characters:0,players:0,legacy:0}
   for await(const b of blobs()){

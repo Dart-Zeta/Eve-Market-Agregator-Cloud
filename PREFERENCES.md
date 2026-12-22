@@ -40,3 +40,6 @@ En cas de panne ESI, continuer la synchronisation des autres données et personn
 Travailler en autonomie sur les opérations réversibles. Ne jamais modifier directement les données de production, ne rien supprimer d’important et ne révéler aucun secret. S’arrêter uniquement sur une action irréversible ou qui exige un secret inaccessible.
 La clé EMA_DATA_KEY n’a pas de copie hors de Vercel. Ne jamais l’écraser avant l’application de la nouvelle clé et le contrôle d’une sauvegarde.
 Tester sur les deux stockages et dans le navigateur avant chaque mise en ligne.
+
+## Menus · 22 décembre 2026
+Naviguer par une barre latérale à gauche, côté administration et côté joueur. Côté joueur, la consultation des ordres reste en premier et la gestion des comptes toujours en fin de menu. Demander une confirmation avant toute réinitialisation d’historique.

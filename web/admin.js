@@ -1,4 +1,4 @@
-// Administration. Figures only: no player name, order or token reaches this page.
+// Administration. Names and visits of each account, but no order, price, balance or token.
 const $=id=>document.getElementById(id)
 let lang=Object.hasOwn(labels,sessionStorage.lang)?sessionStorage.lang:'fr'
 const t=k=>texts[lang][k]||k
@@ -10,17 +10,61 @@ async function api(action,params={}){
  throw Error(r.status===403?'Accès réservé à l’administrateur.':'Connexion impossible',{cause:d.error||r.status})
 }
 async function run(fn){
- for(const b of document.querySelectorAll('#tools button'))b.disabled=true
+ document.querySelector('section').inert=true
  $('status').className='';$('status').textContent=t('En cours…')
  try{$('status').textContent=await fn()||''}
  catch(e){$('status').className='error';$('status').textContent=t(e.message)+(e.cause?' ['+e.cause+']':'')}
- for(const b of document.querySelectorAll('#tools button'))b.disabled=false
+ document.querySelector('section').inert=false
 }
+function confirmReset(text){
+ const box=$('dialog')
+ $('dialogText').textContent=text;$('dialogCancel').textContent=t('Annuler');$('dialogOk').textContent=t('Réinitialiser l’historique')
+ box.returnValue='';box.showModal();$('dialogCancel').focus()
+ return new Promise(done=>{box.onclose=()=>done(box.returnValue==='ok')})
+}
+const day=v=>v?new Date(v).toLocaleString(lang,{timeZone:'UTC',dateStyle:'short',timeStyle:'short'})+' UTC':'—'
+async function showPlayers(){
+ const all=[];let cursor=null,unreadable=0
+ do{const part=await api('admin-players',{cursor});all.push(...part.players);unreadable+=part.unreadable;cursor=part.next}while(cursor)
+ const title=p=>p.accounts.map(a=>a.label).join(' · ')||'—',number=v=>v.toLocaleString(lang)
+ all.sort((a,b)=>(b.seen||0)-(a.seen||0)||title(a).localeCompare(title(b),lang))
+ $('playersCount').textContent=t('Joueurs')+' : '+number(all.length)+' · '+t('Personnages')+' : '+number(all.reduce((n,p)=>n+p.accounts.reduce((m,a)=>m+a.characters.length,0),0))+(unreadable?' · '+t('Non valide')+' : '+unreadable:'')
+ $('players').replaceChildren()
+ for(const p of all){
+  const block=node($('players'),'article',''),head=node(block,'div','');head.className='row'
+  node(head,'h3',title(p))
+  const b=node(head,'button',t('Réinitialiser l’historique'));b.className='danger'
+  b.onclick=async()=>{
+   const names=p.accounts.flatMap(a=>a.characters.map(c=>c.name)).join(', ')
+   if(await confirmReset(title(p)+'\n'+names+'\n'+t('Lignes d’historique')+' : '+number(p.lines)+'\n\n'+t('Effacer les exécutions, les ordres clôturés et les frais enregistrés pour ce joueur ? Cette action est irréversible. Ses personnages, ordres en cours, stocks et soldes sont conservés. La prochaine mise à jour ne récupérera que les données récentes encore fournies par CCP.')))
+    run(async()=>{await api('admin-reset',{ref:p.ref,confirm:true});await showPlayers();return t('Historique réinitialisé.')})
+  }
+  const facts=node(block,'p','');facts.className='facts'
+  for(const [name,value] of [['Connexions',number(p.signins)+(p.signinsFrom?' ('+t('depuis le')+' '+new Date(p.signinsFrom).toLocaleDateString(lang,{timeZone:'UTC'})+')':'')],['Dernière connexion',day(p.seen)],['Sessions ouvertes',number(p.sessions)],['Lignes d’historique',number(p.lines)],...(p.reset?[['Dernière réinitialisation',day(p.reset)]]:[])]){
+   const s=node(facts,'span',t(name)+' : ');node(s,'b',value)
+  }
+  for(const a of p.accounts){
+   const box=node(block,'div','');box.className='pilot';node(box,'b',a.label)
+   for(const c of a.characters)node(box,'p',c.name+' · '+c.cid+' · '+t('Dernière mise à jour')+' : '+day(c.synced&&c.synced*1000)+(c.status?' · '+t({transfer:'Personnage transféré. Accès suspendu.',revoked:'Autorisation à renouveler',partial:'Mise à jour incomplète'}[c.status]||c.status):''))
+  }
+ }
+}
+// The address keeps the open menu after a reload.
 async function show(){
- const p=await api('profile')
+ const p=await api('profile'),system=location.hash==='#system'
  if(p.lang)lang=p.lang
  document.documentElement.lang=lang
  document.querySelectorAll('[data-i]').forEach(n=>n.textContent=t(n.dataset.i))
+ $('menu').setAttribute('aria-label',t('Menu'))
+ for(const [id,on] of [['goPlayers',!system],['goSystem',system]])if(on)$(id).setAttribute('aria-current','page');else $(id).removeAttribute('aria-current')
+ $('screenTitle').textContent=t(system?'Système':'Comptes connectés')
+ await(system?showSystem():showPlayers())
+ $('playersView').hidden=system;$('systemView').hidden=!system
+}
+$('goPlayers').onclick=()=>{location.hash='#accounts'}
+$('goSystem').onclick=()=>{location.hash='#system'}
+window.onhashchange=()=>run(show)
+async function showSystem(){
  const s=await api('admin-status'),number=v=>(v??0).toLocaleString(lang)
  $('totals').replaceChildren()
  for(const [name,value] of [['Joueurs',number(s.players)],['Personnages',number(s.characters)],['Stockage',s.storage==='postgres'?'PostgreSQL':'Vercel Blob'],['Taille',(s.bytes/1048576).toLocaleString(lang,{maximumFractionDigits:1})+' MB'],
@@ -47,5 +91,5 @@ $('reseal').onclick=()=>run(async()=>{
  do{const part=await api('admin-reseal',{cursor});n+=part.changed+(part.database||0);cursor=part.next}while(cursor)
  return t('Terminé.')+' '+n
 })
-$('migrate').onclick=()=>run(async()=>{const r=await api('admin-migrate');await show();return t('Terminé.')+' '+r.copied+(r.unreadable?' ('+t('Non valide')+' : '+r.unreadable+')':'')})
+$('migrate').onclick=()=>run(async()=>{const r=await api('admin-migrate');await showSystem();return t('Terminé.')+' '+r.copied+(r.unreadable?' ('+t('Non valide')+' : '+r.unreadable+')':'')})
 run(show)

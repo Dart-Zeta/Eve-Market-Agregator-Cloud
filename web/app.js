@@ -41,7 +41,8 @@ function switchScreen(){
  $('book').hidden=manage
  $('management').hidden=!manage
  $('screenTitle').textContent=t(manage?'Comptes EVE':'Ordres de marché')
- $('switch').textContent=t(manage?'Ordres de marché':'Comptes EVE')
+ $('menu').setAttribute('aria-label',t('Menu'))
+ for(const [id,on] of [['goOrders',!manage],['goAccounts',manage]])if(on)$(id).setAttribute('aria-current','page');else $(id).removeAttribute('aria-current')
 }
 // Public names: local catalogue first, then CCP names, kept in this browser.
 let catalogue={types:{},cats:{},stations:{}},catalogueLang=null,known={}
@@ -195,7 +196,8 @@ function renderBook(){
  $('prev').disabled=!page;$('next').disabled=page===pages-1
  document.querySelector('.gridWrap').scrollTop=0
 }
-$('switch').onclick=()=>{manage=!manage;draw()}
+$('goOrders').onclick=()=>{manage=false;draw()}
+$('goAccounts').onclick=()=>{manage=true;draw()}
 $('reset').onclick=()=>{resetFilters();draw()}
 $('prev').onclick=()=>{page--;renderBook()}
 $('next').onclick=()=>{page++;renderBook()}
@@ -337,6 +339,7 @@ $('remove').onclick=async()=>{
 }
 $('privacy').onclick=()=>ask(['EMA enregistre le nom, l’identifiant et l’autorisation de lecture de vos personnages, leurs soldes, ordres, transactions, frais de marché et stocks. Aucun mot de passe n’est demandé ni conservé.',
  'Ces données servent uniquement à afficher votre suivi commercial. Elles ne sont ni vendues, ni montrées aux autres joueurs.',
+ 'L’administrateur du site voit le nom des comptes et des personnages, les connexions et la date des mises à jour. Il peut effacer un historique. Ses écrans n’affichent ni ordres, ni prix, ni soldes.',
  'Elles sont stockées à Francfort, en Allemagne. L’hébergeur, Vercel, est une société américaine.',
  'Un seul cookie, indispensable à la connexion, est utilisé. Il expire après huit heures.',
  'Une mise à jour quotidienne automatique peut lire vos personnages si vous avez utilisé EMA au cours des 60 derniers jours.',

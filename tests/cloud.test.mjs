@@ -256,6 +256,33 @@ test('administration: figures only, no trading data',async()=>{
  assert(s.players>=1&&s.characters>=1);assert.equal(s.storage,store.kind)
  assert(!/Ana"|secret|60003760/.test(JSON.stringify(s)))
 })
+test('administration: accounts, sign-ins and history reset',async()=>{
+ fresh();market()
+ const a=await login();await login()
+ const b=await login('b'),id=cid(b,'Bo').id
+ await dispatch('sync',{id},b.token);await dispatch('sync',{id:cid(a,'Ana').id},a.token)
+ const players=async()=>{const all=[];let cursor=null;do{const r=await dispatch('admin-players',{cursor},a.token);all.push(...r.players);cursor=r.next}while(cursor);return all}
+ const find=(l,name)=>l.filter(p=>p.accounts.some(x=>x.characters.some(c=>c.name===name))).sort((p,q)=>q.seen-p.seen)[0]
+ const list=await players(),bo=find(list,'Bo'),ana=find(list,'Ana')
+ assert.equal(ana.signins,2);assert.equal(ana.sessions,2);assert(ana.signinsFrom<=ana.seen)
+ assert.equal(bo.signins,1);assert(bo.lines>=3)
+ assert(!/secret|60003760|balance|price|owner|"uid"/.test(JSON.stringify(list)))
+ await assert.rejects(dispatch('admin-players',{},b.token),{status:403})
+ await assert.rejects(dispatch('admin-reset',{ref:bo.ref,confirm:true},b.token),{status:403})
+ await assert.rejects(dispatch('admin-reset',{ref:bo.ref},a.token))
+ await assert.rejects(dispatch('admin-reset',{ref:'AAAA',confirm:true},a.token))
+ assert.equal((await dispatch('orders',{},b.token)).rows.length,5)
+ await dispatch('admin-reset',{ref:bo.ref,confirm:true},a.token)
+ assert.deepEqual((await dispatch('orders',{},b.token)).rows.map(r=>r.mode),['open','open'])
+ const extras=await dispatch('extras',{},b.token);assert.equal(extras.fees.length,0);assert(extras.stock.length)
+ assert.equal((await dispatch('orders',{},a.token)).rows.length,5,'other players are untouched')
+ const after=find(await players(),'Bo');assert.equal(after.lines,0);assert(after.reset)
+ // Only the erased routes are read again, without If-None-Match.
+ const n=world.calls.length;assert(!(await dispatch('sync',{id},b.token)).error)
+ const again=world.calls.slice(n).filter(c=>c.cid===90000002)
+ assert.deepEqual(again.map(c=>c.route).sort(),['orders/history','wallet/journal','wallet/transactions']);assert(again.every(c=>!c.etag))
+ assert.equal((await dispatch('orders',{},b.token)).rows.length,5)
+})
 test('request limits',()=>{
  for(let n=0;n<limits.delete;n++)assert(allow('1.1.1.1','delete',1000))
  assert(!allow('1.1.1.1','delete',1000));assert(allow('2.2.2.2','delete',1000));assert(allow('1.1.1.1','delete',70000))
