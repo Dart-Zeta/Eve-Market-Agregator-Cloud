@@ -166,6 +166,12 @@ function switchScreen(){
 }
 async function loadBook(){
  const data=await api('orders')
+ while(data.next!=null){
+  const part=await api('orders',{offset:data.next})
+  data.rows.push(...part.rows)
+  Object.assign(data.types,part.types);Object.assign(data.places,part.places)
+  data.next=part.next
+ }
  book=data
  page=0
  renderBook()
@@ -323,13 +329,13 @@ const reasons={
 }
 function attemptKey(state){return 'emaSSO.'+state}
 async function api(action,params={}){
- const r=await fetch('/api/ema?action='+action,{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},body:JSON.stringify(params)})
+ let r;try{r=await fetch('/api/ema?action='+action,{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},body:JSON.stringify(params)})}catch{throw Object.assign(Error('Connexion impossible'),{reason:action+'_network'})}
  if(r.status===403){clearSession();throw Error('Session expirée')}
  if(r.status===409)throw Error('Nom déjà utilisé ou personnage lié à un autre profil.')
- if(!r.ok)throw Error(action==='finish'?invalid:r.status===400?'Vérifiez les champs':'Connexion impossible')
+ if(!r.ok)throw Object.assign(Error(r.status===400?'Vérifiez les champs':'Connexion impossible'),{reason:action+'_HTTP_'+r.status})
  const d=await r.json()
  if(d.error){
-  const key=reasons[d.error]||(/^http_/.test(d.error)?reasons.network:invalid)
+  const key=d.error.startsWith('esi_')?'Échec ESI. Dernières données conservées.':d.error.startsWith('storage_')?'Connexion impossible':reasons[d.error]||(/^http_/.test(d.error)?reasons.network:invalid)
   throw Object.assign(Error(key),{reason:d.error})
  }
  if(d.token)token=sessionStorage.emaPlayer=d.token
@@ -345,7 +351,7 @@ async function run(fn){
  busy=true;$('status').className='';$('status').textContent=t('En cours…')
  $('lang').disabled=true;document.querySelector('section').inert=true
  try{await fn();$('status').textContent=''}
- catch(e){$('status').className='error';$('status').textContent=(t(e.message)||t('Connexion impossible'))+(e.reason?' ['+e.reason+']':'')}
+ catch(e){$('status').className='error';$('status').textContent=(t(e.message)||t('Connexion impossible'))+' ['+(e.reason||'interface_'+e.name)+']'}
  finally{busy=false;$('lang').disabled=false;document.querySelector('section').inert=false;draw()}
 }
 function start(data){run(async()=>{

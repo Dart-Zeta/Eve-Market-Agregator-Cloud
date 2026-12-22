@@ -21,3 +21,16 @@ page=page.replace("sessionStorage.lang||","(Object.hasOwn(labels,sessionStorage.
 page=page.replace("if(d.added){","if(d.added){")
 assert '127.0.0.1' not in page and '/api/ema' in page and '/demo.html' in page
 (root/'web/index.html').write_text(page,encoding='utf8')
+page=page.replace("const data=await api('orders')","""const data=await api('orders')
+ while(data.next!=null){
+  const part=await api('orders',{offset:data.next})
+  data.rows.push(...part.rows)
+  Object.assign(data.types,part.types);Object.assign(data.places,part.places)
+  data.next=part.next
+ }""")
+page=page.replace("const r=await fetch('/api/ema?", "let r;try{r=await fetch('/api/ema?").replace("body:JSON.stringify(params)})","body:JSON.stringify(params)})}catch{throw Object.assign(Error('Connexion impossible'),{reason:action+'_network'})}")
+page=page.replace("if(!r.ok)throw Error(action==='finish'?invalid:r.status===400?'Vérifiez les champs':'Connexion impossible')","if(!r.ok)throw Object.assign(Error(r.status===400?'Vérifiez les champs':'Connexion impossible'),{reason:action+'_HTTP_'+r.status})")
+page=page.replace("const key=reasons[d.error]||","const key=d.error.startsWith('esi_')?'Échec ESI. Dernières données conservées.':d.error.startsWith('storage_')?'Connexion impossible':reasons[d.error]||")
+page=page.replace("if(d.error){","if(d.error){")
+page=page.replace("+(e.reason?' ['+e.reason+']':'')", "+' ['+(e.reason||'interface_'+e.name)+']'")
+(root/'web/index.html').write_text(page,encoding='utf8')

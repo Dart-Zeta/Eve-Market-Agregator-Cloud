@@ -32,6 +32,13 @@ async function read(path){
  return {data:open(path,await new Response(r.stream).text()),etag:r.blob.etag}
 }
 async function write(path,data,etag){
+ try{return await putRecord(path,data,etag)}
+ catch(e){
+  const kind=e.name==='BlobPreconditionFailedError'?'conflict':e.name==='BlobRequestAbortedError'?'timeout':'write'
+  throw Object.assign(new Error('Storage'),{reason:'storage_'+kind})
+ }
+}
+async function putRecord(path,data,etag){
  const r=await put(path,seal(path,data),{access:'private',addRandomSuffix:false,contentType:'application/octet-stream',
   ...(etag?{allowOverwrite:true,ifMatch:etag}:{allowOverwrite:false})})
  return r.etag
@@ -59,7 +66,7 @@ async function dispatch(action,p,token){
  let uid,d,etag,current
  async function load(user){
   uid=user
-  const obj=await read('profiles/'+uid)
+  const obj=await read('profiles/'+uid).catch(()=>{throw Object.assign(Error(),{reason:'storage_read'})})
   requireOk(obj,403);d=obj.data;etag=obj.etag
  }
  async function save(){etag=await write('profiles/'+uid,d,etag)}
@@ -136,7 +143,7 @@ async function dispatch(action,p,token){
   const a=d.accounts.find(x=>x.id===p.account);requireOk(a)
   const name=label(p.label);requireOk(!d.accounts.some(x=>x!==a&&x.label===name),409)
   a.label=name;await save()
- }else if(action==='orders')return orders(d)
+ }else if(action==='orders')return orders(d,p.offset??0)
  else if(action==='sync'||action==='closed'){
   const c=chars(d).find(x=>x.id===p.id);requireOk(c&&c.refresh,403)
   try{
@@ -144,12 +151,17 @@ async function dispatch(action,p,token){
    if(auth.owner!==c.owner||auth.cid!==c.cid){
     delete c.refresh;c.status='transfer';d.sessions={};await save();requireOk(false,403)
    }
-   c.refresh=auth.refresh;await save()
+   if(c.refresh!==auth.refresh){
+    c.refresh=auth.refresh
+    await save()
+   }
    const snapshot=await download(c,auth.access)
    Object.assign(c,snapshot,{synced:Math.floor(Date.now()/1000),status:''})
   }catch(e){
-   if(e.status===403)throw e
+   if(e.status===403||e.reason?.startsWith('storage_'))throw e
    c.status=e.reason==='invalid_grant'?'revoked':'error'
+   await save()
+   return {error:e.reason||'refresh_failed'}
   }
   await save()
  }else requireOk(action==='profile',403)
@@ -159,7 +171,7 @@ async function download(c,access){
  const headers={Authorization:'Bearer '+access,'X-Compatibility-Date':'2025-12-01','User-Agent':'EMA Cloud (https://eve-market-aggregator-cloud.vercel.app)'}
  async function esi(path){
   const res=await fetch('https://esi.evetech.net/characters/'+c.cid+'/'+path,{headers,redirect:'error',signal:AbortSignal.timeout(15000)})
-  if(!res.ok)throw Error('ESI')
+  if(!res.ok)throw Object.assign(Error('ESI'),{reason:'esi_'+path.split('?')[0].replaceAll('/','_')+'_'+res.status})
   return [await res.json(),Number(res.headers.get('x-pages')||1)]
  }
  async function pages(path){
@@ -187,8 +199,11 @@ async function download(c,access){
  const open=[...rows.values()].filter(r=>r.mode==='open')
  return {balance,rows:[...rows.values()],counts:{assets:assets.length,buy:open.filter(r=>r.buy).length,sell:open.filter(r=>!r.buy).length}}
 }
-async function orders(d){
- const rows=chars(d).flatMap(c=>c.rows||[]),types={},places={}
+async function orders(d,offset){
+ requireOk(Number.isSafeInteger(offset)&&offset>=0)
+ const allRows=chars(d).flatMap(c=>c.rows||[])
+ const rows=allRows.slice(offset,offset+3500),types={},places={}
+ const next=offset+rows.length<allRows.length?offset+rows.length:null
  const ids=[...new Set(rows.flatMap(r=>[r.type,r.location]).filter(x=>x>0&&x<100000000))]
  const names=new Map()
  for(let n=0;n<ids.length;n+=500){
@@ -201,7 +216,7 @@ async function orders(d){
   types[r.type]=[names.get(r.type)||'#'+r.type,null,'']
   places[r.location]=names.get(r.location)||'#'+r.location
  }
- return {rows,types,places,ready:!rows.length||names.size>0,missing:[]}
+ return {rows,types,places,next,ready:!rows.length||names.size>0,missing:[]}
 }
 export default async function handler(req,res){
  res.setHeader('Cache-Control','private, no-store')
@@ -216,12 +231,24 @@ export default async function handler(req,res){
     check=await read(path)
    }
    requireOk(check?.data.ok===true,503)
+   const testPath='health/conditional-v2'
+   let probe=await read(testPath)
+   if(!probe){
+    try{await write(testPath,{stage:1})}catch{}
+    probe=await read(testPath)
+   }
+   if(probe?.data.stage===1){
+    try{
+     const updated=await write(testPath,{stage:2},probe.etag)
+     await write(testPath,{stage:3},updated)
+    }catch(e){return res.status(503).json({ready:false,storage:e.reason||'cas'})}
+   }
    const start=await dispatch('start',{lang:'fr'},'')
    const request=new URL(start.url)
    requireOk(request.searchParams.get('redirect_uri')===origin+'/callback'&&request.searchParams.get('client_id')===client)
    const keys=await fetch(login+'/oauth/jwks',{redirect:'error',signal:AbortSignal.timeout(7000)})
    if(!keys.ok||!(await keys.json()).keys.some(k=>k.kty==='RSA'))return res.status(503).json({ready:false,ccp:'unavailable'})
-   return res.json({ready:true,callback:origin+'/callback',storage:'private',sso:'PKCE',ccpKeys:true,scopes})
+   return res.json({ready:true,callback:origin+'/callback',storage:'private',sso:'PKCE',ccpKeys:true,conditional:(await read(testPath))?.data.stage===3,scopes})
   }catch{return res.status(503).json({ready:false,storage:'unavailable'})}
  }
  try{
@@ -231,9 +258,11 @@ export default async function handler(req,res){
   const auth=req.headers.authorization||''
   const token=auth.startsWith('Bearer ')?auth.slice(7):''
   const out=await dispatch(req.query.action,req.body,token)
+  if(out.error)console.warn('EMA',out.error)
   res.json(out)
  }catch(e){
-  if(e.reason)return res.json({error:e.reason})
+  if(e.reason){console.warn('EMA',e.reason);return res.json({error:e.reason})}
+  console.warn('EMA request status',e.status||502)
   res.status([400,403,409,503].includes(e.status)?e.status:502).json({error:'network'})
  }
 }

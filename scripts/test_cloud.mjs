@@ -25,3 +25,17 @@ await assert.rejects(dispatch('profile',{},token))
 assert.equal((await login()).lang,'it')
 assert.equal((await login('','second')).accounts.length,2)
 console.log('OK: PKCE callback, state, accounts, profile persistence, logout (mock services)')
+const fresh=await login()
+globalThis.fetch=async url=>{
+ const data=url.endsWith('/wallet')?1234:url.endsWith('/orders')?Array.from({length:3501},(_,i)=>({order_id:i+1,type_id:34,location_id:60003760,volume_total:5,volume_remain:1,issued:'2026-01-01',price:1})):[]
+ return Response.json(data)
+}
+const synced=await dispatch('sync',{id:fresh.accounts[0].characters[0].id},fresh.token)
+assert.equal(synced.accounts[0].characters[0].balance,1234)
+const first=await dispatch('orders',{},fresh.token)
+assert.equal(first.next,3500)
+assert.equal((await dispatch('orders',{offset:first.next},fresh.token)).rows.length,1)
+globalThis.fetch=async url=>url.endsWith('/orders')?new Response(null,{status:429}):Response.json([])
+assert.equal((await dispatch('sync',{id:fresh.accounts[0].characters[0].id},fresh.token)).error,'esi_orders_429')
+assert.equal((await dispatch('orders',{},fresh.token)).rows.length,3500)
+console.log('OK: sync, pagination, ESI failure and retained data')
