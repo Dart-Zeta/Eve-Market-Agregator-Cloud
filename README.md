@@ -36,3 +36,8 @@ La semaine débute le lundi à minuit UTC. Tout l’historique correspond aux re
 ## Dépannage de la connexion
 
 En cas de demande expirée ou déjà utilisée, repartir de la page joueur et sélectionner le personnage dans les dix minutes. Éviter les anciens onglets de sélection CCP. Pour ajouter un personnage, terminer dans le même onglet. Le code entre crochets identifie l’étape en erreur. Le journal players/sso.log contient l’heure et le statut des échanges. Ne jamais communiquer une URL de retour, un jeton ou un mot de passe.
+
+## Prévisualisation Vercel
+Depuis la racine, lancer `python scripts/vercel_preview.py` puis versionner les changements avec le résultat dans `web/`. Utiliser ce répertoire comme racine Vercel, sans framework. Seuls index.html et modele.csv sont déployés. La console Windows et le SSO ne sont pas inclus.
+
+Le modèle UTF-8 utilise des virgules sans guillemets ni virgule dans les valeurs, des dates ISO UTC et le point décimal. Les modes sont open, trades et closed. Le sens est buy ou sell. Pour trades, remaining vaut zéro. Limite de 2 Mo. Le chargement remplace les exemples dans l’onglet. Actualiser réinitialise les données.

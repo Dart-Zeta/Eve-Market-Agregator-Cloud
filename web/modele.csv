@@ -1,0 +1,4 @@
+account,character,mode,date,side,item,category,location,quantity,remaining,price
+Orion,Aris,open,2026-12-15T10:00:00Z,buy,Tritanium,Minerals,Jita,10000,5000,4.35
+Orion,Aris,trades,2026-12-14T11:00:00Z,sell,Ishtar,Cruisers,Amarr,2,0,175000000
+Lyra,Nova,closed,2026-12-12T03:01:00Z,sell,Vexor,Cruisers,Jita,3,0,14500000

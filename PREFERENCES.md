@@ -25,3 +25,6 @@ Ouvrir le mode joueur directement sur les ordres des personnages associés. Les 
 ## 0.4.1 · Diagnostic SSO
 
 Distinguer les causes d’échec de connexion dans les huit langues. Conserver un diagnostic technique minimal sur ce PC sans URL, code, identifiant ni jeton.
+
+## 22 décembre 2026 · Premier déploiement
+Vercel est la cible du premier déploiement demandé. Aucun achat. Conserver la séparation avec la console locale et exclure les données privées.
