@@ -1,0 +1,17 @@
+data/
+__pycache__/
+*.zip
+.env
+Installer-EMA-Cloud.cmd
+EMA-Reprise.cmd
+EMA-Correctif-HTTP.cmd
+players/
+avant-correctif-*/
+EMA-Cloud-0.2.cmd
+EMA-Cloud-0.2.1.cmd
+admin-storage/
+EMA-Cloud-0.2.2.cmd
+EMA-Cloud-0.3.0.cmd
+EMA-Cloud-0.4.0.cmd
+EMA-Cloud-0.4.1.cmd
+.venv/
