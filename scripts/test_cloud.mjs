@@ -5,9 +5,9 @@ const code=fs.readFileSync(new URL('../web/api/ema.js',import.meta.url),'utf8')
 const db=new Map()
 process.env.EMA_CLIENT_ID='sample'
 process.env.EMA_DATA_KEY=randomBytes(32).toString('hex')
-const src=code.replace(/^import .* from '@vercel\/blob'.*$/m,'const {get,put}=globalThis.mock').replace(/^import .* from 'jose'.*$/m,'const createRemoteJWKSet=()=>null').replace('async function exchange(params){','async function exchange(params){ return {cid:params.code==="second"?2:1,owner:"owner",name:"pilot",refresh:"private",access:"private"};')+'\nexport {dispatch}'
-globalThis.mock={get:async k=>db.has(k)?{blob:{etag:'t'},statusCode:200,stream:db.get(k)}:null,put:async(k,v,o)=>{assert.equal(o.access,'private');assert(!v.includes('private'));assert.equal(o.ifMatch,db.has(k)?'t':undefined);db.set(k,v);return {etag:'t'}}}
-const {dispatch}=await import('data:text/javascript;base64,'+Buffer.from(src).toString('base64'))
+const src=code.replace(/^import .* from '@vercel\/blob'.*$/m,'const {get,put,head}=globalThis.mock').replace(/^import .* from 'jose'.*$/m,'const createRemoteJWKSet=()=>null').replace('async function exchange(params){','async function exchange(params){ return {cid:params.code==="second"?2:1,owner:"owner",name:"pilot",refresh:"private",access:"private"};')+'\nexport {dispatch,open,seal,hash}'
+globalThis.mock={head:async()=>({etag:'t'}),get:async k=>db.has(k)?{blob:{etag:'t'},statusCode:200,stream:db.get(k)}:null,put:async(k,v,o)=>{assert.equal(o.access,'private');assert(!v.includes('private'));assert.equal(o.ifMatch,db.has(k)?'t':undefined);db.set(k,v);return {etag:'t'}}}
+const {dispatch,open,seal,hash}=await import('data:text/javascript;base64,'+Buffer.from(src).toString('base64'))
 async function login(token='',code='test'){
  const {url,nonce,state}=await dispatch('start',{lang:'fr',label:token?'Alt':undefined},token)
  assert.equal(new URL(url).searchParams.get('redirect_uri'),'https://eve-market-aggregator-cloud.vercel.app/callback')
@@ -39,7 +39,7 @@ globalThis.fetch=async url=>url.endsWith('/orders')?new Response(null,{status:42
 assert.equal((await dispatch('sync',{id:fresh.accounts[0].characters[0].id},fresh.token)).error,'esi_orders_429')
 assert.equal((await dispatch('orders',{},fresh.token)).rows.length,3500)
 console.log('OK: sync, pagination, ESI failure and retained data')
-const entries=[...db.keys()].filter(k=>k.startsWith('profiles/'))
+const entries=[...db.keys()].filter(k=>k.startsWith('v2/'))
 assert.equal(entries.length,1)
 assert.ok(db.get(entries[0]).length<150000)
 const normalSet=db.set.bind(db)
@@ -66,3 +66,30 @@ const updated=await dispatch('sync',{id:fresh.accounts[0].characters[0].id},fres
 assert.equal(updated.accounts[0].characters[0].balance,400)
 assert.equal((await dispatch('profile',{},fresh.token)).lang,'ru')
 console.log('OK: sync after write failure')
+const uid=open('session',fresh.token).uid
+const path='v2/'+hash(uid)+'.bin',old='profiles/'+uid
+const legacy=seal(old,open(path,db.get(path)))
+db.delete(path);db.set(old,legacy)
+assert.equal((await dispatch('profile',{},fresh.token)).lang,'ru')
+await dispatch('language',{lang:'fr'},fresh.token)
+assert.equal(db.get(old),legacy)
+assert.equal((await dispatch('profile',{},fresh.token)).lang,'fr')
+assert.equal((await dispatch('orders',{},fresh.token)).rows.length,0)
+const raceToken=(await login()).token
+let race=true
+db.set=(k,v)=>{
+ if(race){
+  race=false
+  const winner=open(k,db.get(k))
+  winner.lang='de'
+  normalSet(k,seal(k,winner))
+  throw new Error('Precondition failed')
+ }
+ return normalSet(k,v)
+}
+await dispatch('logout',{},raceToken)
+assert.equal((await dispatch('profile',{},fresh.token)).lang,'de')
+await assert.rejects(dispatch('profile',{},raceToken))
+assert.equal(db.get(old),legacy)
+db.set=normalSet
+console.log('OK: legacy migration, session revocation and concurrent language change')

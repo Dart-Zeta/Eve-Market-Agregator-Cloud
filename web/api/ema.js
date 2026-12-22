@@ -1,6 +1,6 @@
 import {isDeepStrictEqual} from 'node:util'
 import {gzipSync,gunzipSync} from 'node:zlib'
-import {get,put} from '@vercel/blob'
+import {get,put,head} from '@vercel/blob'
 import {createRemoteJWKSet,jwtVerify} from 'jose'
 import {randomBytes,createHash,createCipheriv,createDecipheriv} from 'node:crypto'
 
@@ -27,6 +27,7 @@ function open(purpose,value){
   return o
  }catch{requireOk(false,403)}
 }
+// Read a whole version. Never pair a newer ETag with an older body.
 async function read(path){
  const r=await get(path,{access:'private',useCache:false})
  if(!r)return null
@@ -41,7 +42,13 @@ async function read(path){
   }
   delete record.packedRows
  }
- return {data:record,etag:r.blob.etag}
+ let etag=r.blob.etag
+ if(path.startsWith('v2/')||path==='health/cas-v3'){
+  const meta=await head(path)
+  const norm=t=>t.replace(/^W\//,'').replaceAll('"','')
+  if(norm(meta.etag)===norm(etag))etag=meta.etag
+ }
+ return {data:record,etag}
 }
 function storageKind(e){
  const name=e.constructor?.name||''
@@ -63,7 +70,7 @@ async function write(path,data,etag){
  }
 }
 async function putRecord(path,data,etag){
- if(path.startsWith('profiles/')||path==='health/market-v2'&&data.accounts){
+ if(path.startsWith('v2/')||path.startsWith('profiles/')||path==='health/market-v2'&&data.accounts){
   data={...data,packedRows:1,accounts:data.accounts.map(a=>({...a,characters:a.characters.map(c=>{
    if(!c.rows?.length)return c
    const {rows,...rest}=c
@@ -94,14 +101,23 @@ function profile(d,current){
  return {lang:d.lang,accounts:d.accounts.map(a=>({id:a.id,label:a.label,characters:a.characters.map(({id,cid,name,balance,counts,synced,status})=>({id,cid,name,balance,counts,synced,status,current:id===current}))}))}
 }
 async function dispatch(action,p,token){
- let uid,d,etag,current,previous
+ let uid,d,etag,current,previous,legacy=false
+ const profilePath=user=>'v2/'+hash(user)+'.bin'
  async function load(user){
   uid=user
-  const obj=await read('profiles/'+uid).catch(()=>{throw Object.assign(Error(),{reason:'storage_read'})})
+  let obj
+  try{
+   obj=await read(profilePath(uid))
+   legacy=!obj
+   if(legacy)obj=await read('profiles/'+uid)
+  }catch{throw Object.assign(Error(),{reason:'storage_read'})}
   requireOk(obj,403);d=obj.data;etag=obj.etag;previous=structuredClone(d)
  }
  async function save(phase='profile'){
-  const path='profiles/'+uid
+  const path=profilePath(uid)
+  // First save copies the complete legacy record using create-only semantics.
+  // Concurrent initializations must reconcile with the winning version.
+  if(legacy){etag=null;legacy=false}
   for(let attempt=0;attempt<3;attempt++){
    try{
     etag=await write(path,d,etag)
@@ -109,7 +125,7 @@ async function dispatch(action,p,token){
     return
    }catch(e){
     const reason=e.reason||'storage_write'
-    if(!etag||attempt===2)throw Object.assign(e,{reason:reason+'_'+phase})
+    if((!etag&&!previous)||attempt===2)throw Object.assign(e,{reason:reason+'_'+phase})
     await new Promise(resolve=>setTimeout(resolve,attempt?1800:550))
     const latest=await read(path).catch(()=>null)
     if(!latest)throw Object.assign(e,{reason:'storage_read_'+phase})
@@ -122,6 +138,12 @@ async function dispatch(action,p,token){
      // Merge only this character, never replace a concurrent refresh.
      const prior=chars(previous).find(x=>x.id===p.id)
      const now=chars(latest.data).find(x=>x.id===p.id)
+     if(action==='logout'&&previous.sessions[hash(token)]){
+      previous=structuredClone(latest.data);d=latest.data
+      delete d.sessions[hash(token)]
+     }else if(action==='language'&&latest.data.sessions[hash(token)]>Date.now()&&latest.data.lang===previous.lang){
+      previous=structuredClone(latest.data);d=latest.data;d.lang=language(p.lang)
+     }else{
      if(!['sync','closed'].includes(action)||!prior||!now||
         !(latest.data.sessions[hash(token)]>Date.now())||!isDeepStrictEqual(prior,now))
       throw Object.assign(e,{reason:'storage_conflict_'+phase})
@@ -129,6 +151,7 @@ async function dispatch(action,p,token){
      previous=structuredClone(latest.data)
      d=latest.data
      Object.assign(now,changed)
+     }
     }
     etag=latest.etag
    }
@@ -326,12 +349,23 @@ export default async function handler(req,res){
      await write(large,{stage:3},tag)
     }else if(obj.data.stage===2)await write(large,{stage:3},obj.etag)
    }catch(e){return res.status(503).json({step,error:e.reason||storageKind(e)})}
+   const cas='health/cas-v3'
+   let sample=await read(cas)
+   if(!sample){
+    try{await write(cas,{n:0})}catch{}
+    sample=await read(cas)
+   }
+   for(let i=0;i<4&&sample.data.n<4;i++){
+    try{await write(cas,{n:sample.data.n+1},sample.etag)}
+    catch(e){return res.status(503).json({cas:e.reason,step:i})}
+    sample=await read(cas)
+   }
    const start=await dispatch('start',{lang:'fr'},'')
    const request=new URL(start.url)
    requireOk(request.searchParams.get('redirect_uri')===origin+'/callback'&&request.searchParams.get('client_id')===client)
    const keys=await fetch(login+'/oauth/jwks',{redirect:'error',signal:AbortSignal.timeout(7000)})
    if(!keys.ok||!(await keys.json()).keys.some(k=>k.kty==='RSA'))return res.status(503).json({ready:false,ccp:'unavailable'})
-   return res.json({ready:true,callback:origin+'/callback',storage:'private',sso:'PKCE',marketProbe:true,ccpKeys:true,conditional:(await read(testPath))?.data.stage===3,scopes})
+   return res.json({ready:true,callback:origin+'/callback',storage:'private',sso:'PKCE',updates:sample.data.n,marketProbe:true,ccpKeys:true,conditional:(await read(testPath))?.data.stage===3,scopes})
   }catch{return res.status(503).json({ready:false,storage:'unavailable'})}
  }
  try{
