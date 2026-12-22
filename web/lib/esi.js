@@ -1,0 +1,127 @@
+import {origin} from './config.js'
+import {requireOk,wait} from './util.js'
+const base='https://esi.evetech.net/'
+const agent={'User-Agent':'EMA-Cloud/1.0 ('+origin+')','X-Compatibility-Date':'2025-12-01'}
+const routes=['wallet','orders','orders/history','wallet/transactions','wallet/journal','assets']
+const taxes=new Set(['brokers_fee','transaction_tax','market_provider_tax'])
+// CCP blocks the whole application, so every request of this instance waits.
+let pausedUntil=0
+export const resetPause=()=>{pausedUntil=0}
+export const due=c=>routes.some(r=>!(c.esi?.[r]?.expires>Date.now()))
+export const pauseOf=c=>Math.max(pausedUntil,c.esi?.pause||0)
+function limits(res){
+ const reset=Number(res.headers.get('x-esi-error-limit-reset')),left=res.headers.get('x-esi-error-limit-remain')
+ if([420,429].includes(res.status)){
+  const after=Number(res.headers.get('retry-after'))
+  pausedUntil=Math.max(pausedUntil,Date.now()+1000*Math.min(3600,after>0?after:reset>0?reset:60))
+ }else if(left!==null&&Number(left)<10)pausedUntil=Math.max(pausedUntil,Date.now()+1000*Math.min(60,reset>0?reset:60))
+}
+export async function download(c,access){
+ const deadline=Date.now()+45000,started=Date.now()
+ async function esi(route,query='',etag){
+  const tag='esi_'+route.replaceAll('/','_')+'_'
+  for(let n=0;;n++){
+   if(pausedUntil>Date.now())throw Error(tag+'limited')
+   const remaining=deadline-Date.now()
+   if(remaining<500)throw Error(tag+'timeout')
+   let res,status='timeout',after=null
+   try{
+    res=await fetch(base+'characters/'+c.cid+'/'+route+query,{headers:{...agent,Authorization:'Bearer '+access,...(etag?{'If-None-Match':etag}:{})},redirect:'error',signal:AbortSignal.timeout(Math.min(14000,remaining))})
+    status=res.status;after=res.headers.get('retry-after')
+    limits(res)
+    const until=Date.parse(res.headers.get('expires')||'')
+    const meta={etag:res.headers.get('etag')||undefined,at:started,expires:Math.min(Date.now()+86400000,Math.max(until||0,Date.now()+60000))}
+    if(status===304&&etag)return {same:true,meta:{...meta,etag}}
+    if(res.ok){
+     const data=await res.json(),pages=Number(res.headers.get('x-pages')||1)
+     if((route==='wallet'?Number.isFinite(data):Array.isArray(data))&&Number.isInteger(pages)&&pages>=1)return {data,pages,meta}
+     status='format'
+    }else await res.body?.cancel()
+   }catch{status='timeout'}
+   if([420,429].includes(status))throw Error(tag+status)
+   const delay=after!==null?Number(after)*1000:900*3**n+Math.random()*350
+   if(n===2||![500,502,503,504,'timeout'].includes(status)||!Number.isFinite(delay)||delay<0||Date.now()+delay>=deadline)throw Error(tag+(status==='format'?'incomplete':status))
+   await wait(delay)
+  }
+ }
+ async function paged(route,etag){
+  const first=await esi(route,'?page=1',etag)
+  if(first.same)return first
+  for(let n=2;n<=first.pages;n++){
+   const more=await esi(route,'?page='+n)
+   if(more.pages!==first.pages)throw Error('pagination')
+   first.data.push(...more.data)
+  }
+  if(first.pages>1)delete first.meta.etag
+  return first
+ }
+ async function history(route,etag){
+  const first=await esi(route,'',etag)
+  if(first.same)return first
+  let before=Infinity,chunk=first.data
+  if(chunk.length>=2500)delete first.meta.etag
+  while(chunk.length>=2500){
+   const cursor=Math.min(...chunk.map(x=>x.transaction_id))
+   requireOk(cursor<before);before=cursor
+   chunk=(await esi(route,'?from_id='+cursor)).data
+   first.data.push(...chunk)
+  }
+  return first
+ }
+ const failures=[],snap={started,failures,routes:{}}
+ const got={}
+ await Promise.all(routes.map(async route=>{
+  const known=c.esi?.[route]
+  if(known?.expires>Date.now())return
+  try{
+   const r=await(route==='wallet/transactions'?history:['wallet','orders'].includes(route)?(p,e)=>esi(p,'',e):paged)(route,known?.etag)
+   snap.routes[route]=r.meta
+   if(!r.same)got[route]=r.data
+  }catch(e){
+   failures.push(/^esi_[a-z_]+_(?:[0-9]{3}|timeout|limited|incomplete)$/.test(e.message)?e.message:'esi_'+route.replaceAll('/','_')+'_incomplete')
+  }
+ }))
+ if(pausedUntil>Date.now())snap.pause=pausedUntil
+ const personal=x=>!x.is_corporation&&!x.is_corp&&x.is_personal!==false
+ const order=mode=>x=>({mode,ref:String(x.order_id),date:x.issued,buy:!!x.is_buy_order,type:x.type_id,location:x.location_id,total:x.volume_total,left:x.volume_remain,price:x.price,
+  ...(x.state?{state:x.state}:{}),...(x.duration!=null?{days:x.duration}:{}),...(x.escrow?{escrow:x.escrow}:{})})
+ if('wallet' in got)snap.balance=got.wallet
+ if(got.orders)snap.open=got.orders.filter(personal).map(order('open'))
+ // An order closed without any execution is not a trade.
+ if(got['orders/history'])snap.closed=got['orders/history'].filter(x=>personal(x)&&x.volume_remain<x.volume_total).map(order('closed'))
+ if(got['wallet/transactions'])snap.trades=got['wallet/transactions'].filter(personal).map(x=>({mode:'trades',ref:String(x.transaction_id),date:x.date,buy:!!x.is_buy,type:x.type_id,location:x.location_id,total:x.quantity,left:0,price:x.unit_price}))
+ if(got['wallet/journal'])snap.fees=got['wallet/journal'].filter(x=>taxes.has(x.ref_type)&&Number.isFinite(x.amount)).map(x=>({ref:String(x.id),date:x.date,kind:x.ref_type,amount:x.amount}))
+ if(got.assets){snap.stock=stock(got.assets);snap.assets=got.assets.length}
+ return snap
+}
+// Items in containers and ships count at the place that holds the container.
+export function stock(items){
+ const parent=new Map(items.map(x=>[x.item_id,x])),sum=new Map()
+ for(const x of items){
+  let at=x
+  for(let n=0;n<10&&parent.has(at.location_id);n++)at=parent.get(at.location_id)
+  const k=x.type_id+':'+at.location_id
+  sum.set(k,(sum.get(k)||0)+x.quantity)
+ }
+ return [...sum].map(([k,q])=>[...k.split(':').map(Number),q])
+}
+const names=new Map()
+// One unknown identifier makes CCP refuse the whole list, so split it to keep the others.
+export async function resolve(ids){
+ let calls=0
+ async function ask(part){
+  if(!part.length||calls++>=24||pausedUntil>Date.now())return
+  try{
+   const r=await fetch(base+'universe/names/',{method:'POST',headers:{...agent,'Content-Type':'application/json'},body:JSON.stringify(part),signal:AbortSignal.timeout(6000)})
+   limits(r)
+   if(r.ok){for(const e of await r.json())names.set(e.id,e.name);return}
+   await r.body?.cancel()
+   if(r.status!==404||part.length===1)return
+  }catch{return}
+  const half=part.length>>1
+  await ask(part.slice(0,half));await ask(part.slice(half))
+ }
+ if(names.size>60000)names.clear()
+ await ask(ids.filter(x=>!names.has(x)))
+ return Object.fromEntries(ids.filter(x=>names.has(x)).map(x=>[x,names.get(x)]))
+}

@@ -1,0 +1,50 @@
+name: Tests
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  cloud:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env: {POSTGRES_HOST_AUTH_METHOD: trust}
+        ports: ['5432:5432']
+        options: --health-cmd pg_isready --health-interval 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: {node-version: 24}
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.13'}
+      - run: python scripts/web_texts.py --check
+      - run: npm ci
+        working-directory: web
+      - run: npm audit --audit-level=high
+        working-directory: web
+      - run: npm test
+        working-directory: web
+      - run: npm test
+        working-directory: web
+        env: {DATABASE_URL: 'postgres://postgres@localhost:5432/postgres'}
+      - run: pip install playwright==1.55.0
+      - run: python tests/ui.py
+        env: {EMA_CHROME: /usr/bin/google-chrome}
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.13'}
+      - run: pip install -r requirements.txt
+      - run: python scripts/test.py
+      - name: Preparation des cles
+        shell: pwsh
+        run: |
+          cmd /c "Cles-Cloud.cmd 93000001"
+          $a=Get-Content cles-cloud.env
+          if($a.Count -ne 3 -or $a[0] -notmatch '^EMA_DATA_KEY_V2=[0-9a-f]{64}$' -or $a[1] -notmatch '^CRON_SECRET=[0-9a-f]{64}$' -or $a[2] -ne 'EMA_ADMIN_CHARACTERS=93000001'){exit 1}
+          $h=(Get-FileHash cles-cloud.env).Hash
+          cmd /c "Cles-Cloud.cmd 93000001"
+          if((Get-FileHash cles-cloud.env).Hash -ne $h){exit 1}
+          Remove-Item cles-cloud.env

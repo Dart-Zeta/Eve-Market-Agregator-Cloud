@@ -79,3 +79,19 @@ En cas d’erreur d’écriture du profil existant, relire la version enregistr�
 Les profils Cloud sont relus à leur emplacement historique puis copiés au premier enregistrement vers un chemin versionné. Création exclusive, copie chiffrée antérieure conservée, vérification des versions avant écriture et réconciliation des modifications indépendantes.
 Ajout Web : réutilisation confirmée du compte homonyme. Pour une identité CCP déjà associée à un autre profil, autorisation distincte de lecture dans le profil courant, après confirmation. Aucune lecture des données du profil initial et aucun changement de sa destination de connexion. Le profil courant ne reçoit que les données accessibles via la nouvelle autorisation ESI.
 Les lectures ESI temporaires en erreur 500, 502, 503 ou 504 font au maximum trois tentatives sous limite de temps. La synchronisation conserve les données des routes incomplètes, actualise les autres et ne modifie la date de réussite complète que si toutes les lectures ont réussi.
+
+## Version Web 1.0 · Fiabilisation du 22 décembre 2026
+Cette section remplace les paragraphes Web antérieurs lorsqu’ils diffèrent.
+
+- Serveur séparé en modules. Toute modification est une fonction rejouée sur la dernière version enregistrée. L’identité CCP est réservée avant la création du profil.
+- Session dans un cookie HttpOnly, Secure et SameSite Lax de huit heures. Scripts et styles intégrés refusés. Déconnexion de tous les appareils.
+- Lecture ESI : dates d’expiration et ETag respectés par route, arrêt commun après 420 ou 429, trois tentatives sur les pannes temporaires. Une autorisation révoquée ne bloque pas les autres personnages.
+- Données conservées : ordres avec état, durée et séquestre, transactions, frais de courtage et taxes, stocks regroupés par lieu. Les ordres jamais exécutés sont masqués sans être effacés.
+- Totaux de la sélection et portefeuille consolidé. Les frais ne sont pas rattachés à un objet, car CCP ne fournit pas ce lien.
+- Retrait d’un personnage, export, restauration, suppression du compte et révocation chez CCP.
+- Deux stockages : Blob chiffré par défaut, PostgreSQL dès que DATABASE_URL existe. Avec PostgreSQL, noms, identifiants CCP, jetons et sessions restent chiffrés. Ordres, prix et stocks sont en clair dans la base, rattachés à une empreinte. Copie à la première utilisation, contrôle du nombre de lignes et des quantités, source inchangée.
+- Lecture avec plusieurs clés, écriture avec la plus récente. Administration réservée aux personnages déclarés et limitée à des compteurs.
+- Synchronisation quotidienne des comptes utilisés depuis moins de 60 jours, seulement si CRON_SECRET existe.
+
+### Limites
+La limitation des requêtes est propre à chaque instance du serveur. Les structures de joueurs gardent leur numéro : leur nom exige un droit CCP supplémentaire. Le journal CCP couvre 30 jours. Après passage à PostgreSQL, un retour à Blob perdrait les nouveautés. Les anciennes copies Blob sont conservées jusqu’à la suppression du compte ou une décision de Patrick. Les traductions n’ont pas été relues par des natifs.

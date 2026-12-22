@@ -1,0 +1,178 @@
+import {isDeepStrictEqual} from 'node:util'
+import {gzipSync,gunzipSync} from 'node:zlib'
+import {get,put,head,del,list} from '@vercel/blob'
+import {keys} from './config.js'
+import {open,openWith,seal,hash,requireOk,fail,wait,chars,identityOf} from './util.js'
+import {mergeMeta,mergeRows,visible} from './rows.js'
+
+const profilePath=uid=>'v2/'+hash(uid)+'.bin'
+const legacyPath=uid=>'profiles/'+uid
+const identityPath=c=>'identity/'+identityOf(c)
+const heavy=[['rows','packed'],['fees','packedFees'],['stock','packedStock']]
+export async function raw(path){
+ const r=await get(path,{access:'private',useCache:false})
+ if(!r)return null
+ requireOk(r.statusCode===200&&r.blob.etag,503)
+ return {value:await new Response(r.stream).text(),etag:r.blob.etag}
+}
+// Read a whole version. Never pair a newer ETag with an older body.
+async function read(path){
+ const r=await raw(path)
+ if(!r)return null
+ const data=open(path,r.value)
+ if(data.accounts)for(const c of chars(data))for(const [name,packed] of heavy)if(c[packed]){
+  c[name]=JSON.parse(gunzipSync(Buffer.from(c[packed],'base64')).toString())
+  delete c[packed]
+ }
+ delete data.packedRows
+ let etag=r.etag
+ if(path.startsWith('v2/')){
+  // get() may return a weak ETag while put() requires the strong form.
+  const meta=await head(path),norm=t=>t.replace(/^W\//,'').replaceAll('"','')
+  if(norm(meta.etag)===norm(etag))etag=meta.etag
+ }
+ return {data,etag}
+}
+function kindOf(e){
+ const text=(e.constructor?.name||'')+String(e.message)
+ if(/precondition|etag|if.match/i.test(text))return 'conflict'
+ if(/overwrite|already exists/i.test(text))return 'exists'
+ if(/rate.limit|too many requests/i.test(text))return 'rate'
+ if(/timeout|aborted/i.test(text))return 'timeout'
+ if(/too large|too big|size limit/i.test(text))return 'size'
+ if(/suspended/i.test(text))return 'suspended'
+ return 'write'
+}
+async function putValue(path,value,etag){
+ const r=await put(path,value,{access:'private',addRandomSuffix:false,contentType:'application/octet-stream',
+  ...(etag?{allowOverwrite:true,ifMatch:etag}:{allowOverwrite:false})})
+ return r.etag
+}
+async function write(path,data,etag){
+ if(data.accounts)data={...data,packedRows:1,accounts:data.accounts.map(a=>({...a,characters:a.characters.map(c=>{
+  const out={...c}
+  for(const [name,packed] of heavy)if(c[name]?.length){out[packed]=gzipSync(JSON.stringify(c[name])).toString('base64');delete out[name]}
+  return out
+ })}))}
+ try{return await putValue(path,seal(path,data),etag)}
+ catch(e){
+  const kind=kindOf(e)
+  console.warn('EMA blob',kind,etag?'update':'create')
+  throw fail('storage_'+kind)
+ }
+}
+async function readProfile(uid){
+ try{return await read(profilePath(uid))||await read(legacyPath(uid)).then(o=>o&&{data:o.data,etag:null})}
+ catch{throw fail('storage_read')}
+}
+async function identity(c){return (await read(identityPath(c)))?.data.uid??null}
+// Create-only. Returns the profile that owns the character, ours or the winner of a race.
+async function claim(c,uid){
+ for(let n=0;;n++){
+  try{await write(identityPath(c),{uid});return uid}
+  catch(e){
+   const owner=await identity(c).catch(()=>null)
+   if(owner)return owner
+   if(n===2)throw e
+   await wait(400*(n+1))
+  }
+ }
+}
+// change(d) runs again on the latest version after a conflict. It must depend on d only.
+async function update(uid,change,fresh){
+ const path=profilePath(uid)
+ for(let n=0;;n++){
+  const found=await readProfile(uid)
+  requireOk(found||fresh,403)
+  const d=found?.data||structuredClone(fresh),before=n?structuredClone(d):null
+  const out=change(d)
+  if(out===false||before&&isDeepStrictEqual(before,d)&&found?.etag)return {d,out}
+  try{await write(path,d,found?.etag);return {d,out}}
+  catch(e){
+   if(n===4)throw e
+   await wait(e.reason==='storage_conflict'?80+Math.random()*250*(n+1):500*(n+1))
+  }
+ }
+}
+const load=async uid=>{const r=await readProfile(uid);requireOk(r,403);return r.data}
+export const blobStore={
+ kind:'blob',identity,claim,load,update,
+ async saveSync(uid,cid,snap,guard){
+  return update(uid,d=>{guard(d);const c=chars(d).find(x=>x.id===cid);requireOk(c,403);mergeRows(c,snap,mergeMeta(c,snap))})
+ },
+ async addRows(uid,cid,rows,guard){
+  return update(uid,d=>{
+   guard(d);const c=chars(d).find(x=>x.id===cid);requireOk(c,403)
+   const known=new Set((c.rows||[]).map(r=>r.mode+r.ref)),extra=rows.filter(r=>!known.has(r.mode+r.ref))
+   if(!extra.length)return false
+   c.rows=[...(c.rows||[]),...extra.map(r=>({...r,character:cid}))]
+   return extra.length
+  })
+ },
+ async page(uid,d,from,limit){
+  const all=chars(d).flatMap(c=>c.rows||[]).filter(visible),start=from?Number(from):0
+  requireOk(Number.isSafeInteger(start)&&start>=0)
+  const last=all.at(-1)
+  return {rows:all.slice(start,start+limit),next:start+limit<all.length?String(start+limit):null,version:hash(all.length+':'+last?.mode+last?.ref+chars(d).map(c=>c.synced))}
+ },
+ async extras(uid,d){return {fees:chars(d).flatMap(c=>(c.fees||[]).map(f=>({...f,character:c.id}))),stock:chars(d).flatMap(c=>(c.stock||[]).map(s=>[c.id,...s]))}},
+ async forget(uid,c){if(await identity(c)===uid)await del(identityPath(c))},
+ async remove(uid,people){
+  // The profile goes last, so an interrupted deletion can be repeated.
+  for(const c of people)await this.forget(uid,c)
+  for(const path of [legacyPath(uid),profilePath(uid)])if(await raw(path))await del(path)
+ },
+ async *profiles(unreadable){
+  // Only the stored uid opens a v2 record, so identities give the list.
+  const seen=new Set()
+  for await(const b of blobs('identity/')){
+   const o=await read(b.pathname).catch(()=>null) // one unreadable file never blocks the others
+   if(!o)unreadable?.(b.pathname)
+   if(o&&!seen.has(o.data.uid)){seen.add(o.data.uid);yield o.data.uid}
+  }
+ },
+ async stats(){
+  const out={files:0,bytes:0,characters:0,players:0,legacy:0}
+  for await(const b of blobs()){
+   out.files++;out.bytes+=b.size
+   if(b.pathname.startsWith('identity/'))out.characters++
+   if(b.pathname.startsWith('v2/'))out.players++
+   if(b.pathname.startsWith('profiles/'))out.legacy++
+  }
+  return out
+ },
+ async event(){}
+}
+export async function *blobs(prefix){
+ let cursor
+ do{const r=await list({prefix,cursor,limit:1000});yield* r.blobs;cursor=r.hasMore?r.cursor:null}while(cursor)
+}
+// Encrypted copies, never opened here. The backup is useless without the key.
+export async function backupPage(cursor){
+ const all=[]
+ for await(const b of blobs())if(/^(v2|profiles|identity)\//.test(b.pathname))all.push(b)
+ const items=[];let n=Number(cursor||0),size=0
+ requireOk(Number.isSafeInteger(n)&&n>=0)
+ for(;n<all.length&&items.length<200;n++){
+  if(items.length&&size+all[n].size>2500000)break
+  const r=await raw(all[n].pathname)
+  if(r){items.push([all[n].pathname,r.value]);size+=r.value.length}
+ }
+ return {items,next:n<all.length?String(n):null,total:all.length}
+}
+// Rewrite one file at a time with the current key. Content is unchanged.
+export async function resealPage(cursor){
+ const all=[]
+ for await(const b of blobs())if(/^(v2|profiles|identity)\//.test(b.pathname))all.push(b.pathname)
+ let n=Number(cursor||0),changed=0
+ requireOk(Number.isSafeInteger(n)&&n>=0)
+ for(const stop=Math.min(all.length,n+10);n<stop;n++){
+  const path=all[n],r=await raw(path)
+  if(!r||opensWith(keys[0],path,r.value))continue
+  const data=open(path,r.value)
+  await putValue(path,seal(path,data),(await head(path)).etag)
+  changed++
+ }
+ return {changed,next:n<all.length?String(n):null,total:all.length}
+}
+function opensWith(key,path,value){try{openWith(key,path,value);return true}catch{return false}}

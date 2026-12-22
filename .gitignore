@@ -15,3 +15,5 @@ EMA-Cloud-0.3.0.cmd
 EMA-Cloud-0.4.0.cmd
 EMA-Cloud-0.4.1.cmd
 .venv/
+node_modules/
+cles-cloud.env

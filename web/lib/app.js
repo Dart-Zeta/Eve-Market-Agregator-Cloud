@@ -1,0 +1,214 @@
+import {origin,client,admins,keyState,cronSecret} from './config.js'
+import {store} from './store.js'
+import {backupPage,resealPage} from './blobstore.js'
+import {id,hash,requireOk,fail,chars,seal,open} from './util.js'
+import {login,scopes,exchange,revoke} from './sso.js'
+import {download,due,pauseOf,resolve} from './esi.js'
+const session=28800000,pageSize=12000
+const label=x=>{requireOk(typeof x==='string'&&x.trim()&&x.trim().length<=40);return x.trim()}
+const language=x=>{requireOk(['en','fr','it','de','es','ru','pt','zh-CN'].includes(x));return x}
+const same=(a,b)=>a.cid===b.cid&&a.owner===b.owner
+function profile(d,current){
+ return {lang:d.lang,admin:admins.has(chars(d).find(c=>c.id===current)?.cid),accounts:d.accounts.map(a=>({id:a.id,label:a.label,characters:a.characters.map(({id,cid,name,balance,counts,synced,failures,status})=>({id,cid,name,balance,counts,synced,failures,status,current:id===current}))}))}
+}
+// Add the character to the profile. Pure, so it can run again after a conflict.
+function attach(d,info){
+ const c=info.c
+ if(info.account!=null&&info.destination&&!d.accounts.some(a=>a.id===info.account&&a.label===info.destination))return {error:'link_changed'}
+ let person=chars(d).find(x=>same(x,c))
+ if(!person){
+  let a=d.accounts.find(x=>x.id===info.account)
+  if(!a){
+   const name=info.title||c.name
+   if(d.accounts.some(x=>x.label===name))return {error:'account_name'}
+   a={label:name,id:d.next++,characters:[]};d.accounts.push(a)
+  }
+  person={id:d.next++};a.characters.push(person)
+ }
+ Object.assign(person,c,{status:''})
+ return {added:person.id}
+}
+// Returns null when done, or the reason why nothing new could be read.
+export async function syncCharacter(uid,cid,guard=()=>{}){
+ let c=chars(await store.load(uid)).find(x=>x.id===cid)
+ requireOk(c,403)
+ if(!c.refresh)return c.status==='transfer'?'transfer':'invalid_grant'
+ if(!due(c))return null
+ if(pauseOf(c)>Date.now())return 'esi_limited'
+ const at=(d,change)=>{guard(d);const x=chars(d).find(x=>x.id===cid);requireOk(x,403);return change(x)}
+ let auth
+ try{auth=await exchange({grant_type:'refresh_token',refresh_token:c.refresh})}
+ catch(e){
+  if(e.reason==='invalid_grant'){
+   // Another device may just have replaced this token: keep the newer one.
+   const used=c.refresh
+   await store.update(uid,d=>at(d,x=>{if(x.refresh!==used)return false;x.status='revoked'}))
+  }
+  return e.reason||'refresh_failed'
+ }
+ if(!same(auth,c)){
+  await store.update(uid,d=>{const x=chars(d).find(x=>x.id===cid);if(x){delete x.refresh;x.status='transfer'}d.sessions={}})
+  requireOk(false,403)
+ }
+ if(auth.refresh!==c.refresh){
+  const {d}=await store.update(uid,d=>at(d,x=>{x.refresh=auth.refresh}))
+  c=chars(d).find(x=>x.id===cid)
+ }
+ const snap=await download(c,auth.access)
+ if(snap.failures.length){console.warn('EMA partial',snap.failures.join(','));for(const f of snap.failures)await store.event(f)}
+ await store.saveSync(uid,cid,snap,guard)
+ return null
+}
+export async function dispatch(action,p,token){
+ let uid,current,d
+ if(token){
+  const s=open('session',token);uid=s.uid;current=s.current
+  if(action==='names'){
+   requireOk(Array.isArray(p.ids)&&p.ids.length<=1000&&p.ids.every(x=>Number.isSafeInteger(x)&&x>0&&x<100000000))
+   return {names:await resolve([...new Set(p.ids)])}
+  }
+  d=await store.load(uid)
+ }
+ const guard=x=>{requireOk(x.sessions[hash(token)]>Date.now()&&chars(x).some(c=>c.id===current&&c.status!=='transfer'),403)}
+ if(token)guard(d)
+ if(action==='start'){
+  let account=null,title=null
+  if(token){
+   if(p.account!=null){requireOk(d.accounts.some(a=>a.id===p.account));account=p.account}
+   else title=label(p.label)
+  }
+  const state=id(),verifier=id()
+  const nonce=seal('attempt',{state,verifier,account,title,lang:language(p.lang),bind:hash(token),until:Date.now()+600000})
+  const q=new URLSearchParams({response_type:'code',client_id:client,redirect_uri:origin+'/callback',scope:scopes.join(' '),state,code_challenge:hash(verifier),code_challenge_method:'S256'})
+  return {state,nonce,url:login+'/v2/oauth/authorize?'+q}
+ }
+ if(action==='finish'){
+  if(!p.nonce)return {error:'browser'}
+  const pending=open('attempt',p.nonce)
+  requireOk(pending.bind===hash(token)&&pending.state===p.state)
+  if(p.denied)return {error:'denied'}
+  requireOk(typeof p.code==='string'&&p.code.length)
+  const {access,...c}=await exchange({grant_type:'authorization_code',code:p.code,code_verifier:pending.verifier})
+  const info={c,account:pending.account,title:pending.title}
+  if(token){
+   const existing=d.accounts.find(a=>a.characters.some(x=>same(x,c)))
+   const target=existing||d.accounts.find(a=>a.id===info.account||a.label===info.title)
+   const reuse=!!target&&!existing&&info.account===null
+   if(target)info.account=target.id
+   const owner=await store.identity(c)
+   info.external=!!owner&&owner!==uid
+   info.destination=target?.label||info.title
+   return {ticket:seal('confirm',{...info,bind:hash(token),until:Date.now()+180000}),name:c.name,label:info.destination,external:info.external,reuse}
+  }
+  // The identity is reserved first: two simultaneous logins share one profile.
+  uid=await store.identity(c)||await store.claim(c,id())
+  let session_,added
+  const until=Date.now()+session
+  const {d:saved}=await store.update(uid,x=>{
+   const r=attach(x,info.account==null?{c}:info)
+   if(r.error)throw fail(r.error)
+   added=current=r.added
+   session_??=seal('session',{uid,current,until})
+   x.sessions=Object.fromEntries(Object.entries(x.sessions).filter(([,v])=>v>Date.now()).slice(-15))
+   x.sessions[hash(session_)]=until
+   x.seen=Date.now()
+  },{accounts:[],lang:pending.lang,sessions:{},next:1})
+  return {...profile(saved,current),token:session_,added}
+ }
+ requireOk(token,403)
+ if(action==='confirm'){
+  const info=open('confirm',p.ticket)
+  requireOk(info.bind===hash(token),403)
+  const owner=await store.identity(info.c)
+  if((!!owner&&owner!==uid)!==!!info.external||info.external&&p.syncOnly!==true)return {error:'link_changed'}
+  const check=attach(structuredClone(d),info)
+  if(check.error)return check
+  if(!owner&&await store.claim(info.c,uid)!==uid)return {error:'link_changed'}
+  const {d:saved,out}=await store.update(uid,x=>{guard(x);const r=attach(x,info);if(r.error)throw fail(r.error);return r})
+  return {...profile(saved,current),added:out.added}
+ }
+ if(action==='logout'){await store.update(uid,x=>{delete x.sessions[hash(token)]});return {end:true}}
+ if(action==='logout-all'){await store.update(uid,x=>{x.sessions={}});return {end:true}}
+ if(action==='language')return profile((await store.update(uid,x=>{guard(x);x.lang=language(p.lang)})).d,current)
+ if(action==='rename'){
+  const name=label(p.label)
+  const {d:saved}=await store.update(uid,x=>{
+   guard(x)
+   const a=x.accounts.find(a=>a.id===p.account);requireOk(a)
+   if(x.accounts.some(b=>b!==a&&b.label===name))throw fail('account_name')
+   a.label=name
+  })
+  return profile(saved,current)
+ }
+ if(action==='orders'){
+  const {rows,next,version}=await store.page(uid,d,p.from??null,pageSize)
+  return {rows,next,version}
+ }
+ if(action==='extras')return store.extras(uid,d)
+ if(action==='sync'){
+  const error=await syncCharacter(uid,p.id,guard)
+  if(error)return {error}
+  return profile(await store.load(uid),current)
+ }
+ if(action==='unlink'){
+  const c=chars(d).find(x=>x.id===p.id)
+  requireOk(c&&c.id!==current)
+  await store.forget(uid,c)
+  const {d:saved}=await store.update(uid,x=>{
+   guard(x)
+   for(const a of x.accounts)a.characters=a.characters.filter(y=>y.id!==c.id)
+   x.accounts=x.accounts.filter(a=>a.characters.length)
+  })
+  await revoke(c.refresh)
+  return profile(saved,current)
+ }
+ if(action==='delete'){
+  requireOk(p.confirm===true)
+  const people=chars(d)
+  await store.remove(uid,people)
+  await Promise.all(people.map(c=>revoke(c.refresh)))
+  return {end:true}
+ }
+ if(action==='restore'){
+  // Lines of the player's own export. Existing lines always win.
+  const text=(x,re)=>{requireOk(typeof x==='string'&&re.test(x));return x}
+  const number=(x,max=1e15)=>{requireOk(typeof x==='number'&&Number.isFinite(x)&&x>=0&&x<=max);return x}
+  const whole=(x,max)=>{requireOk(Number.isSafeInteger(number(x,max)));return x}
+  requireOk(Array.isArray(p.rows)&&p.rows.length<=3000)
+  const rows=p.rows.map(r=>{requireOk(r&&typeof r==='object'&&!Number.isNaN(Date.parse(r.date)));return {mode:text(r.mode,/^(trades|closed)$/),ref:text(r.ref,/^\d{1,20}$/),date:text(r.date,/^\d{4}-\d\d-\d\d(T[\d:.]+Z)?$/),buy:r.buy===true,type:whole(r.type,2147483647),location:whole(r.location),total:whole(r.total),left:whole(r.left),price:number(r.price)}})
+  return {restored:(await store.addRows(uid,p.id,rows,guard)).out||0}
+ }
+ if(action.startsWith('admin-')){
+  requireOk(admins.has(chars(d).find(c=>c.id===current)?.cid),403)
+  if(action==='admin-status')return {...await store.stats(),storage:store.kind,keys:keyState,cron:!!cronSecret,region:process.env.VERCEL_REGION||'',commit:(process.env.VERCEL_GIT_COMMIT_SHA||'').slice(0,7)}
+  if(action==='admin-backup')return backupPage(p.cursor)
+  if(action==='admin-reseal'){
+   requireOk(keyState.v2==='active')
+   const blob=await resealPage(p.cursor)
+   return blob.next||store.kind==='blob'?blob:{...blob,database:(await store.reseal()).changed}
+  }
+  if(action==='admin-migrate'){requireOk(store.kind==='postgres');return store.migrate()}
+ }
+ requireOk(action==='profile',403)
+ return profile(d,current)
+}
+// Daily run: accounts used in the last 60 days, characters not read for 20 hours.
+export async function daily(budget=240000){
+ const stop=Date.now()+budget,done={synced:0,failed:0,left:0}
+ const all=[]
+ for await(const uid of store.profiles())all.push(uid)
+ all.sort(()=>Math.random()-.5)
+ for(const uid of all){
+  if(Date.now()>stop){done.left++;continue}
+  let d
+  try{d=await store.load(uid)}catch{done.failed++;continue}
+  const seen=d.seen||Math.max(0,...Object.values(d.sessions),...chars(d).map(c=>(c.synced||0)*1000))
+  if(seen<Date.now()-60*86400000)continue
+  for(const c of chars(d)){
+   if(!c.refresh||['revoked','transfer'].includes(c.status)||(c.synced||0)*1000>Date.now()-20*3600000)continue
+   if(Date.now()>stop){done.left++;break}
+   try{if(await syncCharacter(uid,c.id))done.failed++;else done.synced++}catch{done.failed++}
+  }
+ }
+ return done
+}

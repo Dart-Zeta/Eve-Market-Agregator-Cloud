@@ -1,0 +1,329 @@
+import test,{beforeEach} from 'node:test'
+import assert from 'node:assert/strict'
+import {createHash,randomBytes} from 'node:crypto'
+import {files,faults,ops} from './blob.mjs'
+import {world,resetWorld,reply} from './world.mjs'
+import {resetPause,stock} from '../web/lib/esi.js'
+import {allow,limits} from '../web/lib/limit.js'
+import {seal,open,openWith,hash} from '../web/lib/util.js'
+import {keys,keyState} from '../web/lib/config.js'
+const {dispatch,daily}=await import('../web/lib/app.js')
+const {store}=await import('../web/lib/store.js')
+const isPg=store.kind==='postgres'
+if(isPg)test.after(()=>store.close())
+console.warn=()=>{}
+beforeEach(()=>{files.clear();faults.put=faults.del=null;resetWorld();resetPause()})
+const cid=(r,name)=>r.accounts.flatMap(a=>a.characters).find(c=>c.name===name)
+async function login(code='a'){const s=await dispatch('start',{lang:'fr'},'');return dispatch('finish',{code,state:s.state,nonce:s.nonce},'')}
+async function add(token,code,label){
+ const s=await dispatch('start',{lang:'fr',label},token),t=await dispatch('finish',{code,state:s.state,nonce:s.nonce},token)
+ return {ticket:t,result:t.error?t:await dispatch('confirm',{ticket:t.ticket,syncOnly:!!t.external},token)}
+}
+let serial=0
+// PostgreSQL keeps data between tests, so each test uses its own owner marks.
+const fresh=()=>{serial++;for(const p of 'abcd')world.owner[p]='o'+serial+p+randomBytes(4).toString('hex')}
+const order=(n,x={})=>({order_id:n,type_id:34,location_id:60003760,volume_total:10,volume_remain:4,issued:'2026-12-01T10:00:00Z',price:2.5,is_buy_order:true,duration:90,...x})
+const trade=(n,x={})=>({transaction_id:n,type_id:35,location_id:60003760,quantity:3,date:'2026-12-02T10:00:00Z',unit_price:7,is_buy:false,...x})
+const market=()=>Object.assign(world.routes,{
+ orders:()=>reply([order(1),order(2,{is_buy_order:false})],{expires:1200,etag:'"o1"'}),
+ 'orders/history':()=>reply([order(3,{state:'expired',volume_remain:0}),order(4,{state:'cancelled',volume_remain:10})],{expires:3600}),
+ 'wallet/transactions':()=>reply([trade(5),trade(6)],{expires:3600}),
+ 'wallet/journal':()=>reply([{id:7,date:'2026-12-02T10:00:00Z',ref_type:'transaction_tax',amount:-1.5},{id:8,date:'2026-12-02T10:00:00Z',ref_type:'player_donation',amount:99}],{expires:3600}),
+ assets:()=>reply([{item_id:100,type_id:34,location_id:60003760,quantity:5},{item_id:101,type_id:35,location_id:100,quantity:2}],{expires:3600})})
+
+test('sign-in: PKCE, state, profile persistence, no token sent to the page',async()=>{
+ fresh()
+ const s=await dispatch('start',{lang:'it'},''),q=new URL(s.url).searchParams
+ await assert.rejects(dispatch('finish',{code:'a',state:'other',nonce:s.nonce},''))
+ const r=await dispatch('finish',{code:'a',state:s.state,nonce:s.nonce},'')
+ assert.equal(createHash('sha256').update(world.verifier).digest('base64url'),q.get('code_challenge'))
+ assert.equal(r.lang,'it')
+ assert(!JSON.stringify(r).includes('secret'))
+ for(const v of files.values())assert(!v.includes('secret'))
+ await dispatch('language',{lang:'de'},r.token)
+ await dispatch('logout',{},r.token)
+ await assert.rejects(dispatch('profile',{},r.token))
+ assert.equal((await login()).lang,'de')
+})
+test('sign-in: invalid CCP tokens are refused',async()=>{
+ fresh()
+ for(const claims of [{iss:'https://evil.example'},{aud:'sample-client'},{aud:['EVE Online']},{exp:1},{scp:['x']},{sub:'CHARACTER:EVE:0'},{owner:null},{owner:''}]){
+  world.claims=claims;await assert.rejects(login(),JSON.stringify(claims))
+ }
+ world.claims={};world.wrongKey=true;await assert.rejects(login())
+ world.wrongKey=false;assert.ok((await login()).token)
+})
+test('two simultaneous first sign-ins share one profile',async()=>{
+ fresh()
+ const [x,y]=await Promise.all([login(),login()])
+ await dispatch('language',{lang:'ru'},x.token)
+ assert.equal((await dispatch('profile',{},y.token)).lang,'ru')
+ if(!isPg)assert.equal([...files.keys()].filter(k=>k.startsWith('v2/')).length,1)
+})
+test('synchronisation: rows, fees, stock, executed orders only',async()=>{
+ fresh();market()
+ const {token,...p}=await login(),id=cid(p,'Ana').id
+ const r=await dispatch('sync',{id},token)
+ assert.deepEqual(cid(r,'Ana').counts,{assets:2,buy:1,sell:1})
+ const {rows}=await dispatch('orders',{},token)
+ assert.deepEqual(rows.map(r=>r.ref).sort(),['1','2','3','5','6'])
+ assert.equal(rows.find(r=>r.ref==='3').state,'expired')
+ const extras=await dispatch('extras',{},token)
+ assert.deepEqual(extras.fees.map(f=>[f.ref,f.amount]),[['7',-1.5]])
+ assert.deepEqual(extras.stock.sort(),[[id,34,60003760,5],[id,35,60003760,2]])
+})
+test('CCP cache: no request before expiry, then If-None-Match',async()=>{
+ fresh();market()
+ const {token,...p}=await login(),id=cid(p,'Ana').id
+ await dispatch('sync',{id},token)
+ // wallet has no Expires header here, so a one minute minimum applies
+ const n=world.calls.length,puts=ops.put
+ await dispatch('sync',{id},token)
+ assert.equal(world.calls.length,n);assert.equal(ops.put,puts)
+ const now=Date.now
+ try{
+  Date.now=()=>now()+1300000
+  world.routes.orders=({options})=>options.headers['If-None-Match']==='"o1"'?reply(null,{status:304,expires:1200}):assert.fail('no ETag')
+  await dispatch('sync',{id},token)
+  assert.deepEqual(world.calls.slice(n).map(c=>c.route).sort(),['orders','wallet'])
+  assert.equal((await dispatch('orders',{},token)).rows.filter(r=>r.mode==='open').length,2)
+ }finally{Date.now=now}
+})
+test('420 and 429 stop every other request',async()=>{
+ fresh();market()
+ const {token,...p}=await login(),id=cid(p,'Ana').id
+ world.routes.wallet=()=>reply({},{status:420,'x-esi-error-limit-reset':'30'})
+ for(const r of ['orders','orders/history','wallet/transactions','wallet/journal','assets'])world.routes[r]=async()=>{await new Promise(r=>setTimeout(r,30));return reply([],{status:503})}
+ const r=await dispatch('sync',{id},token)
+ assert.equal(cid(r,'Ana').status,'partial')
+ assert.equal(world.calls.length,6,'no retry during the pause')
+ resetPause()
+ assert.equal((await dispatch('sync',{id},token)).error,'esi_limited','the pause is stored')
+ assert.equal(world.calls.length,6)
+})
+test('504: retry, partial result, previous data kept',async()=>{
+ fresh();market()
+ const {token,...p}=await login(),id=cid(p,'Ana').id
+ world.routes.orders=({n})=>n<2?reply({},{status:504,'retry-after':'0'}):reply([order(1)])
+ assert.equal(cid(await dispatch('sync',{id},token),'Ana').status,'')
+ const now=Date.now
+ try{
+  Date.now=()=>now()+90000
+  world.routes.orders=()=>reply({},{status:504,'retry-after':'0'})
+  world.routes.wallet=()=>reply(777)
+  const c=cid(await dispatch('sync',{id},token),'Ana')
+  assert.deepEqual([c.balance,c.failures],[777,['esi_orders_504']])
+  assert.equal((await dispatch('orders',{},token)).rows.filter(r=>r.mode==='open').length,1)
+ }finally{Date.now=now}
+})
+test('transactions and pages are complete',async()=>{
+ fresh();market()
+ const {token,...p}=await login(),id=cid(p,'Ana').id
+ world.routes['wallet/transactions']=({url})=>{const from=Number(url.searchParams.get('from_id')||99999);return reply(from===99999?Array.from({length:2500},(_,i)=>trade(5000-i)):[trade(2501),trade(2400)])}
+ world.routes['orders/history']=({url})=>reply([order(9000+Number(url.searchParams.get('page')))],{'x-pages':'3'})
+ await dispatch('sync',{id},token)
+ const {rows}=await dispatch('orders',{},token)
+ assert.equal(rows.filter(r=>r.mode==='trades').length,2501)
+ assert.equal(rows.filter(r=>r.mode==='closed').length,3)
+})
+test('revoked character: precise error, other characters continue, new sign-in repairs',async()=>{
+ fresh();market()
+ const {token}=await login(),r=(await add(token,'b','Second')).result
+ world.revoked.add('b')
+ assert.equal((await dispatch('sync',{id:cid(r,'Bo').id},token)).error,'invalid_grant')
+ assert.equal((await dispatch('sync',{id:cid(r,'Ana').id},token)).error,undefined)
+ assert.equal(cid(await dispatch('profile',{},token),'Bo').status,'revoked')
+ world.revoked.clear()
+ const s=await dispatch('start',{lang:'fr',account:r.accounts[1].id},token),t=await dispatch('finish',{code:'b',state:s.state,nonce:s.nonce},token)
+ assert.equal(cid(await dispatch('confirm',{ticket:t.ticket},token),'Bo').status,'')
+})
+test('transferred character closes every session',async()=>{
+ fresh()
+ const x=await login(),y=await login()
+ world.owner.a='someone-else-'+randomBytes(4).toString('hex')
+ await assert.rejects(dispatch('sync',{id:cid(x,'Ana').id},x.token),{status:403})
+ for(const s of [x,y])await assert.rejects(dispatch('profile',{},s.token),{status:403})
+ const z=await login()
+ assert.equal((await dispatch('orders',{},z.token)).rows.length,0)
+})
+test('same character synchronised from two devices',async()=>{
+ fresh();market()
+ const x=await login(),y=await login(),id=cid(x,'Ana').id
+ const r=await Promise.all([dispatch('sync',{id},x.token),dispatch('sync',{id},y.token),dispatch('language',{lang:'es'},y.token)])
+ assert(r.every(x=>!x.error))
+ const p=await dispatch('profile',{},x.token)
+ assert.equal(p.lang,'es');assert.equal(cid(p,'Ana').counts.buy,1)
+})
+test('isolation between players, forged and missing tokens',async()=>{
+ fresh();market()
+ const x=await login(),y=await login('b')
+ const idx=cid(x,'Ana').id
+ await dispatch('sync',{id:idx},x.token)
+ assert.equal((await dispatch('orders',{},y.token)).rows.length,0)
+ await assert.rejects(dispatch('sync',{id:999},y.token))
+ await assert.rejects(dispatch('profile',{},x.token.slice(0,-3)+'abc'))
+ for(const action of ['profile','orders','extras','delete','admin-status','names'])await assert.rejects(dispatch(action,{ids:[],confirm:true},''),{status:403})
+ await assert.rejects(dispatch('admin-status',{},y.token),{status:403})
+ await assert.rejects(dispatch('admin-backup',{},y.token),{status:403})
+})
+test('character already in another profile: consent and separation',async()=>{
+ fresh();market()
+ const x=await login(),y=await login('b')
+ await dispatch('sync',{id:cid(y,'Bo').id},y.token)
+ const s=await dispatch('start',{lang:'fr',label:'Alt'},x.token),t=await dispatch('finish',{code:'b',state:s.state,nonce:s.nonce},x.token)
+ assert.equal(t.external,true)
+ assert.equal((await dispatch('confirm',{ticket:t.ticket},x.token)).error,'link_changed')
+ await assert.rejects(dispatch('confirm',{ticket:t.ticket,syncOnly:true},y.token))
+ const r=await dispatch('confirm',{ticket:t.ticket,syncOnly:true},x.token)
+ assert.equal(r.accounts.length,2)
+ assert.equal((await dispatch('orders',{},x.token)).rows.length,0,'nothing copied from the other profile')
+ // Removing it here leaves the original profile reachable.
+ await dispatch('unlink',{id:cid(r,'Bo').id},x.token)
+ assert.equal((await dispatch('orders',{},(await login('b')).token)).rows.length,5)
+})
+test('duplicate account name is proposed, not refused',async()=>{
+ fresh()
+ const x=await login(),{ticket,result}=await add(x.token,'b','Ana')
+ assert.equal(ticket.reuse,true);assert.equal(result.accounts.length,1);assert.equal(result.accounts[0].characters.length,2)
+ await assert.rejects(dispatch('rename',{account:result.accounts[0].id,label:' '},x.token))
+})
+test('unlink removes data, revokes at CCP, protects the current character',async()=>{
+ fresh();market()
+ const x=await login(),{result}=await add(x.token,'b','Second'),b=cid(result,'Bo').id
+ await dispatch('sync',{id:b},x.token)
+ await assert.rejects(dispatch('unlink',{id:cid(result,'Ana').id},x.token))
+ const p=await dispatch('unlink',{id:b},x.token)
+ assert.equal(p.accounts.length,1);assert(world.revocations[0].startsWith('b.'))
+ assert.equal((await dispatch('orders',{},x.token)).rows.length,0)
+ assert.equal((await login('b')).accounts[0].characters.length,1,'new independent profile')
+})
+test('account deletion is complete and repeatable after an outage',async()=>{
+ fresh();market()
+ const x=await login();await dispatch('sync',{id:cid(x,'Ana').id},x.token)
+ await assert.rejects(dispatch('delete',{},x.token))
+ if(!isPg){
+  faults.del=path=>path.startsWith('v2/')
+  await assert.rejects(dispatch('delete',{confirm:true},x.token))
+  faults.del=null
+ }
+ await dispatch('delete',{confirm:true},x.token)
+ await assert.rejects(dispatch('profile',{},x.token),{status:403})
+ assert.equal(files.size,0)
+ assert.equal((await dispatch('orders',{},(await login()).token)).rows.length,0)
+})
+test('disconnect all devices',async()=>{
+ fresh()
+ const x=await login(),y=await login()
+ await dispatch('logout-all',{},x.token)
+ for(const s of [x,y])await assert.rejects(dispatch('profile',{},s.token))
+})
+test('restore an export: adds missing lines only, checks fields',async()=>{
+ fresh();market()
+ const x=await login(),id=cid(x,'Ana').id
+ await dispatch('sync',{id},x.token)
+ const row={mode:'trades',ref:'1000',date:'2025-01-01T00:00:00Z',buy:true,type:34,location:60003760,total:5,left:0,price:1}
+ assert.equal((await dispatch('restore',{id,rows:[row,{...row,ref:'5',price:999}]},x.token)).restored,1)
+ assert.equal((await dispatch('orders',{},x.token)).rows.find(r=>r.ref==='5').price,7)
+ for(const bad of [{mode:'open'},{ref:'<b>'},{price:-1},{total:1.5},{date:'x'}])await assert.rejects(dispatch('restore',{id,rows:[{...row,...bad}]},x.token),JSON.stringify(bad))
+})
+test('item names: one unknown identifier does not lose the others',async()=>{
+ fresh()
+ const x=await login()
+ world.routes['universe/names/']=({options})=>{const ids=JSON.parse(options.body);return ids.includes(666)?reply({},{status:404}):reply(ids.map(id=>({id,name:'N'+id})))}
+ const {names}=await dispatch('names',{ids:[34,35,666,36]},x.token)
+ assert.deepEqual(names,{34:'N34',35:'N35',36:'N36'})
+})
+test('nested containers count at their place',()=>{
+ assert.deepEqual(stock([{item_id:1,type_id:9,location_id:60,quantity:1},{item_id:2,type_id:8,location_id:1,quantity:1},{item_id:3,type_id:7,location_id:2,quantity:4}]),[[9,60,1],[8,60,1],[7,60,4]])
+})
+test('daily run: due characters only, inactive players skipped',async()=>{
+ fresh();market()
+ const x=await login(),{result}=await add(x.token,'b','Second')
+ await dispatch('sync',{id:cid(result,'Ana').id},x.token)
+ const before=world.calls.length
+ await daily()
+ assert(world.calls.slice(before).filter(c=>c.cid===90000001).length===0)
+ const p=await dispatch('profile',{},x.token)
+ assert.ok(cid(p,'Bo').synced)
+ const n=world.calls.length,now=Date.now
+ try{Date.now=()=>now()+61*86400000;await daily()}finally{Date.now=now}
+ assert.equal(world.calls.length,n)
+})
+test('administration: figures only, no trading data',async()=>{
+ fresh();market()
+ const x=await login();await dispatch('sync',{id:cid(x,'Ana').id},x.token)
+ const s=await dispatch('admin-status',{},x.token)
+ assert(s.players>=1&&s.characters>=1);assert.equal(s.storage,store.kind)
+ assert(!/Ana|secret|60003760/.test(JSON.stringify(s)))
+})
+test('request limits',()=>{
+ for(let n=0;n<limits.delete;n++)assert(allow('1.1.1.1','delete',1000))
+ assert(!allow('1.1.1.1','delete',1000));assert(allow('2.2.2.2','delete',1000));assert(allow('1.1.1.1','delete',70000))
+})
+if(!isPg){
+ test('storage outage, lost confirmation, conflict',async()=>{
+  fresh()
+  const x=await login()
+  let n=0
+  faults.put=()=>n++?null:'outage'
+  assert.equal((await dispatch('language',{lang:'de'},x.token)).lang,'de')
+  n=0;faults.put=()=>n++?null:'lost'
+  assert.equal((await dispatch('language',{lang:'ru'},x.token)).lang,'ru')
+  assert.equal(n,1,'a landed write is not repeated')
+  faults.put=()=>'outage'
+  await assert.rejects(dispatch('language',{lang:'fr'},x.token),{reason:'storage_write'})
+  faults.put=null
+  assert.equal((await dispatch('profile',{},x.token)).lang,'ru')
+ })
+ test('older formats are read; the old copy stays until deletion',async()=>{
+  fresh()
+  const x=await login(),uid=open('session',x.token).uid,path='v2/'+hash(uid)+'.bin',old='profiles/'+uid
+  const d=open(path,files.get(path))
+  d.accounts[0].characters[0].rows=[{mode:'closed',ref:'1',character:2,date:'2026-01-01',buy:true,type:34,location:1,total:5,left:5,price:1},{mode:'trades',ref:'2',character:2,date:'2026-01-01',buy:true,type:34,location:1,total:5,left:0,price:1}]
+  const legacy=seal(old,d);files.delete(path);files.set(old,legacy)
+  assert.equal((await dispatch('orders',{},x.token)).rows.length,1,'never executed order hidden')
+  await dispatch('language',{lang:'pt'},x.token)
+  assert.equal(files.get(old),legacy);assert(files.has(path))
+  await dispatch('delete',{confirm:true},x.token);assert.equal(files.size,0)
+ })
+ test('key replacement and encrypted backup',async()=>{
+  fresh();market()
+  const x=await login();await dispatch('sync',{id:cid(x,'Ana').id},x.token)
+  const b=await dispatch('admin-backup',{},x.token)
+  assert.equal(b.items.length,2);assert(!JSON.stringify(b).includes('Ana'))
+  await assert.rejects(dispatch('admin-reseal',{},x.token))
+  const next=randomBytes(32);keys.unshift(next);keyState.v2='active'
+  try{
+   assert.equal((await dispatch('admin-reseal',{},x.token)).changed,2)
+   assert.equal((await dispatch('admin-reseal',{},x.token)).changed,0)
+   for(const [path,v] of files)openWith(next,path,v)
+   assert.equal((await dispatch('orders',{},x.token)).rows.length,5)
+  }finally{keys.shift();keyState.v2='absent'}
+ })
+}else{
+ test('existing profiles are copied to PostgreSQL, compared, source untouched',async()=>{
+  fresh()
+  const {blobStore}=await import('../web/lib/blobstore.js')
+  const uid='legacy'+randomBytes(8).toString('hex'),c={id:2,cid:90000003,owner:world.owner.c,name:'Cy',refresh:'c.secret',status:''}
+  await blobStore.claim(c,uid)
+  const rows=Array.from({length:12500},(_,i)=>({mode:'trades',ref:String(i+1),character:2,date:'2026-01-01T00:00:00Z',buy:i%2===0,type:34,location:60003760,total:i+1,left:0,price:1.25}))
+  await blobStore.update(uid,()=>{},{lang:'fr',sessions:{},next:3,accounts:[{id:1,label:'Cy',characters:[{...c,rows,balance:5}]}]})
+  const before=new Map(files)
+  const x=await login('c'),a=await dispatch('orders',{},x.token),b=await dispatch('orders',{from:a.next},x.token)
+  assert.equal(a.rows.length+b.rows.length,12500);assert.equal(b.next,null)
+  assert.equal(new Set([...a.rows,...b.rows].map(r=>r.ref)).size,12500)
+  assert.deepEqual(files,before)
+  await dispatch('delete',{confirm:true},x.token)
+  assert.equal(files.size,0)
+  assert.equal((await dispatch('orders',{},(await login('c')).token)).rows.length,0)
+ })
+ test('administration can copy everything, twice',async()=>{
+  fresh()
+  const {blobStore}=await import('../web/lib/blobstore.js')
+  const x=await login()
+  const c={id:2,cid:90000004,owner:world.owner.d,name:'Di',refresh:'d.secret'},uid='m'+randomBytes(8).toString('hex')
+  await blobStore.claim(c,uid);await blobStore.update(uid,()=>{},{lang:'fr',sessions:{},next:3,accounts:[{id:1,label:'Di',characters:[c]}]})
+  assert.equal((await dispatch('admin-migrate',{},x.token)).copied,1)
+  assert.equal((await dispatch('admin-migrate',{},x.token)).copied,1)
+ })
+}

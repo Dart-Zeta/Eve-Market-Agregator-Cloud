@@ -37,10 +37,43 @@ La semaine débute le lundi à minuit UTC. Tout l’historique correspond aux re
 
 En cas de demande expirée ou déjà utilisée, repartir de la page joueur et sélectionner le personnage dans les dix minutes. Éviter les anciens onglets de sélection CCP. Pour ajouter un personnage, terminer dans le même onglet. Le code entre crochets identifie l’étape en erreur. Le journal players/sso.log contient l’heure et le statut des échanges. Ne jamais communiquer une URL de retour, un jeton ou un mot de passe.
 
-## Prévisualisation Vercel
-Depuis la racine, lancer `python scripts/vercel_preview.py` puis versionner les changements avec le résultat dans `web/`. Utiliser ce répertoire comme racine Vercel, sans framework. Seuls index.html et modele.csv sont déployés. La console Windows et le SSO ne sont pas inclus.
+# EMA Cloud · version Web
 
-Le modèle UTF-8 utilise des virgules sans guillemets ni virgule dans les valeurs, des dates ISO UTC et le point décimal. Les modes sont open, trades et closed. Le sens est buy ou sell. Pour trades, remaining vaut zéro. Limite de 2 Mo. Le chargement remplace les exemples dans l’onglet. Actualiser réinitialise les données.
+La version Web est indépendante des programmes Windows décrits plus haut. Racine Vercel : `web`, sans framework, région Francfort.
 
-## Vercel avec EVE SSO
-Utiliser web comme racine, sans framework. Configurer EMA_CLIENT_ID (client public PKCE), EMA_DATA_KEY (32 octets aléatoires en hexadécimal, garder la clé pour relire les profils) et BLOB_READ_WRITE_TOKEN (Blob privé) en production. Callback exact https://eve-market-aggregator-cloud.vercel.app/callback avec les trois droits de lecture indiqués plus haut. Ne jamais copier le secret CCP dans le dépôt. Générer la page par python scripts/cloud_page.py et la démo séparée par python scripts/vercel_preview.py. Tester avec node scripts/test_cloud.mjs. Un essai manuel avec consentement CCP reste nécessaire.
+| Dossier ou fichier | Rôle |
+| --- | --- |
+| web/index.html, app.js, app.css | Page joueur, à modifier directement |
+| web/admin.html, admin.js | Administration, sans donnée commerciale |
+| web/texts.js | Textes générés par `python scripts/web_texts.py` depuis player.tsv, scripts/preview.tsv et web.tsv |
+| web/api/ema.js, web/api/cron.js | Points d’entrée du serveur |
+| web/lib | Connexion CCP, lectures ESI, règles, stockages Blob et PostgreSQL |
+| web/catalogue | Catalogue public facultatif, généré par `python scripts/web_catalogue.py` |
+| web/demo.html, demo.js, demo.css | Démonstration générée par `python scripts/vercel_preview.py` |
+
+## Réglages Vercel, en production uniquement
+
+| Variable | Rôle |
+| --- | --- |
+| EMA_CLIENT_ID | Application CCP, client public PKCE |
+| EMA_DATA_KEY | Clé d’origine. Ne jamais la modifier ni la supprimer sans avoir appliqué la nouvelle clé |
+| EMA_DATA_KEY_V2 | Nouvelle clé dont vous gardez une copie. Elle devient prioritaire, l’ancienne reste lisible |
+| BLOB_READ_WRITE_TOKEN | Stockage privé |
+| EMA_ADMIN_CHARACTERS | Numéros des personnages administrateurs |
+| CRON_SECRET | Active la synchronisation quotidienne |
+| DATABASE_URL | Active PostgreSQL et la copie automatique des profils |
+
+Cles-Cloud.cmd crée `cles-cloud.env` avec la nouvelle clé, le secret quotidien et le numéro d’administrateur. Garder ce fichier sur un support privé, l’importer dans Vercel, puis redéployer.
+
+## Sauvegarder et restaurer
+
+1. Se connecter avec un personnage administrateur, puis ouvrir Administration.
+2. Si la nouvelle clé est active, choisir Appliquer la nouvelle clé. L’opération peut être répétée.
+3. Télécharger la sauvegarde chiffrée et la conserver ailleurs que sur Vercel.
+4. Contrôler le fichier avec `node scripts/sauvegarde_cloud.mjs SAUVEGARDE.json cles-cloud.env`. L’option `--restaurer` remet les fichiers absents sans remplacer ceux qui existent.
+
+Chaque joueur peut aussi exporter ses données depuis Comptes EVE et restaurer les transactions et ordres clôturés de ses personnages autorisés. Avec PostgreSQL, la sauvegarde de cette page couvre seulement l’ancien stockage : utiliser aussi les sauvegardes de l’hébergeur de la base.
+
+## Tester
+
+Dans web : `npm ci`, puis `npm test`. Ajouter DATABASE_URL vers une base de test vide pour contrôler PostgreSQL. `python tests/ui.py` contrôle les pages dans Chrome avec des joueurs fictifs. GitHub exécute tous ces tests à chaque envoi.

@@ -1,0 +1,207 @@
+import pg from 'pg'
+import {open,seal,hash,requireOk,fail,chars,identityOf} from './util.js'
+import {mergeMeta,visible} from './rows.js'
+import {blobStore} from './blobstore.js'
+
+// One line per order and transaction. Names, CCP identifiers, tokens and sessions stay encrypted in doc.
+const schema=`
+create table if not exists ema_profiles(k text primary key,doc text not null,seen timestamptz not null default now());
+create table if not exists ema_identities(h text primary key,k text not null,uid text not null);
+create index if not exists ema_identities_k on ema_identities(k);
+create table if not exists ema_removed(h text primary key,at timestamptz not null default now());
+create table if not exists ema_rows(k text not null references ema_profiles on delete cascade,c int not null,mode text not null,ref text not null,
+ date text not null,buy boolean not null,type int not null,location bigint not null,total bigint not null,remaining bigint not null,price double precision not null,extra jsonb,
+ primary key(k,c,mode,ref));
+create table if not exists ema_fees(k text not null references ema_profiles on delete cascade,c int not null,ref text not null,date text not null,kind text not null,amount double precision not null,primary key(k,c,ref));
+create table if not exists ema_stock(k text not null references ema_profiles on delete cascade,c int not null,type int not null,location bigint not null,quantity bigint not null,primary key(k,c,type,location));
+create table if not exists ema_events(day date not null default current_date,code text not null,n int not null default 1,primary key(day,code));
+`
+export function pgStore(connectionString){
+ const pool=new pg.Pool({connectionString,max:3,idleTimeoutMillis:5000,connectionTimeoutMillis:8000})
+ pool.on('error',()=>console.warn('EMA database idle'))
+ let prepared
+ const prepare=()=>prepared??=tx(async q=>{await q('select pg_advisory_xact_lock(7203141)');await q(schema)},true).catch(e=>{prepared=null;throw e})
+ async function tx(work,raw){
+  if(!raw)await prepare()
+  let db
+  try{db=await pool.connect()}catch{throw fail('storage_connect')}
+  try{
+   await db.query('begin')
+   const out=await work((text,values)=>db.query(text,values))
+   await db.query('commit')
+   return out
+  }catch(e){
+   await db.query('rollback').catch(()=>{})
+   if(e.reason||e.status)throw e
+   console.warn('EMA database',e.code||'error')
+   throw fail('storage_database')
+  }finally{db.release()}
+ }
+ const keyOf=uid=>hash(uid),purpose=k=>'pg/'+k
+ const light=d=>({...d,accounts:d.accounts.map(a=>({...a,characters:a.characters.map(({rows,fees,stock,...c})=>c)}))})
+ const save=(q,k,d)=>q('update ema_profiles set doc=$2,seen=now() where k=$1',[k,seal(purpose(k),light(d))])
+ async function insertRows(q,k,c,rows,replace){
+  // Large first synchronisations go in slices to bound memory.
+  let added=0
+  for(let n=0;n<rows.length;n+=5000){
+   const part=new Map(rows.slice(n,n+5000).map(r=>[r.mode+r.ref,r]))
+   const list=[...part.values()].map(({mode,ref,date,buy,type,location,total,left,price,character,...extra})=>({mode,ref,date,buy,type,location,total,remaining:left,price,extra:Object.keys(extra).length?extra:null}))
+   added+=(await q(`insert into ema_rows select $1,$2,x.* from jsonb_to_recordset($3::jsonb) as x(mode text,ref text,date text,buy boolean,type int,location bigint,total bigint,remaining bigint,price double precision,extra jsonb)
+    on conflict(k,c,mode,ref) do ${replace?'update set date=excluded.date,buy=excluded.buy,type=excluded.type,location=excluded.location,total=excluded.total,remaining=excluded.remaining,price=excluded.price,extra=excluded.extra':'nothing'}`,[k,c,JSON.stringify(list)])).rowCount
+  }
+  return added
+ }
+ const insertFees=(q,k,c,fees)=>q('insert into ema_fees select $1,$2,x.* from jsonb_to_recordset($3::jsonb) as x(ref text,date text,kind text,amount double precision) on conflict do nothing',[k,c,JSON.stringify(fees)])
+ async function insertStock(q,k,c,stock){
+  await q('delete from ema_stock where k=$1 and c=$2',[k,c])
+  await q('insert into ema_stock select $1,$2,x.* from jsonb_to_recordset($3::jsonb) as x(type int,location bigint,quantity bigint)',[k,c,JSON.stringify(stock.map(([type,location,quantity])=>({type,location,quantity})))])
+ }
+ // Copy a profile from the previous storage, compare, and leave the source untouched.
+ async function importProfile(q,uid){
+  const k=keyOf(uid)
+  if((await q('select 1 from ema_removed where h=$1',['profile/'+k])).rowCount)return false
+  const d=await blobStore.load(uid).catch(e=>{if(e.status===403)return null;throw e})
+  if(!d)return false
+  const made=await q('insert into ema_profiles(k,doc) values($1,$2) on conflict do nothing',[k,seal(purpose(k),light(d))])
+  if(!made.rowCount)return true
+  for(const c of chars(d)){
+   const rows=[...new Map((c.rows||[]).map(r=>[r.mode+r.ref,r])).values()]
+   await insertRows(q,k,c.id,rows,false)
+   if(c.fees?.length)await insertFees(q,k,c.id,c.fees)
+   if(c.stock?.length)await insertStock(q,k,c.id,c.stock)
+   const {rows:[got]}=await q('select count(*)::int n,coalesce(sum(total),0)::text t,coalesce(sum(remaining),0)::text r from ema_rows where k=$1 and c=$2',[k,c.id])
+   const sum=f=>rows.reduce((v,r)=>v+BigInt(r[f]),0n).toString()
+   if(got.n!==rows.length||got.t!==sum('total')||got.r!==sum('left'))throw fail('storage_import')
+  }
+  return true
+ }
+ async function locked(q,uid,fresh){
+  const k=keyOf(uid),find=()=>q('select doc from ema_profiles where k=$1 for update',[k])
+  let r=await find()
+  if(!r.rowCount){
+   if(!await importProfile(q,uid)){
+    requireOk(fresh,403)
+    await q('insert into ema_profiles(k,doc) values($1,$2) on conflict do nothing',[k,seal(purpose(k),light(fresh))])
+   }
+   r=await find()
+  }
+  return {k,d:open(purpose(k),r.rows[0].doc)}
+ }
+ async function identity(c){
+  const h=identityOf(c)
+  return tx(async q=>{
+   const r=await q('select uid from ema_identities where h=$1',[h])
+   if(r.rowCount)return open('identity/'+h,r.rows[0].uid).uid
+   if((await q('select 1 from ema_removed where h=$1',[h])).rowCount)return null
+   const uid=await blobStore.identity(c)
+   if(!uid||!await importProfile(q,uid))return null
+   await q('insert into ema_identities values($1,$2,$3) on conflict do nothing',[h,keyOf(uid),seal('identity/'+h,{uid})])
+   return uid
+  })
+ }
+ const store={
+  kind:'postgres',identity,
+  claim:(c,uid)=>tx(async q=>{
+   const h=identityOf(c)
+   await q('insert into ema_identities values($1,$2,$3) on conflict do nothing',[h,keyOf(uid),seal('identity/'+h,{uid})])
+   return open('identity/'+h,(await q('select uid from ema_identities where h=$1',[h])).rows[0].uid).uid
+  }),
+  load:uid=>tx(async q=>{
+   const k=keyOf(uid),r=await q('select doc from ema_profiles where k=$1',[k])
+   return r.rowCount?open(purpose(k),r.rows[0].doc):(await locked(q,uid)).d
+  }),
+  update:(uid,change,fresh)=>tx(async q=>{
+   const {k,d}=await locked(q,uid,fresh),out=change(d)
+   if(out!==false)await save(q,k,d)
+   // Rows of an unlinked character leave with it.
+   await q('delete from ema_rows where k=$1 and not c=any($2::int[])',[k,chars(d).map(c=>c.id)])
+   await q('delete from ema_fees where k=$1 and not c=any($2::int[])',[k,chars(d).map(c=>c.id)])
+   await q('delete from ema_stock where k=$1 and not c=any($2::int[])',[k,chars(d).map(c=>c.id)])
+   return {d,out}
+  }),
+  saveSync:(uid,cid,snap,guard)=>tx(async q=>{
+   const {k,d}=await locked(q,uid)
+   guard(d)
+   const c=chars(d).find(x=>x.id===cid);requireOk(c,403)
+   const accepted=mergeMeta(c,snap)
+   if(accepted.has('orders')&&snap.open){
+    await q("delete from ema_rows where k=$1 and c=$2 and mode='open'",[k,cid])
+    await insertRows(q,k,cid,snap.open,true)
+   }
+   await insertRows(q,k,cid,[...(snap.closed||[]),...(snap.trades||[])],true)
+   if(snap.fees?.length)await insertFees(q,k,cid,snap.fees)
+   if(accepted.has('assets')&&snap.stock)await insertStock(q,k,cid,snap.stock)
+   await save(q,k,d)
+   return {d}
+  }),
+  addRows:(uid,cid,rows,guard)=>tx(async q=>{
+   const {k,d}=await locked(q,uid);guard(d)
+   requireOk(chars(d).some(x=>x.id===cid),403)
+   return {d,out:await insertRows(q,k,cid,rows,false)}
+  }),
+  page:(uid,d,from,limit)=>tx(async q=>{
+   const at=from?String(from).split('|'):[-1,'','']
+   requireOk(at.length===3&&Number.isSafeInteger(Number(at[0])))
+   const r=await q('select * from ema_rows where k=$1 and (c,mode,ref)>($2,$3,$4) order by c,mode,ref limit $5',[keyOf(uid),Number(at[0]),at[1],at[2],limit])
+   const last=r.rows.at(-1)
+   // Keyset pages stay valid while another device synchronises.
+   return {rows:r.rows.map(x=>({mode:x.mode,ref:x.ref,character:x.c,date:x.date,buy:x.buy,type:x.type,location:Number(x.location),total:Number(x.total),left:Number(x.remaining),price:x.price,...x.extra})).filter(visible),
+    next:r.rowCount===limit?[last.c,last.mode,last.ref].join('|'):null,version:''}
+  }),
+  extras:uid=>tx(async q=>{
+   const k=keyOf(uid),fees=await q('select * from ema_fees where k=$1',[k]),stock=await q('select * from ema_stock where k=$1',[k])
+   return {fees:fees.rows.map(f=>({character:f.c,ref:f.ref,date:f.date,kind:f.kind,amount:f.amount})),stock:stock.rows.map(s=>[s.c,s.type,Number(s.location),Number(s.quantity)])}
+  }),
+  async forget(uid,c){
+   // The previous copy goes first: a failure keeps the link and can be repeated.
+   await blobStore.forget(uid,c)
+   const h=identityOf(c)
+   await tx(async q=>{
+    await q('delete from ema_identities where h=$1 and k=$2',[h,keyOf(uid)])
+    await q('insert into ema_removed values($1) on conflict do nothing',[h])
+   })
+  },
+  async remove(uid,people){
+   await blobStore.remove(uid,people)
+   const k=keyOf(uid)
+   await tx(async q=>{
+    await q('insert into ema_removed values($1) on conflict do nothing',['profile/'+k])
+    await q('delete from ema_identities where k=$1',[k])
+    await q('delete from ema_profiles where k=$1',[k])
+   })
+  },
+  async *profiles(){
+   const {rows}=await tx(q=>q('select distinct on(k) h,uid from ema_identities order by k,h'))
+   for(const r of rows){let uid;try{uid=open('identity/'+r.h,r.uid).uid}catch{continue}yield uid}
+  },
+  stats:()=>tx(async q=>{
+   const one=async s=>(await q(s)).rows[0]
+   return {...await one('select count(*)::int players from ema_profiles'),...await one('select count(*)::int characters from ema_identities'),...await one('select count(*)::int lines from ema_rows'),
+    ...await one('select pg_database_size(current_database())::float8 bytes'),events:(await q('select day::text,code,n from ema_events where day>current_date-14 order by day desc,n desc limit 100')).rows}
+  }),
+  event:code=>tx(q=>q('insert into ema_events(code) values($1) on conflict(day,code) do update set n=ema_events.n+1',[String(code).slice(0,60)])).catch(()=>{}),
+  // Copies every profile of the previous storage. Safe to repeat.
+  async migrate(){
+   let copied=0,unreadable=0
+   for await(const uid of blobStore.profiles(()=>unreadable++)){
+    const d=await blobStore.load(uid)
+    await store.load(uid).catch(e=>{if(e.status!==403)throw e})
+    for(const c of chars(d))if(c.owner)await identity(c)
+    copied++
+   }
+   return {copied,unreadable}
+  },
+  async reseal(){
+   let changed=0
+   const all=await tx(q=>q('select k from ema_profiles'))
+   for(const {k} of all.rows)await tx(async q=>{
+    const r=await q('select doc from ema_profiles where k=$1 for update',[k])
+    if(r.rowCount){await save(q,k,open(purpose(k),r.rows[0].doc));changed++}
+   })
+   await tx(async q=>{for(const r of (await q('select h,uid from ema_identities for update')).rows){await q('update ema_identities set uid=$2 where h=$1',[r.h,seal('identity/'+r.h,open('identity/'+r.h,r.uid))]);changed++}})
+   return {changed}
+  },
+  close:()=>pool.end()
+ }
+ return store
+}

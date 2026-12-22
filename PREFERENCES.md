@@ -3,7 +3,7 @@
 1. Utiliser en priorité des scripts réutilisables pour exécuter les commandes, les tests et la création des livrables. Limiter les tokens en affichant un bilan court et les seules erreurs utiles.
 2. Isoler entièrement EMA Cloud de l’ancienne application EVE. Ne jamais consulter, importer ou partager ses sources, données, jetons, paramètres ou services.
 3. Conserver le projet dans D:\EVE-Market-Aggregator-Cloud, données comprises. Interface et documentation en français, utilisation simple sous Windows.
-4. Aucun achat ni hébergement à ce stade. Première étape réservée à Patrick, administrateur.
+4. Hébergement Vercel. Aucun achat ni service payant sans accord de Patrick, administrateur.
 5. Maintenir ce fichier et SPECIFICATIONS.md à chaque évolution. Distinguer les préférences confirmées des choix techniques provisoires.
 6. Automatiser l’installation sur D: avec un lanceur Windows autonome et préserver un dossier déjà présent.
 7. Conserver un diagnostic lisible en cas d’échec et laisser le temps de le consulter.
@@ -35,3 +35,8 @@ En cas d’erreur de synchronisation, distinguer les étapes sans consigner les 
 En cas de conflit, préserver la version déjà enregistrée et ne jamais forcer un écrasement.
 Pour un personnage déjà associé à un autre profil, autoriser uniquement une synchronisation indépendante après consentement CCP et confirmation explicite. Ne pas fusionner les profils.
 En cas de panne ESI, continuer la synchronisation des autres données et personnages. Indiquer les relevés incomplets.
+
+## Fiabilisation · 22 décembre 2026
+Travailler en autonomie sur les opérations réversibles. Ne jamais modifier directement les données de production, ne rien supprimer d’important et ne révéler aucun secret. S’arrêter uniquement sur une action irréversible ou qui exige un secret inaccessible.
+La clé EMA_DATA_KEY n’a pas de copie hors de Vercel. Ne jamais l’écraser avant l’application de la nouvelle clé et le contrôle d’une sauvegarde.
+Tester sur les deux stockages et dans le navigateur avant chaque mise en ligne.

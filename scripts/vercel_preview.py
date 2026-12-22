@@ -20,7 +20,7 @@ head=page.split('<main>')[0].replace('__ORDER_CSS__',read('orders.css')+'''
 #stats b{display:block;font-size:21px;font-variant-numeric:tabular-nums}#stats span{font-size:13px}
 #notice{color:#ffb6a7}#scopeLeft{flex-wrap:wrap}
 ''').replace('</strong>','</strong><span id="preview"></span>')
-head=head.replace('<meta charset="utf-8">','''<meta charset="utf-8"><meta name="robots" content="noindex"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">''')
+head=head.replace('<meta charset="utf-8">','''<meta charset="utf-8"><meta name="robots" content="noindex">''')
 helpers=page[page.index('function node('):page.index('__ORDER_JS__')]
 orders=orders[:orders.index('function switchScreen')] +orders[orders.index('function renderBook'):]
 orders=orders.replace("$('switch').onclick=()=>{manage=!manage;draw()}","")
@@ -51,4 +51,13 @@ try{if(Object.hasOwn(labels,localStorage.emaLang))lang=localStorage.emaLang}catc
 for(const [k,v] of Object.entries(labels))$('lang').add(new Option(v,k))
 '''+helpers+orders+read('scripts/preview.js')+'\n</script></html>'
 assert 'fetch(' not in html and '127.0.0.1' not in html and '__ORDER' not in html
-(root/'web/demo.html').write_text(html,encoding='utf8')
+# Separate files: the site policy refuses inline scripts and styles.
+def split(text,tag,name,link):
+    start,end=text.index('<'+tag+'>'),text.index('</'+tag+'>')
+    out=text[start+len(tag)+2:end].strip()+'\n'
+    assert '</' not in out or tag=='script'
+    (root/'web'/name).write_text(out,encoding='utf8',newline='\n')
+    return text[:start]+link+text[end+len(tag)+3:]
+html=split(html,'style','demo.css','<link rel="stylesheet" href="/demo.css">')
+html=split(html,'script','demo.js','<script src="/demo.js"></script>')
+(root/'web/demo.html').write_text(html,encoding='utf8',newline='\n')
