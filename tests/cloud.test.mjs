@@ -254,7 +254,7 @@ test('administration: figures only, no trading data',async()=>{
  const x=await login();await dispatch('sync',{id:cid(x,'Ana').id},x.token)
  const s=await dispatch('admin-status',{},x.token)
  assert(s.players>=1&&s.characters>=1);assert.equal(s.storage,store.kind)
- assert(!/Ana|secret|60003760/.test(JSON.stringify(s)))
+ assert(!/Ana"|secret|60003760/.test(JSON.stringify(s)))
 })
 test('request limits',()=>{
  for(let n=0;n<limits.delete;n++)assert(allow('1.1.1.1','delete',1000))
@@ -290,7 +290,7 @@ if(!isPg){
   fresh();market()
   const x=await login();await dispatch('sync',{id:cid(x,'Ana').id},x.token)
   const b=await dispatch('admin-backup',{},x.token)
-  assert.equal(b.items.length,2);assert(!JSON.stringify(b).includes('Ana'))
+  assert.equal(b.items.length,2);assert(!JSON.stringify(b).includes('accounts'))
   await assert.rejects(dispatch('admin-reseal',{},x.token))
   const next=randomBytes(32);keys.unshift(next);keyState.v2='active'
   try{

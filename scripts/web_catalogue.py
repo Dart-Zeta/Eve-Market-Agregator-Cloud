@@ -15,10 +15,12 @@ def main():
     places=dict(stations(tables))
     assert len(types)>10000 and len(places)>4000,'Incomplete catalogue'
     out=root/'web/catalogue';out.mkdir(exist_ok=True)
+    def save(file,data):(out/file).write_text(json.dumps(data,ensure_ascii=False,separators=(',',':')),encoding='utf8',newline='\n')
+    save('stations.json',places)
     for lang in LANGS:
         key=lang.split('-')[0]
         name=lambda n:n.get(key) or n['en']
-        data={'types':{i:[name(n),c] for i,c,n in types},'cats':{i:name(n) for i,n in cats.items()},'stations':places}
-        (out/(lang+'.json')).write_text(json.dumps(data,ensure_ascii=False,separators=(',',':')),encoding='utf8',newline='\n')
+        data={'types':{i:[name(n),c] for i,c,n in types},'cats':{i:name(n) for i,n in cats.items()}}
+        save(lang+'.json',data)
     print('Catalogue :',len(types),'objets,',len(places),'stations')
 main()

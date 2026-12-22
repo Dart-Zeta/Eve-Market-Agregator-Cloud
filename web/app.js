@@ -30,6 +30,8 @@ function fromUTC(period,now=new Date()){
  if(period==='year')return Date.UTC(y,0,1)
  return 0
 }
+// Search ignores case and accents.
+const plain=x=>x.toLocaleLowerCase(lang).normalize('NFD').replace(/[\u0300-\u036f]/g,'')
 function resetFilters(){
  for(const id of ['accounts','characters',...filters])$(id).value=''
  page=0
@@ -47,8 +49,9 @@ try{known=JSON.parse(localStorage.emaNames||'{}')}catch{}
 async function loadCatalogue(){
  if(catalogueLang===lang)return
  catalogueLang=lang
- catalogue={types:{},cats:{},stations:{}}
- try{const r=await fetch('/catalogue/'+lang+'.json');if(r.ok)catalogue=await r.json()}catch{}
+ const get=async(name,empty)=>{try{const r=await fetch('/catalogue/'+name+'.json');if(r.ok)return await r.json()}catch{}return empty}
+ const [words,stations]=await Promise.all([get(lang,{types:{},cats:{}}),Object.keys(catalogue.stations).length?catalogue.stations:get('stations',{})])
+ catalogue={...words,stations}
 }
 async function nameEverything(data){
  await loadCatalogue()
@@ -121,7 +124,7 @@ function renderBook(){
  const byName=(a,b)=>textSort(a.name,b.name)
  options('category','Toutes les catégories',[...cats.values()].sort(byName))
  options('itemType','Tous les objets',[...types.values()].filter(i=>!$('category').value||i.cat==$('category').value).sort(byName))
- const start=fromUTC($('period').value),side=$('side').value,search=$('find').value.trim().toLocaleLowerCase(lang)
+ const start=fromUTC($('period').value),side=$('side').value,search=plain($('find').value.trim())
  const groups={open:[],trades:[],closed:[],stock:[]}
  for(const r of book.rows){
   const person=people.get(r.character),item=types.get(r.type)
@@ -129,7 +132,7 @@ function renderBook(){
   if($('category').value&&item.cat!=$('category').value)continue
   if($('itemType').value&&r.type!=$('itemType').value)continue
   const place=book.places[r.location]||'#'+r.location
-  if(search&&![item.name,r.type,item.category,place,r.location,person.name,person.account,r.ref].join(' ').toLocaleLowerCase(lang).includes(search))continue
+  if(search&&!plain([item.name,r.type,item.category,place,r.location,person.name,person.account,r.ref].join(' ')).includes(search))continue
   const quantity=r.mode==='open'?r.left:r.total-r.left
   groups[r.mode].push({...r,person:person.name,account:person.account,item:item.name,category:item.category,
    place,quantity,value:quantity*r.price})

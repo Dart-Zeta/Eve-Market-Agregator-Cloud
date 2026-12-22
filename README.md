@@ -48,7 +48,7 @@ La version Web est indépendante des programmes Windows décrits plus haut. Raci
 | web/texts.js | Textes générés par `python scripts/web_texts.py` depuis player.tsv, scripts/preview.tsv et web.tsv |
 | web/api/ema.js, web/api/cron.js | Points d’entrée du serveur |
 | web/lib | Connexion CCP, lectures ESI, règles, stockages Blob et PostgreSQL |
-| web/catalogue | Catalogue public facultatif, généré par `python scripts/web_catalogue.py` |
+| web/catalogue | Objets, catégories et stations publiés par CCP. À actualiser après une extension du jeu avec `python scripts/web_catalogue.py` |
 | web/demo.html, demo.js, demo.css | Démonstration générée par `python scripts/vercel_preview.py` |
 
 ## Réglages Vercel, en production uniquement

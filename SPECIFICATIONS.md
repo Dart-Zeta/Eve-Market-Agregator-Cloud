@@ -94,4 +94,4 @@ Cette section remplace les paragraphes Web antérieurs lorsqu’ils diffèrent.
 - Synchronisation quotidienne des comptes utilisés depuis moins de 60 jours, seulement si CRON_SECRET existe.
 
 ### Limites
-La limitation des requêtes est propre à chaque instance du serveur. Les structures de joueurs gardent leur numéro : leur nom exige un droit CCP supplémentaire. Le journal CCP couvre 30 jours. Après passage à PostgreSQL, un retour à Blob perdrait les nouveautés. Les anciennes copies Blob sont conservées jusqu’à la suppression du compte ou une décision de Patrick. Les traductions n’ont pas été relues par des natifs.
+CCP ne fournit pas les noms d’objets en italien ni en portugais : ils restent en anglais. La limitation des requêtes est propre à chaque instance du serveur. Les structures de joueurs gardent leur numéro : leur nom exige un droit CCP supplémentaire. Le journal CCP couvre 30 jours. Après passage à PostgreSQL, un retour à Blob perdrait les nouveautés. Les anciennes copies Blob sont conservées jusqu’à la suppression du compte ou une décision de Patrick. Les traductions n’ont pas été relues par des natifs.
