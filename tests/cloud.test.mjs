@@ -326,4 +326,26 @@ if(!isPg){
   assert.equal((await dispatch('admin-migrate',{},x.token)).copied,1)
   assert.equal((await dispatch('admin-migrate',{},x.token)).copied,1)
  })
+ test('the backup holds the database and can be restored to the first storage',async()=>{
+  fresh();market()
+  const {blobStore}=await import('../web/lib/blobstore.js')
+  // A profile that only exists in the previous storage must be in the backup too.
+  const c={id:2,cid:90000004,owner:world.owner.d,name:'Di',refresh:'d.secret'},uid='m'+randomBytes(8).toString('hex')
+  await blobStore.claim(c,uid);await blobStore.update(uid,()=>{},{lang:'fr',sessions:{},next:3,accounts:[{id:1,label:'Di',characters:[c]}]})
+  const x=await login(),id=cid(x,'Ana').id;await dispatch('sync',{id},x.token)
+  const items=[];let cursor=null
+  do{const part=await dispatch('admin-backup',{cursor},x.token);items.push(...part.items);cursor=part.next}while(cursor)
+  assert.equal(new Set(items.map(i=>i[0])).size,items.length)
+  assert(!JSON.stringify(items).includes('accounts'))
+  for(const [path,value] of files)assert(items.some(i=>i[0]===path&&i[1]===value))
+  await assert.rejects(dispatch('admin-backup',{cursor:"x:'"},x.token))
+  const db=await dispatch('orders',{},x.token),more=await dispatch('extras',{},x.token)
+  files.clear();for(const [path,value] of items)files.set(path,value)
+  const owner=await blobStore.identity({cid:90000001,owner:world.owner.a}),d=(await blobStore.load(owner))
+  const page=await blobStore.page(owner,d,null,1000),extra=await blobStore.extras(owner,d),sort=a=>[...a].sort((p,q)=>JSON.stringify(p)<JSON.stringify(q)?-1:1)
+  assert.equal(db.rows.length,5)
+  const plain=r=>Object.fromEntries(Object.entries(r).sort())
+  assert.deepEqual(sort(page.rows.map(plain)),sort(db.rows.map(plain)))
+  assert.deepEqual(sort(extra.fees.map(plain)),sort(more.fees.map(plain)));assert.deepEqual(sort(extra.stock),sort(more.stock))
+ })
 }

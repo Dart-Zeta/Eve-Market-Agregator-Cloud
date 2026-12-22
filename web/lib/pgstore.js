@@ -1,7 +1,7 @@
 import pg from 'pg'
 import {open,seal,hash,requireOk,fail,chars,identityOf} from './util.js'
 import {mergeMeta,visible} from './rows.js'
-import {blobStore} from './blobstore.js'
+import {blobStore,backupPage,pack} from './blobstore.js'
 
 // One line per order and transaction. Names, CCP identifiers, tokens and sessions stay encrypted in doc.
 const schema=`
@@ -16,6 +16,7 @@ create table if not exists ema_fees(k text not null references ema_profiles on d
 create table if not exists ema_stock(k text not null references ema_profiles on delete cascade,c int not null,type int not null,location bigint not null,quantity bigint not null,primary key(k,c,type,location));
 create table if not exists ema_events(day date not null default current_date,code text not null,n int not null default 1,primary key(day,code));
 `
+const rowOf=x=>({mode:x.mode,ref:x.ref,character:x.c,date:x.date,buy:x.buy,type:x.type,location:Number(x.location),total:Number(x.total),left:Number(x.remaining),price:x.price,...x.extra})
 export function pgStore(connectionString){
  const pool=new pg.Pool({connectionString,max:3,idleTimeoutMillis:5000,connectionTimeoutMillis:8000})
  pool.on('error',()=>console.warn('EMA database idle'))
@@ -145,7 +146,7 @@ export function pgStore(connectionString){
    const r=await q('select * from ema_rows where k=$1 and (c,mode,ref)>($2,$3,$4) order by c,mode,ref limit $5',[keyOf(uid),Number(at[0]),at[1],at[2],limit])
    const last=r.rows.at(-1)
    // Keyset pages stay valid while another device synchronises.
-   return {rows:r.rows.map(x=>({mode:x.mode,ref:x.ref,character:x.c,date:x.date,buy:x.buy,type:x.type,location:Number(x.location),total:Number(x.total),left:Number(x.remaining),price:x.price,...x.extra})).filter(visible),
+   return {rows:r.rows.map(rowOf).filter(visible),
     next:r.rowCount===limit?[last.c,last.mode,last.ref].join('|'):null,version:''}
   }),
   extras:uid=>tx(async q=>{
@@ -200,6 +201,40 @@ export function pgStore(connectionString){
    })
    await tx(async q=>{for(const r of (await q('select h,uid from ema_identities for update')).rows){await q('update ema_identities set uid=$2 where h=$1',[r.h,seal('identity/'+r.h,open('identity/'+r.h,r.uid))]);changed++}})
    return {changed}
+  },
+  // Same file format as the Blob store, so one tool checks and restores both.
+  // Steps: profiles (p), character links (i), then files never copied here (b).
+  async backup(cursor){
+   const [,step,at]=/^([pib]):([0-9a-f]*)$/.exec(cursor||'p:')||[];requireOk(step)
+   if(step==='p')return tx(async q=>{
+    const items=[];let last=at,size=0,unreadable=0
+    while(size<1500000&&items.length<50){
+     const r=await q('select k,doc from ema_profiles where k>$1 order by k limit 1',[last])
+     if(!r.rowCount)return {items,unreadable,next:'i:'}
+     const k=r.rows[0].k;let d
+     // One damaged profile never blocks the others, but it is reported.
+     try{d=open(purpose(k),r.rows[0].doc)}catch{unreadable++;last=k;continue}
+     const lines=await q('select * from ema_rows where k=$1 order by c,mode,ref',[k]),fees=await q('select * from ema_fees where k=$1',[k]),stock=await q('select * from ema_stock where k=$1',[k])
+     for(const c of chars(d)){
+      c.rows=lines.rows.filter(x=>x.c===c.id).map(rowOf)
+      c.fees=fees.rows.filter(f=>f.c===c.id).map(({ref,date,kind,amount})=>({ref,date,kind,amount}))
+      c.stock=stock.rows.filter(x=>x.c===c.id).map(x=>[x.type,Number(x.location),Number(x.quantity)])
+     }
+     const path='v2/'+k+'.bin',value=seal(path,pack(d))
+     if(items.length&&size+value.length>2500000)break
+     items.push([path,value]);size+=value.length;last=k
+    }
+    return {items,unreadable,next:'p:'+last}
+   })
+   if(step==='i')return tx(async q=>{
+    const r=await q('select h,uid from ema_identities where h>$1 order by h limit 2000',[at])
+    return {items:r.rows.map(x=>['identity/'+x.h,x.uid]),next:r.rowCount===2000?'i:'+r.rows.at(-1).h:'b:'}
+   })
+   const known=new Set(await tx(async q=>[...(await q('select k from ema_profiles')).rows.map(x=>'v2/'+x.k+'.bin'),
+    ...(await q('select h from ema_identities')).rows.map(x=>'identity/'+x.h),
+    ...(await q('select h from ema_removed')).rows.map(x=>x.h.startsWith('profile/')?'v2/'+x.h.slice(8)+'.bin':'identity/'+x.h)]))
+   const part=await backupPage(at,p=>known.has(p.startsWith('profiles/')?'v2/'+keyOf(p.slice(9))+'.bin':p))
+   return {items:part.items,next:part.next?'b:'+part.next:null}
   },
   close:()=>pool.end()
  }

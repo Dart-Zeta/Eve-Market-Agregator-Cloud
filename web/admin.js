@@ -36,11 +36,11 @@ async function show(){
  }
 }
 $('backup').onclick=()=>run(async()=>{
- const files=[];let cursor=null
- do{const part=await api('admin-backup',{cursor});files.push(...part.items);cursor=part.next}while(cursor)
+ const files=[];let cursor=null,unreadable=0
+ do{const part=await api('admin-backup',{cursor});files.push(...part.items);unreadable+=part.unreadable||0;cursor=part.next}while(cursor)
  const date=new Date().toISOString(),url=URL.createObjectURL(new Blob([JSON.stringify({format:'ema-backup-1',date,files})],{type:'application/json'})),a=document.createElement('a')
  a.href=url;a.download='ema-sauvegarde-'+date.slice(0,10)+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),10000)
- return t('Terminé.')+' '+t('Stockage')+' : '+files.length
+ return t('Terminé.')+' '+t('Stockage')+' : '+files.length+(unreadable?' ('+t('Non valide')+' : '+unreadable+')':'')
 })
 $('reseal').onclick=()=>run(async()=>{
  let cursor=null,n=0

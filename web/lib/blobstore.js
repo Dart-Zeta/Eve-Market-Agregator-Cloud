@@ -48,12 +48,16 @@ async function putValue(path,value,etag){
   ...(etag?{allowOverwrite:true,ifMatch:etag}:{allowOverwrite:false})})
  return r.etag
 }
-async function write(path,data,etag){
- if(data.accounts)data={...data,packedRows:1,accounts:data.accounts.map(a=>({...a,characters:a.characters.map(c=>{
+export function pack(data){
+ if(!data.accounts)return data
+ return {...data,packedRows:1,accounts:data.accounts.map(a=>({...a,characters:a.characters.map(c=>{
   const out={...c}
   for(const [name,packed] of heavy)if(c[name]?.length){out[packed]=gzipSync(JSON.stringify(c[name])).toString('base64');delete out[name]}
   return out
  })}))}
+}
+async function write(path,data,etag){
+ data=pack(data)
  try{return await putValue(path,seal(path,data),etag)}
  catch(e){
   const kind=kindOf(e)
@@ -141,6 +145,7 @@ export const blobStore={
   }
   return out
  },
+ backup:cursor=>backupPage(cursor),
  async event(){}
 }
 export async function *blobs(prefix){
@@ -148,9 +153,9 @@ export async function *blobs(prefix){
  do{const r=await list({prefix,cursor,limit:1000});yield* r.blobs;cursor=r.hasMore?r.cursor:null}while(cursor)
 }
 // Encrypted copies, never opened here. The backup is useless without the key.
-export async function backupPage(cursor){
+export async function backupPage(cursor,skip=()=>false){
  const all=[]
- for await(const b of blobs())if(/^(v2|profiles|identity)\//.test(b.pathname))all.push(b)
+ for await(const b of blobs())if(/^(v2|profiles|identity)\//.test(b.pathname)&&!skip(b.pathname))all.push(b)
  const items=[];let n=Number(cursor||0),size=0
  requireOk(Number.isSafeInteger(n)&&n>=0)
  for(;n<all.length&&items.length<200;n++){

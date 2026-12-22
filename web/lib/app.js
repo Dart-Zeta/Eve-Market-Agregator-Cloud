@@ -1,6 +1,6 @@
 import {origin,client,admins,keyState,cronSecret} from './config.js'
 import {store} from './store.js'
-import {backupPage,resealPage} from './blobstore.js'
+import {resealPage} from './blobstore.js'
 import {id,hash,requireOk,fail,chars,seal,open} from './util.js'
 import {login,scopes,exchange,revoke} from './sso.js'
 import {download,due,pauseOf,resolve} from './esi.js'
@@ -185,7 +185,7 @@ export async function dispatch(action,p,token){
  if(action.startsWith('admin-')){
   requireOk(admins.has(chars(d).find(c=>c.id===current)?.cid),403)
   if(action==='admin-status')return {...await store.stats(),storage:store.kind,keys:keyState,cron:!!cronSecret,region:process.env.VERCEL_REGION||'',commit:(process.env.VERCEL_GIT_COMMIT_SHA||'').slice(0,7)}
-  if(action==='admin-backup')return backupPage(p.cursor)
+  if(action==='admin-backup')return store.backup(p.cursor)
   if(action==='admin-reseal'){
    requireOk(keyState.v2==='active')
    const blob=await resealPage(p.cursor)
