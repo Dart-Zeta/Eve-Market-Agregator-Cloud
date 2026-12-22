@@ -1,7 +1,7 @@
 import {origin} from './config.js'
 import {requireOk,wait} from './util.js'
 const base='https://esi.evetech.net/'
-const agent={'User-Agent':'EMA-Cloud/1.0 ('+origin+')','X-Compatibility-Date':'2025-12-01'}
+const agent={'User-Agent':'EMA-Cloud/1.0 ('+origin+')','X-Compatibility-Date':'2026-11-19'}
 const routes=['wallet','orders','orders/history','wallet/transactions','wallet/journal','assets']
 const taxes=new Set(['brokers_fee','transaction_tax','market_provider_tax'])
 // CCP blocks the whole application, so every request of this instance waits.

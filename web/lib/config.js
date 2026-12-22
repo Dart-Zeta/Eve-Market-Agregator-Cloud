@@ -6,7 +6,8 @@ const first=hex(process.env.EMA_DATA_KEY),second=hex((process.env.EMA_DATA_KEY_V
 // The first key writes. Every key can read, so keys can be replaced without losing data.
 export const keys=[second,first].filter(Boolean)
 export const keyState={v1:!!first,v2:second?'active':process.env.EMA_DATA_KEY_V2?'invalid':'absent'}
-export const database=process.env.DATABASE_URL||process.env.POSTGRES_URL||''
+// Always verify the database certificate, also after the next major version of pg.
+export const database=(process.env.DATABASE_URL||process.env.POSTGRES_URL||'').replace(/([?&]sslmode=)(?:prefer|require|verify-ca)(?=&|$)/,'$1verify-full')
 export const admins=new Set((process.env.EMA_ADMIN_CHARACTERS||'').split(/[\s,;]+/).filter(x=>/^\d{2,}$/.test(x)).map(Number))
 export const cronSecret=process.env.CRON_SECRET||''
 export const ready=!!client&&keys.length>0&&!!process.env.BLOB_READ_WRITE_TOKEN
