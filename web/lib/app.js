@@ -61,16 +61,20 @@ export async function syncCharacter(uid,cid,guard=()=>{}){
 }
 export async function dispatch(action,p,token){
  let uid,current,d
- if(token){
+ const guard=x=>{requireOk(x.sessions[hash(token)]>Date.now()&&chars(x).some(c=>c.id===current&&c.status!=='transfer'),403)}
+ if(token)try{
   const s=open('session',token);uid=s.uid;current=s.current
   if(action==='names'){
    requireOk(Array.isArray(p.ids)&&p.ids.length<=1000&&p.ids.every(x=>Number.isSafeInteger(x)&&x>0&&x<100000000))
    return {names:await resolve([...new Set(p.ids)])}
   }
   d=await store.load(uid)
+  guard(d)
+ }catch(e){
+  // Only a dead session clears the cookie, never a refused request.
+  if(e.status===403)e.session=true
+  throw e
  }
- const guard=x=>{requireOk(x.sessions[hash(token)]>Date.now()&&chars(x).some(c=>c.id===current&&c.status!=='transfer'),403)}
- if(token)guard(d)
  if(action==='start'){
   let account=null,title=null
   if(token){

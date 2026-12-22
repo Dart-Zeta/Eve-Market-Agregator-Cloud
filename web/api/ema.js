@@ -24,7 +24,7 @@ export default async function handler(req,res){
  }catch(e){
   if(e.reason){console.warn('EMA',e.reason);await store.event(e.reason);return res.json({error:e.reason})}
   const status=[400,403,409,503].includes(e.status)?e.status:502
-  if(status===403)res.setHeader('Set-Cookie',setCookie('',0))
+  if(e.session)res.setHeader('Set-Cookie',setCookie('',0))
   console.warn('EMA request status',status)
   res.status(status).json({error:'network'})
  }

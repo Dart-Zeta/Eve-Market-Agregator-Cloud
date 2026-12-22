@@ -24,6 +24,15 @@ test('protected cookie, never in the answer',async()=>{
  assert.match((await call('logout',{},mine)).headers['Set-Cookie'],/Max-Age=0/)
  assert.equal((await call('profile',{},mine)).status,403)
 })
+test('a refused request never signs the player out',async()=>{
+ world.owner.b=randomUUID()
+ const s=(await call('start',{lang:'fr'})).body,r=await call('finish',{code:'b',state:s.state,nonce:s.nonce}),cookie=r.headers['Set-Cookie'].split(';')[0]
+ for(const o of [{method:'GET'},{headers:{origin:'https://evil.example'}},{}]){
+  const x=await call('admin-status',{},{...o,headers:{cookie,...o.headers}})
+  assert.equal(x.status,403);assert.equal(x.headers['Set-Cookie'],undefined)
+ }
+ assert.match((await call('profile',{},{headers:{cookie:cookie.slice(0,-4)+'AAAA'}})).headers['Set-Cookie'],/Max-Age=0/)
+})
 test('refused requests',async()=>{
  assert.deepEqual((await call('profile')).body,{})
  assert.equal((await call('health',{},{method:'GET'})).status,403)
