@@ -35,8 +35,8 @@ assert.equal(synced.accounts[0].characters[0].balance,1234)
 const first=await dispatch('orders',{},fresh.token)
 assert.equal(first.next,3500)
 assert.equal((await dispatch('orders',{offset:first.next},fresh.token)).rows.length,1)
-globalThis.fetch=async url=>url.endsWith('/orders')?new Response(null,{status:429}):Response.json([])
-assert.equal((await dispatch('sync',{id:fresh.accounts[0].characters[0].id},fresh.token)).error,'esi_orders_429')
+globalThis.fetch=async url=>url.endsWith('/orders')?new Response(null,{status:429}):Response.json(url.endsWith('/wallet')?2500:[])
+assert.equal((await dispatch('sync',{id:fresh.accounts[0].characters[0].id},fresh.token)).accounts[0].characters[0].failures.includes('esi_orders_429'),true)
 assert.equal((await dispatch('orders',{},fresh.token)).rows.length,3500)
 console.log('OK: sync, pagination, ESI failure and retained data')
 const entries=[...db.keys()].filter(k=>k.startsWith('v2/'))
@@ -118,3 +118,24 @@ const merged=await dispatch('confirm',{ticket:duplicate.ticket},pilot.token)
 assert.equal(merged.accounts.length,1)
 assert.equal(merged.accounts[0].characters.length,2)
 console.log('OK: independent accounts, explicit consent, wrong session rejected, duplicate account name')
+let attempts=0,limit=1
+globalThis.fetch=async url=>{
+ if(url.endsWith('/orders')){
+  if(++attempts<=limit)return new Response(null,{status:504,headers:{'Retry-After':'0'}})
+  return Response.json([{order_id:12,type_id:34,location_id:60003760,volume_total:5,volume_remain:1,issued:'2026-01-01',price:1}])
+ }
+ return Response.json(url.endsWith('/wallet')?limit*100:[])
+}
+const syncOne=async()=> (await dispatch('sync',{id:pilot.accounts[0].characters[0].id},pilot.token)).accounts[0].characters[0]
+const recovered=await syncOne()
+assert.equal(attempts,2)
+assert.equal(recovered.status,'')
+attempts=0;limit=3
+const partial=await syncOne()
+assert.equal(attempts,3)
+assert.equal(partial.balance,300)
+assert.deepEqual(partial.failures,['esi_orders_504'])
+assert.equal(partial.synced,recovered.synced)
+assert.equal((await dispatch('orders',{},pilot.token)).rows.length,1)
+assert.equal((await syncOne()).status,'')
+console.log('OK: 504, retry, retained open orders, updated balance, recovery')

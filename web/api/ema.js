@@ -98,7 +98,7 @@ const indexPath=c=>'identity/'+hash(JSON.stringify([c.cid,c.owner]))
 const label=x=>{requireOk(typeof x==='string'&&x.trim()&&x.length<=40);return x.trim()}
 const language=x=>{requireOk(['en','fr','it','de','es','ru','pt','zh-CN'].includes(x));return x}
 function profile(d,current){
- return {lang:d.lang,accounts:d.accounts.map(a=>({id:a.id,label:a.label,characters:a.characters.map(({id,cid,name,balance,counts,synced,status})=>({id,cid,name,balance,counts,synced,status,current:id===current}))}))}
+ return {lang:d.lang,accounts:d.accounts.map(a=>({id:a.id,label:a.label,characters:a.characters.map(({id,cid,name,balance,counts,synced,failures,status})=>({id,cid,name,balance,counts,synced,failures,status,current:id===current}))}))}
 }
 async function dispatch(action,p,token){
  let uid,d,etag,current,previous,legacy=false
@@ -253,7 +253,10 @@ async function dispatch(action,p,token){
     c=chars(d).find(x=>x.id===p.id)
    }
    const snapshot=await download(c,auth.access)
-   Object.assign(c,snapshot,{synced:Math.floor(Date.now()/1000),status:''})
+   Object.assign(c,snapshot)
+   c.status=c.failures.length?'partial':''
+   if(!c.failures.length)c.synced=Math.floor(Date.now()/1000)
+   else console.warn('EMA partial',c.failures.join(','))
   }catch(e){
    if(e.status===403||e.reason?.startsWith('storage_'))throw e
    c.status=e.reason==='invalid_grant'?'revoked':'error'
@@ -266,17 +269,40 @@ async function dispatch(action,p,token){
 }
 async function download(c,access){
  const headers={Authorization:'Bearer '+access,'X-Compatibility-Date':'2025-12-01','User-Agent':'EMA Cloud (https://eve-market-aggregator-cloud.vercel.app)'}
+ const deadline=Date.now()+52000
  async function esi(path){
-  const res=await fetch('https://esi.evetech.net/characters/'+c.cid+'/'+path,{headers,redirect:'error',signal:AbortSignal.timeout(15000)})
-  if(!res.ok)throw Object.assign(Error('ESI'),{reason:'esi_'+path.split('?')[0].replaceAll('/','_')+'_'+res.status})
-  return [await res.json(),Number(res.headers.get('x-pages')||1)]
+  const route=path.split('?')[0],tag='esi_'+route.replaceAll('/','_')+'_'
+  for(let n=0;n<3;n++){
+   const remaining=deadline-Date.now()
+   if(remaining<500)throw Error(tag+'timeout')
+   let res
+   try{
+    res=await fetch('https://esi.evetech.net/characters/'+c.cid+'/'+path,{headers,redirect:'error',signal:AbortSignal.timeout(Math.min(14000,remaining))})
+    if(res.ok){
+     const data=await res.json(),count=Number(res.headers.get('x-pages')||1)
+     if((route==='wallet'?Number.isFinite(data):Array.isArray(data))&&Number.isInteger(count)&&count>=1)return [data,count]
+     throw Error('format')
+    }
+   }catch{res=null}
+   const status=res?.status||'timeout'
+   await res?.body?.cancel()
+   const retry=res?.headers.get('retry-after')
+   const delay=retry?Number(retry)*1000:900*3**n+Math.random()*350
+   if(n===2||![500,502,503,504,'timeout'].includes(status)||!Number.isFinite(delay)||delay<0||Date.now()+delay>=deadline)throw Error(tag+status)
+   await new Promise(resolve=>setTimeout(resolve,delay))
+  }
  }
  async function pages(path){
   const [rows,count]=await esi(path+'?page=1')
-  for(let n=2;n<=count;n++){const [more]=await esi(path+'?page='+n);rows.push(...more)}
+  for(let n=2;n<=count;n++){
+   const [more,total]=await esi(path+'?page='+n)
+   if(total!==count)throw Error('pagination')
+   rows.push(...more)
+  }
   return rows
  }
- const [[balance],[active],closed,[transactions],assets]=await Promise.all([esi('wallet'),esi('orders'),pages('orders/history'),esi('wallet/transactions'),pages('assets')])
+ async function trades(){
+ const [transactions]=await esi('wallet/transactions')
  let before=Infinity,chunk=transactions
  while(chunk.length>=2500){
   const cursor=Math.min(...chunk.map(x=>x.transaction_id))
@@ -284,9 +310,23 @@ async function download(c,access){
   ;[chunk]=await esi('wallet/transactions?from_id='+cursor)
   transactions.push(...chunk)
  }
- const rows=new Map((c.rows||[]).filter(r=>r.mode!=='open').map(r=>[r.mode+r.ref,r]))
+ return transactions
+ }
+ const failures=[]
+ async function readPart(path,task){
+  try{return await task}
+  catch(e){
+   failures.push(/^esi_[a-z_]+_(?:[0-9]{3}|timeout)$/.test(e.message)?e.message:'esi_'+path.replaceAll('/','_')+'_incomplete')
+   return null
+  }
+ }
+ const [balance,active,closed,transactions,assets]=await Promise.all([
+  readPart('wallet',esi('wallet').then(x=>x[0])),readPart('orders',esi('orders').then(x=>x[0])),
+  readPart('orders/history',pages('orders/history')),readPart('wallet/transactions',trades()),readPart('assets',pages('assets'))
+ ])
+ const rows=new Map((c.rows||[]).filter(r=>active===null||r.mode!=='open').map(r=>[r.mode+r.ref,r]))
  for(const [mode,items] of [['open',active],['closed',closed],['trades',transactions]]){
-  for(const x of items){
+  for(const x of items||[]){
    const trade=mode==='trades'
    if(x.is_corporation||(!trade&&x.is_corp)||trade&&x.is_personal===false)continue
    const ref=String(trade?x.transaction_id:x.order_id)
@@ -294,7 +334,9 @@ async function download(c,access){
   }
  }
  const open=[...rows.values()].filter(r=>r.mode==='open')
- return {balance,rows:[...rows.values()],counts:{assets:assets.length,buy:open.filter(r=>r.buy).length,sell:open.filter(r=>!r.buy).length}}
+ return {failures,balance:balance??c.balance??null,rows:[...rows.values()],counts:{assets:assets?.length??c.counts?.assets??null,
+ buy:active===null?c.counts?.buy??null:open.filter(r=>r.buy).length,
+ sell:active===null?c.counts?.sell??null:open.filter(r=>!r.buy).length}}
 }
 async function orders(d,offset){
  requireOk(Number.isSafeInteger(offset)&&offset>=0)

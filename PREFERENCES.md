@@ -34,3 +34,4 @@ Le domaine de production est eve-market-aggregator-cloud.vercel.app. Réserver l
 En cas d’erreur de synchronisation, distinguer les étapes sans consigner les données du joueur ni ses autorisations.
 En cas de conflit, préserver la version déjà enregistrée et ne jamais forcer un écrasement.
 Pour un personnage déjà associé à un autre profil, autoriser uniquement une synchronisation indépendante après consentement CCP et confirmation explicite. Ne pas fusionner les profils.
+En cas de panne ESI, continuer la synchronisation des autres données et personnages. Indiquer les relevés incomplets.

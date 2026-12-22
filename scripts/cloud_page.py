@@ -40,4 +40,11 @@ page=page.replace("if(!confirm(t('Confirmer le rattachement')", """if(d.reuse&&!
   }else if(!confirm(t('Confirmer le rattachement')""")
 page=page.replace("api('confirm',{ticket:d.ticket})","api('confirm',{ticket:d.ticket,syncOnly:!!d.external})")
 page=page.replace("if(!callback){if(token)await api('profile');return}","if(!callback){if(token)await api('profile');return}")
+page=page.replace("if(c.synced){","if(c.synced||c.counts){").replace("(c.counts[v]||0)","(c.counts[v]??'—')").replace("c.balance.toLocaleString(lang,{minimumFractionDigits:2})","(c.balance==null?'—':c.balance.toLocaleString(lang,{minimumFractionDigits:2}))").replace("node(el,'p',t('Dernière mise à jour')","if(c.synced)node(el,'p',t('Dernière mise à jour')")
+page=page.replace("if(c.status)node(el,", "if(c.status==='partial')node(el,'p',partialMessage(c));else if(c.status)node(el,")
+page=page.replace("function renderBook(){", """function partialMessage(c){
+ const keys={orders:'Ordres en cours',orders_history:'Ordres clôturés',wallet_transactions:'Exécutions',wallet:'Portefeuille',assets:'Stocks'}
+ return c.name+' · '+t('Mise à jour incomplète')+' · '+c.failures.map(x=>t(keys[x.slice(4,x.lastIndexOf('_'))])+' ['+x+']').join(', ')
+}
+function renderBook(){""").replace("if([...people.values()].some(p=>p.status))","for(const person of people.values())if(person.status==='partial')warnings.push(partialMessage(person));if([...people.values()].some(p=>p.status&&p.status!=='partial'))")
 (root/'web/index.html').write_text(page,encoding='utf8')
