@@ -1,0 +1,91 @@
+<!doctype html><html lang="__LANG__"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>EMA Cloud · @@Administration@@</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#090e17;color:#edf3ff;font:15px/1.5 "Segoe UI",Arial,sans-serif;--line:#253145;--dim:#a1b1c8;--ice:#7de0fc}
+header,nav,main{max-width:1180px;padding:0 4%;margin:auto}
+header,.row{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}
+header{height:82px}strong{font-size:19px;letter-spacing:1px}strong i{display:inline-block;background:var(--ice);width:29px;height:24px;clip-path:polygon(0 100%,45% 0,100% 100%,72% 100%,46% 41%,20% 100%);vertical-align:-4px;margin-right:12px}
+small,.tag{font:bold 11px monospace;letter-spacing:1.6px;text-transform:uppercase;color:var(--ice)}nav{display:flex;gap:25px;overflow:auto}nav button{white-space:nowrap;padding:14px 0;background:none;color:var(--dim);border:none;border-radius:0;border-bottom:2px solid transparent}nav .active{border-color:var(--ice);color:var(--ice)}
+main{padding-top:30px;padding-bottom:50px;border-top:1px solid var(--line)}
+button,input,select{font:inherit;border:1px solid #354763;padding:9px 16px;border-radius:7px;background:#1a293d;color:inherit}button{cursor:pointer;font-size:14px;font-weight:600}button:hover{color:white;border-color:var(--ice);filter:brightness(1.13)}button.primary{background:var(--ice);color:#082334;border-color:transparent}
+section,article{border:1px solid var(--line);border-radius:13px;background:#101926;padding:24px;margin-bottom:18px;overflow-wrap:anywhere}
+.hero{position:relative;overflow:hidden;padding:32px;background:linear-gradient(110deg,#102032,#101b31 60%,#0a1422);isolation:isolate}
+canvas{position:absolute;inset:0;width:100%;height:100%;z-index:-1}
+h1{font-size:clamp(28px,4vw,40px);letter-spacing:-1.3px;margin:6px 0}h2{font-size:18px;margin:0}p,span,time,label{color:var(--dim)}p{margin:5px 0 20px}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}.split{display:grid;grid-template-columns:1.5fr 1fr;gap:18px}.grid b{display:block;font-size:26px;margin:7px 0;letter-spacing:-.6px}
+.item{border-top:1px solid var(--line);padding:14px 0;margin-top:8px}.item:last-child{padding-bottom:0}.item span{display:block;font-size:13px}
+time{font:13px monospace}.link{border:0;background:none;color:var(--ice);padding:5px 0}
+#notice{position:fixed;bottom:20px;right:4%;background:#204355;padding:14px;border-radius:7px;max-width:90%}
+label{display:block;margin:20px 0}input,select{display:block;width:min(100%,400px);margin-top:5px;color:white}footer{color:var(--dim);font-size:13px}
+@media(max-width:750px){.grid,.split{display:block}canvas{opacity:.3}article,section,.hero{padding:18px}nav{gap:15px}header{height:auto;padding-block:16px}strong{font-size:16px}}
+header{height:auto;min-height:84px;padding-block:12px}nav button{flex-shrink:0}.grid article{min-width:0} .hero h1{max-width:70%}</style>
+<header><strong><i></i>EMA <small>CLOUD</small></strong><span id="profile">@@Accès privé@@</span><select style="margin:0;width:auto" aria-label="@@Langue@@" id="locale" onchange="call('language',{lang:this.value})"></select></header>
+<nav id="tabs"></nav><main><div id="view">@@Connexion à la console…@@</div><footer id="foot"></footer></main>
+<div id="notice" role="status" hidden></div>
+<script>
+const $=id=>document.getElementById(id),pages=['@@Vue générale@@','@@Système@@','@@Sauvegardes@@','@@Journal@@','@@Préférences@@']
+let page=0,s,timer,toast,busy=false
+const eventsText=__EVENTS__
+$('locale').innerHTML=Object.entries(__LABELS__).map(([k,v])=>'<option value="'+k+'" '+(k===document.documentElement.lang?'selected':'')+'>'+v+'</option>').join('')
+const key=location.hash.slice(1)||sessionStorage.keyEMA
+if(key)sessionStorage.keyEMA=key
+history.replaceState(null,'','/')
+const esc=x=>String(x).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
+const date=x=>new Date(x).toLocaleString('__LANG__'), size=x=>new Intl.NumberFormat('__LANG__',{style:'unit',unit:x>1073741824?'gigabyte':'kilobyte',maximumFractionDigits:1}).format(x>1073741824?x/1073741824:x/1024)
+const btn=(a,b,c='')=>'<button class="'+c+'" onclick="'+a+'">'+b+'</button>'
+const row=(a,b)=>'<div class="row item"><div>'+a+'</div>'+b+'</div>'
+function msg(m){$('notice').hidden=false;$('notice').textContent=m;clearTimeout(toast);toast=setTimeout(()=>$('notice').hidden=true,4200)}
+async function call(a='state',p={}){
+ if(busy)return
+ busy=true;clearTimeout(timer)
+ try{
+ let r=await fetch('/'+a,{method:'POST',headers:{Authorization:'Bearer '+key,'Content-Type':'application/json'},body:JSON.stringify(p)})
+ if(!r.ok)throw Error(r.status===403?'@@Accès refusé. Ouvrez le lien personnel de la fenêtre de lancement.@@':'@@Opération refusée. Vérifiez les données et le disque.@@')
+ s=await r.json();if(s.lang!==document.documentElement.lang){location.reload();return}render()
+ if(a!=='state')msg({backup:'@@Sauvegarde créée et vérifiée@@',restore:'@@Réglages restaurés@@',settings:'@@Préférences enregistrées@@',check:'@@Contrôle réussi@@',mode:'@@Mode modifié@@'}[a])
+ }catch(e){if(e instanceof TypeError)e=new Error('@@Opération refusée. Vérifiez les données et le disque.@@');$('locale').value=document.documentElement.lang;if(!s)$('view').textContent=e.message;else msg(e.message);$('foot').textContent='@@Dernière opération en échec · Données potentiellement périmées@@'}
+ finally{busy=false;schedule()}
+}
+function schedule(){clearTimeout(timer);if(s&&s.refresh&&page<3)timer=setTimeout(()=>call(),s.refresh*1000)}
+function go(n){page=n;render();schedule();window.scrollTo(0,0)}
+function check(){call('check')}
+function backup(){call('backup')}
+function restore(i){let name=s.backups[i][0];if(confirm('@@Restaurer les réglages de @@'+name+'@@ ? Une copie de sécurité sera créée et le journal sera conservé.@@'))call('restore',{name})}
+function logs(q='',n=2000){return s.events.map(([d,a,b])=>[d,eventsText[a]||a,eventsText[b]||b]).filter(e=>e.join(' ').toLowerCase().includes(q.toLowerCase())).slice(0,n).map(([d,a,b])=>row(esc(a)+'<span>'+esc(b)+'</span>','<time>'+date(d)+'</time>')).join('')||'<p>@@Aucun événement@@</p>'}
+function render(){
+ $('profile').textContent=s.label+'  ·  @@Administrateur@@'
+ $('tabs').innerHTML=pages.map((x,i)=>btn('go('+i+')',x,i===page?'active':'')).join('')
+ let last=s.backups[0],status=s.mode?'@@Maintenance@@':'@@Console opérationnelle@@'
+ let title='<h1>'+pages[page]+'</h1>',action=btn('backup()','@@Créer une sauvegarde@@','primary')
+ let html=''
+ if(!page){
+ html='<section class="hero"><canvas id="sky"></canvas><small>EVE Market Aggregator &nbsp; / &nbsp; @@Instance locale@@</small><h1>'+status+'</h1><p>@@Administration privée · Accès depuis ce PC uniquement@@</p>'+btn('check()','@@Vérifier la base@@','primary')+' &nbsp; '+btn('call()','@@Actualiser@@')+'</section><div class="grid">'+
+ [['@@Disponibilité depuis le démarrage@@',Math.floor(s.uptime/3600)+new Date(s.uptime*1000).toISOString().slice(13,19),s.uptime+' @@secondes écoulées@@'],['@@Base de données@@',size(s.size),'SQLite '+s.sqlite],['@@Espace libre@@',size(s.free),'@@Volume de données@@']].map(([a,b,c])=>'<article><span>'+a+'</span><b>'+b+'</b><span>'+c+'</span></article>').join('')+'</div><div class="split"><section><div class="row"><h2>@@Activité récente@@</h2>'+btn('go(3)','@@Tout voir →@@','link')+'</div>'+logs('',4)+'</section><section><h2>@@Protection des données@@</h2>'+row('@@Dernier contrôle@@<span>'+(s.checked?'@@Réussi@@ · '+date(s.checked):'@@À effectuer@@')+'</span>','')+row('@@Dernière sauvegarde@@<span>'+(last?date(last[2]*1000):'@@Aucune copie locale@@')+'</span>','')+'<br>'+action+'</section></div>'
+ }else if(page===1){
+ html=title+'<section><h2>@@Environnement@@</h2>'+row('Python',s.python)+row('@@Base SQLite@@',s.sqlite)+row('@@Dossier des données@@',esc(s.path))+row('@@Serveur@@',location.host)+row('@@Intégrité de la base@@<span>'+(s.checked?date(s.checked):'@@Aucun contrôle@@')+'</span>',btn('check()','@@Vérifier la base@@'))+'</section><section><h2>@@Maintenance@@</h2><p>@@Indicateur réservé à la console. L’espace joueur reste accessible.@@</p>'+btn('call(\'mode\',{mode:!s.mode})',s.mode?'@@Quitter la maintenance@@':'@@Activer la maintenance@@')+'</section>'
+ }else if(page===2){
+ html='<div class="row">'+title+action+'</div><p>@@Les copies restent sur ce disque. Restaurer rétablit les réglages et conserve le journal actuel.@@</p><section><h2>@@Copies locales@@ · '+s.backups.length+'</h2>'+(s.backups.map(([name,b,t],i)=>row(date(t*1000)+'<span>'+esc(name)+' · '+size(b)+'</span>',btn('restore('+i+')','@@Restaurer@@'))).join('')||'<p>@@Aucune sauvegarde disponible.@@</p>')+'</section>'
+ }else if(page===3){
+ html=title+'<section><input aria-label="@@Recherche@@" placeholder="@@Rechercher dans le journal@@" oninput="document.getElementById(\'events\').innerHTML=logs(this.value)"><div id="events">'+logs()+'</div></section>'
+ }else{
+ html=title+'<section><h2>@@Profil de la console@@</h2><label>@@Nom affiché@@<input id="label" maxlength="40" value="'+esc(s.label)+'"></label><label>@@Actualisation du tableau de bord@@<select id="freq">'+[0,15,30,60].map(x=>'<option value="'+x+'" '+(s.refresh===x?'selected':'')+'>'+(x?x+' @@secondes@@':'@@Manuelle@@')+'</option>').join('')+'</select></label>'+btn('save()','@@Enregistrer@@','primary')+'</section>'
+ }
+ $('view').innerHTML=html
+ $('foot').textContent='EMA Cloud 0.2  ·  @@Actualisé le@@ '+date(Date.now())+'  ·  @@Hors connexion à CCP@@'
+ if(!page)sky()
+}
+function save(){let label=$('label').value.trim();if(!label)return msg('@@Indiquez un nom.@@');call('settings',{label,refresh:$('freq').value})}
+function sky(){
+ const c=$('sky'),w=c.width=c.clientWidth*2,h=c.height=c.clientHeight*2,g=c.getContext('2d')
+ let seed=127,rnd=()=>((seed=seed*16807%2147483647)/2147483647)
+ for(let i=0;i<470;i++){g.fillStyle='rgba(200,230,255,'+rnd()*.75+')';g.fillRect(w*(.43+.57*rnd()),rnd()*h,2,2)}
+ g.translate(w*.805,h*.79);g.rotate(-.33)
+ let r=Math.min(w*.144,h*.69)
+ for(let i=0;i<5;i++){g.strokeStyle='#87dbff55';g.beginPath();g.ellipse(0,0,r*(1.3+i*.29),r*(.43+i*.15),0,0,Math.PI*2);g.stroke()}
+ let grad=g.createRadialGradient(r*.38,r*.36,r*.1,r*.35,r*.45,r*1.58)
+ ;['#070e1c','#0a1225','#101d37','#1e476a','#55bbdc','#daffff'].forEach((col,i)=>grad.addColorStop([0,.53,.74,.89,.965,1][i],col))
+ g.shadowBlur=42;g.shadowColor='#46c5ff99';g.fillStyle=grad;g.beginPath();g.arc(0,0,r,0,7);g.fill()
+ g.strokeStyle='#b9eeff99';g.lineWidth=2;g.beginPath();g.ellipse(0,0,r*1.88,r*.73,0,0,Math.PI);g.stroke()
+}
+call()
+</script></html>

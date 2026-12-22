@@ -1,0 +1,27 @@
+# Préférences du projet · 21 décembre 2026
+
+1. Utiliser en priorité des scripts réutilisables pour exécuter les commandes, les tests et la création des livrables. Limiter les tokens en affichant un bilan court et les seules erreurs utiles.
+2. Isoler entièrement EMA Cloud de l’ancienne application EVE. Ne jamais consulter, importer ou partager ses sources, données, jetons, paramètres ou services.
+3. Conserver le projet dans D:\EVE-Market-Aggregator-Cloud, données comprises. Interface et documentation en français, utilisation simple sous Windows.
+4. Aucun achat ni hébergement à ce stade. Première étape réservée à Patrick, administrateur.
+5. Maintenir ce fichier et SPECIFICATIONS.md à chaque évolution. Distinguer les préférences confirmées des choix techniques provisoires.
+6. Automatiser l’installation sur D: avec un lanceur Windows autonome et préserver un dossier déjà présent.
+7. Conserver un diagnostic lisible en cas d’échec et laisser le temps de le consulter.
+8. En dépannage, conserver les sources précédentes avant de mettre à jour les fichiers reconnus et garder les données intactes.
+9. Séparer les fonctions d’administration et les fonctions joueur. Les joueurs ne doivent dépendre ni du lancement de la console ni de ses réglages de langue.
+10. Prévoir systématiquement les huit langues dans les deux interfaces et dans chaque nouvelle fonctionnalité. Mémoriser le choix côté serveur par compte et le rétablir à la connexion. Langues demandées : anglais, français, russe, chinois standard, portugais, italien, allemand, espagnol.
+11. Au lancement de la console, contrôler la disponibilité du serveur et prévoir un accès manuel si le navigateur ne répond pas.
+12. En cas d’échec SQLite, conserver les bases existantes et les autorisations Windows. Garder les données et le diagnostic dans le projet ou dans le journal temporaire de lancement.
+## 0.3.0 · Joueurs et EVE SSO
+
+Le mode joueur est accessible exclusivement par EVE SSO. Le profil regroupe les personnages autorisés un par un, sur un ou plusieurs comptes EVE. Chacun ouvre la même vue privée. Conserver les stocks, les ordres et le portefeuille par personnage. Permettre une mise à jour sans doublon et conserver les précédents relevés en cas de réponse incomplète.
+
+Choix techniques locaux à réévaluer avant hébergement public. Boucle locale sur port fixe 47821, libellés de comptes choisis par le joueur, secrets protégés par Windows DPAPI, dépendances Python isolées. Les huit langues restent disponibles.
+
+## 0.4.0 · Consultation du marché
+
+Ouvrir le mode joueur directement sur les ordres des personnages associés. Les filtres combinent compte, personnage, sens, période, catégorie et type d’objet. Afficher les lieux, volumes et prix. Préserver la vue des comptes et les huit langues. Choix de présentation pour cette version, dates EVE en UTC et semaines commençant le lundi.
+
+## 0.4.1 · Diagnostic SSO
+
+Distinguer les causes d’échec de connexion dans les huit langues. Conserver un diagnostic technique minimal sur ce PC sans URL, code, identifiant ni jeton.

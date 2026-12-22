@@ -1,0 +1,70 @@
+# EMA Cloud · 0.2 · 21 décembre 2026
+
+## Livré
+
+Application personnelle autonome. Python 3.10+ avec bibliothèque standard, interface HTML locale et base SQLite dans data/admin.db. Installation par copie de fichiers explicitement listés. Refus si la destination existe. Lancement par le navigateur par défaut, serveur sur 127.0.0.1 et port temporaire. Clé de session aléatoire renouvelée au démarrage, contrôle de l’origine et de l’hôte. Le nom affiché est une préférence, pas une identité vérifiée.
+
+- Vue générale avec temps de fonctionnement, taille du fichier, espace disque, contrôles et dernières opérations.
+- Système avec diagnostic SQLite et indicateur de maintenance persistant.
+- Copies manuelles de la base vérifiées dans data. Restauration des paramètres et de la date du contrôle de la copie, précédée d’une copie automatique. Le journal reste chronologique et indépendant de la restauration.
+- Journal filtrable limité aux 2 000 dernières entrées. Les consultations ordinaires ne produisent aucune entrée.
+- Nom de 1 à 40 caractères et actualisation manuelle ou toutes les 15, 30 ou 60 secondes sur les trois premiers écrans.
+
+## Validation
+
+Tester l’installation dans un répertoire temporaire, la seconde tentative, le refus des requêtes sans clé, la persistance, le diagnostic et la restauration. Les tests ne doivent toucher aucune donnée réelle.
+
+## Limites et suite
+
+Usage personnel sur PC de confiance uniquement. Une instance à la fois. Les sauvegardes locales ne protègent pas d’une panne du disque. Le mode maintenance est un indicateur. Aucun joueur, aucun appel CCP, aucune donnée simulée. La base SQLite est un choix de prototype. Avant toute ouverture publique, prévoir authentification administrateur, séparation des joueurs, PostgreSQL, HTTPS et sauvegardes hors site. Objectif ultérieur de regrouper les personnages autorisés individuellement via EVE SSO et conserver leur historique commercial. Hébergeur à décider après évaluation.
+
+## Installation Windows
+Le lanceur unique contient le projet compressé et contrôle son empreinte avant extraction temporaire. Il refuse un lecteur D: absent ou un dossier existant. Il vérifie Python et SQLite, tente WinGet pour Python 3.13 si nécessaire, copie les sources, teste sur des données temporaires puis lance la console. L’extraction temporaire peut subsister après interruption. Aucun service Windows permanent.
+
+## Révision de dépannage · 21 décembre 2026
+Le lanceur EMA-Reprise remplace la règle de refus systématique du dossier existant. Il vérifie les sources connues avant toute reprise, refuse les fichiers modifiés et complète uniquement les fichiers manquants si admin.py est reconnu. Le journal horodaté dans le dossier temporaire Windows reçoit les étapes et erreurs. La sortie standard du serveur contenant le lien privé reste hors journal. Le Bloc-notes ouvre le journal en cas d’échec. La fenêtre attend une touche en fin de parcours. Les tests précèdent l’installation et la console utilise le projet sur D:. Le dossier temporaire d’extraction peut subsister.
+
+## Correctif HTTP du 21 décembre 2026
+Le serveur lit le corps borné des POST avant de répondre, y compris pour un refus. Le test ouvre directement une connexion locale sans proxy, contrôle les codes 403, 400 et 200 et attend la fin du serveur même en cas d’exception. Ce correctif remplace la politique de reprise précédente. Seules les sources identifiées à l’octet près parmi les trois livraisons antérieures sont actualisées après copie dans avant-correctif-*. Le programme complète les fichiers absents et refuse les sources modifiées. Le répertoire data est exclu de la mise à jour. Le démarrage normal de l’application continue de journaliser son ouverture.
+
+## Version 0.2 · Espaces séparés et langues
+
+Cette version remplace le périmètre initial limité à la console. L’administration reste strictement locale. Administration.cmd et Lancer.cmd ouvrent uniquement admin.py. Joueur.cmd ouvre uniquement player.py. Les deux services utilisent des processus et ports distincts sur 127.0.0.1. localweb.py mutualise les échanges HTTP et la lecture des catalogues, sans importer les applications. Chaque espace a sa propre interface, ses routes et son mécanisme de session. Aucun rôle administrateur ne peut être demandé par le formulaire joueur.
+
+La préférence de la console est conservée dans la table ui de data/admin.db, avec le français au premier démarrage. Restaurer les réglages depuis la console conserve la langue actuelle. Les anciens journaux sont traduits à l’affichage. Les comptes locaux des joueurs sont dans players/profiles.db. La première visite propose la langue du navigateur ou l’anglais. La création mémorise le choix. Après connexion, le serveur applique la préférence du compte indépendamment de la langue de la page d’accueil. Toute modification en session est immédiate. La déconnexion invalide le jeton et le redémarrage ferme toutes les sessions. Durée maximale de session de huit heures.
+
+Catalogues UTF-8 admin.tsv et player.tsv, séparateur vertical, colonnes fr, en, ru, zh-CN, pt, it, de, es. Chinois simplifié et portugais européen retenus pour cette version. Les scripts techniques Windows restent en français. Tester les catalogues, les autorisations croisées, les déconnexions, le redémarrage et la reprise avant livraison.
+
+La sauvegarde administrateur ne contient pas les profils joueur. Pour une sauvegarde complète, copier les deux répertoires de données après arrêt. Les comptes sont réservés aux essais sur un PC de confiance. La séparation applicative ne protège pas contre une personne disposant d’un accès aux fichiers Windows. Pas encore de SSO CCP, de récupération de mot de passe, de données commerciales ou de déploiement public.
+
+## 0.2.1 · 22 décembre 2026
+Le serveur administrateur traite les requêtes avant toute ouverture du navigateur. Un contrôle HTTP vérifie la page. La première demande authentifiée de l’état confirme la connexion. Sans confirmation après cinq secondes, essai direct de Chrome puis Edge si disponibles, avec cinq secondes entre les tentatives. Une ouverture lente peut provoquer plusieurs fenêtres. Le lien temporaire reste accessible dans le terminal. Le journal data/demarrage-admin.txt ne contient pas le lien. Les deux espaces restent indépendants.
+
+## 0.2.2 · 22 décembre 2026
+Diagnostic de démarrage avant ouverture du navigateur. Les nouveaux dossiers administrateur héritent des permissions du dossier parent sous Windows. Vérification du chemin, des écritures natives et d’une transaction SQLite temporaire. Si aucune base non vide n’est présente et que la première initialisation échoue, tentative dans admin-storage sous la racine du projet. Une base non vide reste prioritaire et ne peut pas être remplacée par une base vide. Arrêt sur ambiguïté, lien ou fichier inaccessible non identifiable. Le chemin actif est affiché. La base joueur et ses autorisations restent inchangées.
+
+## 0.3.0 · EVE SSO et portefeuille de personnages
+
+Remplace les comptes de test de la version 0.2. Les données de la table profiles sont préservées, sans connexion par mot de passe ni association automatique. Le service joueur écoute sur 127.0.0.1:47821. Administration et joueurs conservent leurs bases et processus séparés.
+
+L’application publique utilise le [SSO CCP](https://developers.eveonline.com/docs/services/sso/) avec PKCE S256. Un état à usage unique et un identifiant aléatoire lié à l’onglet expirent après dix minutes. Le serveur valide la signature RS256 via les clés publiques CCP, les deux audiences, l’émetteur, l’expiration, les trois droits et le couple personnage/propriétaire. Les sessions expirent après huit heures ou au redémarrage. Un rattachement requiert une session active et une confirmation sous trois minutes. Le nom de compte est un libellé saisi par le joueur. Les personnages sont les seules identités EVE vérifiées. Un changement de propriétaire détecté à la connexion suspend les anciens renouvellements et sessions concernés. Une autorisation révoquée est détectée au renouvellement. Les groupes de deux profils distincts ne fusionnent pas.
+
+Données SQLite dans players/profiles.db. Les tables pilots, accounts et characters enregistrent les profils, les groupes et les personnages. Le renouvellement est chiffré par DPAPI pour l’utilisateur Windows courant. Le jeton d’accès reste en mémoire. Les relevés et l’historique sont en clair sur ce PC de confiance. La base et le Client ID local sont exclus du paquet.
+
+Le premier ajout déclenche une lecture ESI. Les commandes de mise à jour ciblent un personnage ou tout le profil. Le serveur renouvelle et vérifie chaque autorisation, lit les stocks, les ordres ouverts, le solde, le journal et les transactions disponibles. La clé de records combine rattachement, catégorie et identifiant ESI. Le solde est remplacé. Une transaction SQLite ajoute les changements dans history et retire les stocks et ordres absents du relevé complet. Une erreur de lecture préserve le relevé précédent. Chaque personnage a sa propre date de réussite. L’écran présente les nombres de lignes de stock, d’ordres et le solde. Les détails et l’historique restent en base. Les relevés dépendent des délais de cache ESI. Pas de synchronisation périodique ni de récupération des ordres clôturés avant le premier import.
+
+Les tests utilisent une base temporaire, des jetons signés de test et un ESI simulé. Une validation réelle avec une application déclarée chez CCP et des personnages autorisés reste nécessaire. Usage privé local sous Windows, port fixe libre et profil Windows de confiance requis.
+
+## 0.4.0 · Ordres et exécutions
+
+La page principale après identification présente trois vues des données personnelles, accessibles uniquement pour les personnages du profil authentifié. La vue des ordres en cours utilise les ordres actifs, la quantité restante, le volume initial et la valeur restante. Les exécutions sont les transactions personnelles du portefeuille avec leur heure et leur prix effectifs. Les ordres clôturés utilisent orders/history et exigent un volume exécuté positif. Un ordre partiellement exécuté puis annulé est inclus à hauteur du volume exécuté. Ces vues ne doivent pas être additionnées. Il n’existe pas de correspondance fiable par identifiant entre ordre et transaction.
+
+Les filtres portent sur la date d’émission pour les ordres et sur la date de chaque transaction pour les exécutions. Calendrier UTC avec lundi comme premier jour. Affichage par pages de 50 lignes avec tri et recherche. Le serveur lit le profil en session, sans accepter d’identifiant de profil envoyé par le client. Les ordres de corporation sont exclus. Les contreparties restent en base. Les prix et montants sont en ISK, hors frais et taxes.
+
+Une première consultation des ordres clôturés importe les pages historiques manquantes sans réimporter les stocks. Les synchronisations complètes suivantes incluent ces ordres. La table closed_sync mémorise le premier import réussi même s’il est vide. CCP fournit au plus 90 jours pour cette route. La conservation locale étend progressivement la période. Les vues dépendent du dernier relevé disponible. Les données en cours et clôturées peuvent temporairement différer selon les caches ESI.
+
+Le catalogue public SDE est téléchargé en tables complètes au premier démarrage et construit dans players/catalogue.db. Les noms des types et catégories utilisent la langue disponible dans le SDE, avec repli en anglais. Les stations PNJ sont reconstituées en anglais à partir du système, de l’orbite, du propriétaire et de l’activité. Les structures non résolues gardent leur numéro. Aucune requête externe liée aux objets ou stations du joueur. Les traductions des commandes sont fournies dans les huit langues.
+
+## 0.4.1 · Retour SSO
+
+Chaque demande dispose de sa propre valeur temporaire dans l’onglet. Pour la connexion initiale, un cookie HttpOnly SameSite Strict limité à /finish permet de terminer dans un autre onglet du même navigateur et du même profil pendant dix minutes. Le rattachement exige toujours la session d’origine et la confirmation. Le serveur consomme la demande seulement après vérification de son état, de la session et de la valeur aléatoire. Le traitement du code précède les lectures du profil. Les codes ne sont jamais rejoués. Seule la requête publique des clés de vérification peut être répétée en cas d’erreur temporaire. La vérification temporelle des jetons tolère cinq secondes de décalage. players/sso.log consigne heure et statut technique sans donnée d’identité ni contenu OAuth. Les tests simulent les retours du fournisseur. Un essai réel reste nécessaire après mise à jour.

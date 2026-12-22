@@ -1,0 +1,74 @@
+Administration|Administration|Администрирование|管理|Administração|Amministrazione|Verwaltung|Administración
+Accès privé|Private access|Частный доступ|私人访问|Acesso privado|Accesso privato|Privater Zugang|Acceso privado
+Connexion à la console…|Connecting…|Подключение…|正在连接…|A ligar…|Connessione…|Verbindung wird hergestellt…|Conectando…
+Vue générale|Overview|Обзор|概览|Visão geral|Panoramica|Übersicht|Resumen
+Système|System|Система|系统|Sistema|Sistema|System|Sistema
+Sauvegardes|Backups|Резервные копии|备份|Cópias de segurança|Backup|Sicherungen|Copias de seguridad
+Journal|Log|Журнал|日志|Registo|Registro|Protokoll|Registro
+Préférences|Preferences|Настройки|偏好设置|Preferências|Preferenze|Einstellungen|Preferencias
+Accès refusé. Ouvrez le lien personnel de la fenêtre de lancement.|Access denied. Open your private launch link.|Нет доступа. Откройте личную ссылку из окна запуска.|访问被拒绝。请打开启动窗口中的专属链接。|Acesso negado. Abra o link privado de arranque.|Accesso negato. Apri il link privato di avvio.|Zugriff verweigert. Privaten Startlink öffnen.|Acceso denegado. Abre tu enlace privado de inicio.
+Opération refusée. Vérifiez les données et le disque.|Check the data and disk space.|Проверьте данные и диск.|请检查数据和磁盘空间。|Verifique os dados e o disco.|Controlla i dati e il disco.|Daten und Speicherplatz prüfen.|Revisa los datos y el disco.
+Sauvegarde créée et vérifiée|Backup created and verified|Копия создана и проверена|已创建并验证备份|Cópia criada e verificada|Backup creato e verificato|Sicherung erstellt und geprüft|Copia creada y verificada
+Réglages restaurés|Settings restored|Настройки восстановлены|设置已恢复|Definições restauradas|Impostazioni ripristinate|Einstellungen wiederhergestellt|Ajustes restaurados
+Préférences enregistrées|Preferences saved|Настройки сохранены|偏好设置已保存|Preferências guardadas|Preferenze salvate|Einstellungen gespeichert|Preferencias guardadas
+Contrôle réussi|Check passed|Проверка пройдена|检查通过|Verificação concluída|Verifica riuscita|Prüfung erfolgreich|Verificación correcta
+Mode modifié|Mode changed|Режим изменён|模式已更改|Modo alterado|Modalità cambiata|Modus geändert|Modo cambiado
+Dernière opération en échec · Données potentiellement périmées|Operation failed · Data may be stale|Ошибка · Данные могут устареть|操作失败 · 数据可能已过期|Erro · Dados possivelmente desatualizados|Errore · Dati forse non aggiornati|Fehler · Daten eventuell veraltet|Error · Los datos pueden estar desactualizados
+Restaurer les réglages de |Restore settings from |Восстановить настройки из |恢复设置 |Restaurar definições de |Ripristinare le impostazioni da |Einstellungen wiederherstellen aus |Restaurar ajustes de 
+ ? Une copie de sécurité sera créée et le journal sera conservé.|? A backup will be created and the log kept.|? Будет создана копия, журнал сохранится.|？将创建备份并保留日志。|? Será criada uma cópia e mantido o registo.|? Il registro sarà conservato e verrà creato un backup.|? Sicherung wird erstellt, Protokoll bleibt erhalten.|? Se creará una copia y se conservará el registro.
+Aucun événement|No events|Нет событий|暂无事件|Sem eventos|Nessun evento|Keine Ereignisse|Sin eventos
+Administrateur|Administrator|Администратор|管理员|Administrador|Amministratore|Administrator|Administrador
+Maintenance|Maintenance|Обслуживание|维护|Manutenção|Manutenzione|Wartung|Mantenimiento
+Console opérationnelle|Console online|Консоль работает|控制台运行正常|Consola operacional|Console operativa|Konsole aktiv|Consola operativa
+Créer une sauvegarde|Create backup|Создать копию|创建备份|Criar cópia|Crea backup|Sicherung erstellen|Crear copia
+Instance locale|Local instance|Локальный сервер|本地实例|Instância local|Istanza locale|Lokale Instanz|Instancia local
+Administration privée · Accès depuis ce PC uniquement|Private console · This PC only|Частная консоль · Только этот ПК|私人管理 · 仅限本机|Consola privada · Só neste PC|Console privata · Solo questo PC|Private Konsole · Nur auf diesem PC|Consola privada · Solo este PC
+Vérifier la base|Check database|Проверить базу|检查数据库|Verificar base|Verifica database|Datenbank prüfen|Verificar base
+Actualiser|Refresh|Обновить|刷新|Atualizar|Aggiorna|Aktualisieren|Actualizar
+Disponibilité depuis le démarrage|Uptime|Время работы|运行时间|Tempo de atividade|Tempo di attività|Laufzeit|Tiempo de actividad
+secondes écoulées|seconds elapsed|с с запуска|秒|segundos decorridos|secondi trascorsi|Sekunden vergangen|segundos transcurridos
+Base de données|Database|База данных|数据库|Base de dados|Database|Datenbank|Base de datos
+Espace libre|Free space|Свободное место|可用空间|Espaço livre|Spazio libero|Freier Speicher|Espacio libre
+Volume de données|Data drive|Диск данных|数据盘|Disco de dados|Disco dati|Datenlaufwerk|Disco de datos
+Activité récente|Recent activity|Последние события|最近活动|Atividade recente|Attività recente|Letzte Aktivitäten|Actividad reciente
+Tout voir →|View all →|Все события →|查看全部 →|Ver tudo →|Vedi tutto →|Alle anzeigen →|Ver todo →
+Protection des données|Data protection|Защита данных|数据保护|Proteção de dados|Protezione dati|Datenschutz|Protección de datos
+Dernier contrôle|Last check|Последняя проверка|上次检查|Última verificação|Ultima verifica|Letzte Prüfung|Última verificación
+Réussi|Passed|Успешно|通过|Sucesso|Superata|Erfolgreich|Correcto
+À effectuer|Pending|Ожидается|待检查|Pendente|In attesa|Ausstehend|Pendiente
+Dernière sauvegarde|Last backup|Последняя копия|上次备份|Última cópia|Ultimo backup|Letzte Sicherung|Última copia
+Aucune copie locale|No local backup|Нет локальных копий|暂无本地备份|Sem cópia local|Nessun backup locale|Keine lokale Sicherung|Sin copia local
+Environnement|Environment|Среда|环境|Ambiente|Ambiente|Umgebung|Entorno
+Base SQLite|SQLite database|База SQLite|SQLite 数据库|Base SQLite|Database SQLite|SQLite-Datenbank|Base SQLite
+Dossier des données|Data folder|Папка данных|数据文件夹|Pasta de dados|Cartella dati|Datenordner|Carpeta de datos
+Serveur|Server|Сервер|服务器|Servidor|Server|Server|Servidor
+Intégrité de la base|Database integrity|Целостность базы|数据库完整性|Integridade da base|Integrità del database|Datenbankintegrität|Integridad de la base
+Aucun contrôle|Not checked|Нет проверок|未检查|Sem verificação|Mai verificato|Ungeprüft|Sin verificar
+Indicateur réservé à la console. L’espace joueur reste accessible.|Console indicator only. Player access stays open.|Индикатор консоли. Вход для игроков остаётся открытым.|仅为控制台指示。玩家仍可访问。|Indicador da consola. O acesso dos jogadores continua ativo.|Solo indicatore. I giocatori possono ancora accedere.|Nur Anzeige. Der Spielerzugang bleibt offen.|Solo indicador. El acceso de jugadores sigue abierto.
+Quitter la maintenance|End maintenance|Завершить обслуживание|结束维护|Terminar manutenção|Termina manutenzione|Wartung beenden|Finalizar mantenimiento
+Activer la maintenance|Start maintenance|Начать обслуживание|开始维护|Iniciar manutenção|Avvia manutenzione|Wartung starten|Iniciar mantenimiento
+Les copies restent sur ce disque. Restaurer rétablit les réglages et conserve le journal actuel.|Local copies only. Restore keeps the current log and language.|Копии на этом диске. Журнал и язык сохраняются.|仅本地备份。恢复时保留日志和语言。|Cópias locais. O registo e o idioma são mantidos.|Copie locali. Registro e lingua restano invariati.|Lokale Kopien. Protokoll und Sprache bleiben erhalten.|Copias locales. Se conservan el registro y el idioma.
+Copies locales|Local copies|Локальные копии|本地备份|Cópias locais|Copie locali|Lokale Kopien|Copias locales
+Restaurer|Restore|Восстановить|恢复|Restaurar|Ripristina|Wiederherstellen|Restaurar
+Aucune sauvegarde disponible.|No backups available.|Нет резервных копий.|暂无备份。|Sem cópias disponíveis.|Nessun backup disponibile.|Keine Sicherungen vorhanden.|No hay copias.
+Recherche|Search|Поиск|搜索|Pesquisa|Ricerca|Suche|Buscar
+Rechercher dans le journal|Search log|Поиск по журналу|搜索日志|Pesquisar no registo|Cerca nel registro|Protokoll durchsuchen|Buscar en el registro
+Profil de la console|Console profile|Профиль консоли|控制台资料|Perfil da consola|Profilo console|Konsolenprofil|Perfil de consola
+Nom affiché|Display name|Отображаемое имя|显示名称|Nome a apresentar|Nome visualizzato|Anzeigename|Nombre visible
+Actualisation du tableau de bord|Dashboard refresh|Обновление панели|仪表盘刷新|Atualização do painel|Aggiornamento pannello|Aktualisierung|Actualización del panel
+secondes|seconds|с|秒|segundos|secondi|Sekunden|segundos
+Manuelle|Manual|Вручную|手动|Manual|Manuale|Manuell|Manual
+Enregistrer|Save|Сохранить|保存|Guardar|Salva|Speichern|Guardar
+Actualisé le|Updated|Обновлено|更新于|Atualizado|Aggiornato|Aktualisiert|Actualizado
+Hors connexion à CCP|CCP disconnected|Нет связи с CCP|未连接 CCP|Sem ligação à CCP|CCP non connesso|CCP nicht verbunden|CCP sin conexión
+Indiquez un nom.|Enter a name.|Введите имя.|请输入名称。|Indique um nome.|Inserisci un nome.|Namen eingeben.|Escribe un nombre.
+Démarrage|Startup|Запуск|启动|Arranque|Avvio|Start|Inicio
+Console locale ouverte|Local console opened|Консоль открыта|本地控制台已打开|Consola local aberta|Console aperta|Konsole geöffnet|Consola abierta
+Profil et actualisation enregistrés|Profile and refresh saved|Профиль и интервал сохранены|资料及刷新设置已保存|Perfil e intervalo guardados|Profilo e intervallo salvati|Profil und Intervall gespeichert|Perfil e intervalo guardados
+Activée|Enabled|Включено|已开启|Ativada|Attiva|Aktiv|Activo
+Désactivée|Disabled|Выключено|已关闭|Desativada|Disattiva|Inaktiv|Inactivo
+Diagnostic|Diagnostics|Диагностика|诊断|Diagnóstico|Diagnostica|Diagnose|Diagnóstico
+Intégrité SQLite vérifiée|SQLite integrity verified|Целостность SQLite проверена|SQLite 完整性已验证|Integridade SQLite verificada|Integrità SQLite verificata|SQLite-Integrität geprüft|Integridad SQLite verificada
+Sauvegarde|Backup|Копия|备份|Cópia|Backup|Sicherung|Copia
+Restauration|Restore|Восстановление|恢复|Restauro|Ripristino|Wiederherstellung|Restauración
+Langue|Language|Язык|语言|Idioma|Lingua|Sprache|Idioma

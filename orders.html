@@ -1,0 +1,36 @@
+<div id="book">
+ <div class="tradeTabs row">
+  <div class="row" id="modes">
+   <button data-mode="open"><span data-i="Ordres en cours"></span> <b></b></button>
+   <button data-mode="trades"><span data-i="Exécutions"></span> <b></b></button>
+   <button data-mode="closed"><span data-i="Ordres clôturés"></span> <b></b></button>
+  </div>
+  <button class="secondary" id="reset" data-i="Réinitialiser"></button>
+ </div>
+ <div id="filters">
+  <label><span data-i="Sens"></span><select id="side">
+   <option value="" data-i="Achats et ventes"></option><option value="buy" data-i="Achats"></option><option value="sell" data-i="Ventes"></option>
+  </select></label>
+  <label><span data-i="Période"></span> · UTC<select id="period">
+   <option value="" data-i="Tout l’historique"></option><option value="week" data-i="Semaine en cours"></option>
+   <option value="month" data-i="Mois en cours"></option><option value="year" data-i="Année en cours"></option>
+  </select></label>
+  <label><span data-i="Catégorie"></span><select id="category"></select></label>
+  <label><span data-i="Type d’objet"></span><select id="itemType"></select></label>
+  <label><span data-i="Rechercher"></span><input id="find" type="search" autocomplete="off"></label>
+ </div>
+ <div class="row sub"><p id="basis"></p><b id="matches" aria-live="polite"></b></div>
+ <p id="orderWarning" role="status" hidden></p>
+ <div class="gridWrap" tabindex="0">
+  <table id="orders">
+   <thead><tr id="columns"></tr></thead>
+   <tbody id="lines"></tbody>
+  </table>
+  <p id="empty" data-i="Aucun résultat" hidden></p>
+ </div>
+ <div class="row" id="pager">
+  <button class="secondary" id="prev" data-i="Précédent"></button>
+  <span id="pageNo"></span>
+  <button class="secondary" id="next" data-i="Suivant"></button>
+ </div>
+</div>

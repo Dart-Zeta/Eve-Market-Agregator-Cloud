@@ -1,0 +1,53 @@
+@echo off
+setlocal EnableExtensions DisableDelayedExpansion
+if /i "%~1"=="EMA_worker" goto worker
+title EMA Cloud - Diagnostic et installation
+set "EMA_SELF=%~f0"
+set "EMA_LOG=%TEMP%\EMA-installation-%RANDOM%-%RANDOM%.txt"
+set "EMA_TMP=%TEMP%\EMA-%RANDOM%-%RANDOM%-%RANDOM%"
+echo EMA Cloud - installation et diagnostic - %DATE% %TIME% >"%EMA_LOG%"
+if errorlevel 1 goto nolog
+echo Journal : "%EMA_LOG%"
+echo Verification et installation en cours. Merci de patienter...
+"%SystemRoot%\System32\cmd.exe" /d /v:off /c ""%EMA_SELF%" EMA_worker" >>"%EMA_LOG%" 2>&1
+set "RESULT=%errorlevel%"
+if not "%RESULT%"=="0" goto error
+echo Verification terminee. Ouverture de la console privee.
+echo [5] Demarrage de la console >>"%EMA_LOG%"
+pushd "%EMA_TMP%\EMA-Admin" || goto error
+call scripts\python.cmd -u "D:\EVE-Market-Aggregator-Cloud\admin.py" 2>>"%EMA_LOG%"
+set "RESULT=%errorlevel%"
+popd
+if not "%RESULT%"=="0" goto error
+echo Arret normal. >>"%EMA_LOG%"
+goto finish
+:error
+echo Code de sortie %RESULT% >>"%EMA_LOG%"
+echo Une erreur a ete detectee. Le journal va s'ouvrir dans le Bloc-notes.
+type "%EMA_LOG%"
+start "" "%SystemRoot%\System32\notepad.exe" "%EMA_LOG%"
+:finish
+echo Journal conserve dans "%EMA_LOG%"
+echo Appuyez sur une touche pour fermer.
+pause >nul
+exit /b %RESULT%
+:nolog
+echo Impossible de creer le journal dans "%TEMP%".
+pause
+exit /b 1
+:worker
+echo [1] Verification du lecteur D
+ver
+if not exist D:\ (
+ echo Lecteur D absent ou inaccessible.
+ exit /b 2
+)
+if exist "D:\EVE-Market-Aggregator-Cloud" echo Dossier existant detecte. Verification avant correctif.
+mkdir "%EMA_TMP%" || exit /b 3
+echo [2] Extraction et verification des fichiers
+powershell.exe -NoProfile -NonInteractive -Command "$ErrorActionPreference='Stop'; $p=Join-Path $env:EMA_TMP 'project.zip'; $lines=[IO.File]::ReadAllLines($env:EMA_SELF); $i=0; while($i -lt $lines.Length -and $lines[$i] -ne ':EMA_ZIP'){$i++}; if($i -ge $lines.Length){throw 'Archive absente'}; [IO.File]::WriteAllBytes($p,[Convert]::FromBase64String(($lines[($i+1)..($lines.Length-1)] -join ''))); if((Get-FileHash -LiteralPath $p -Algorithm SHA256).Hash -ne '@HASH@'){throw 'Fichier incomplet'}; Add-Type -AssemblyName System.IO.Compression.FileSystem; [IO.Compression.ZipFile]::ExtractToDirectory($p,$env:EMA_TMP)"
+if errorlevel 1 exit /b 4
+pushd "%EMA_TMP%\EMA-Admin" || exit /b 5
+call Installer.cmd
+exit /b %errorlevel%
+:EMA_ZIP

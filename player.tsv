@@ -1,0 +1,80 @@
+Espace joueur|Player space|Кабинет игрока|玩家中心|Área do jogador|Area giocatore|Spielerbereich|Área de jugador
+Langue|Language|Язык|语言|Idioma|Lingua|Sprache|Idioma
+Se déconnecter|Sign out|Выйти|退出|Terminar sessão|Esci|Abmelden|Cerrar sesión
+Connexion avec EVE Online|Log in with EVE Online|Войти через EVE Online|使用 EVE Online 登录|Entrar com EVE Online|Accedi con EVE Online|Mit EVE Online anmelden|Entrar con EVE Online
+Comptes EVE|EVE accounts|Аккаунты EVE|EVE 账号|Contas EVE|Account EVE|EVE-Konten|Cuentas EVE
+Ajouter un compte EVE|Add EVE account|Добавить аккаунт EVE|添加 EVE 账号|Adicionar conta EVE|Aggiungi account EVE|EVE-Konto hinzufügen|Añadir cuenta EVE
+Ajouter un personnage|Add character|Добавить персонажа|添加角色|Adicionar personagem|Aggiungi personaggio|Charakter hinzufügen|Añadir personaje
+Nom du compte|Account label|Название аккаунта|账号标签|Nome da conta|Nome account|Kontobezeichnung|Nombre de cuenta
+Renommer|Rename|Переименовать|重命名|Renomear|Rinomina|Umbenennen|Cambiar nombre
+Confirmer le rattachement|Confirm link|Подтвердить привязку|确认关联|Confirmar associação|Conferma collegamento|Verknüpfung bestätigen|Confirmar vínculo
+Annuler|Cancel|Отмена|取消|Cancelar|Annulla|Abbrechen|Cancelar
+Chaque personnage lié donne accès à tout le profil. Autorisez uniquement vos propres personnages chez CCP.|Each linked character can access the entire profile. Only authorize your own characters with CCP.|Каждый привязанный персонаж открывает весь профиль. Разрешайте доступ только своим персонажам через CCP.|每个关联角色都可访问整个档案。请仅在 CCP 授权自己的角色。|Cada personagem associada acede a todo o perfil. Autorize apenas as suas personagens na CCP.|Ogni personaggio collegato accede all’intero profilo. Autorizza solo i tuoi personaggi su CCP.|Jeder verknüpfte Charakter hat Zugriff auf das gesamte Profil. Autorisiere nur eigene Charaktere bei CCP.|Cada personaje vinculado accede a todo el perfil. Autoriza solo tus personajes en CCP.
+Lecture seule|Read only|Только чтение|只读|Só leitura|Sola lettura|Nur Lesen|Solo lectura
+Stocks|Assets|Имущество|资产|Ativos|Risorse|Besitz|Activos
+Achats|Buy orders|Покупки|买单|Compras|Acquisti|Kaufaufträge|Compras
+Ventes|Sell orders|Продажи|卖单|Vendas|Vendite|Verkaufsaufträge|Ventas
+Portefeuille|Wallet|Кошелёк|钱包|Carteira|Portafoglio|Kontostand|Cartera
+Mettre à jour|Refresh|Обновить|刷新|Atualizar|Aggiorna|Aktualisieren|Actualizar
+Tout mettre à jour|Refresh all|Обновить всё|全部刷新|Atualizar tudo|Aggiorna tutto|Alle aktualisieren|Actualizar todo
+Dernière mise à jour|Last update|Последнее обновление|上次更新|Última atualização|Ultimo aggiornamento|Letzte Aktualisierung|Última actualización
+En cours…|Working…|Обработка…|处理中…|A processar…|In corso…|In Bearbeitung…|En curso…
+Session expirée|Session expired|Сессия истекла|会话已过期|Sessão expirada|Sessione scaduta|Sitzung abgelaufen|Sesión caducada
+Vérifiez les champs|Check the fields|Проверьте поля|检查输入|Verifique os campos|Controlla i campi|Eingaben prüfen|Revisa los campos
+Connexion impossible|Connection failed|Ошибка подключения|连接失败|Falha de ligação|Connessione non riuscita|Verbindung fehlgeschlagen|Error de conexión
+Connexion CCP annulée ou invalide. Réessayez.|CCP login cancelled or invalid. Try again.|Вход CCP отменён или недействителен. Повторите.|CCP 登录已取消或无效，请重试。|Início de sessão CCP cancelado ou inválido. Tente novamente.|Accesso CCP annullato o non valido. Riprova.|CCP-Anmeldung abgebrochen oder ungültig. Erneut versuchen.|Acceso CCP cancelado o no válido. Inténtalo de nuevo.
+Nom déjà utilisé ou personnage lié à un autre profil.|Label taken or character linked to another profile.|Имя занято или персонаж связан с другим профилем.|名称已存在或角色已关联其他档案。|Nome em uso ou personagem associada a outro perfil.|Nome in uso o personaggio collegato a un altro profilo.|Name vergeben oder Charakter mit anderem Profil verknüpft.|Nombre en uso o personaje vinculado a otro perfil.
+Autorisation expirée. Ajoutez à nouveau ce personnage.|Authorization expired. Add this character again.|Доступ истёк. Добавьте персонажа снова.|授权已过期。请重新添加此角色。|Autorização expirada. Adicione a personagem novamente.|Autorizzazione scaduta. Aggiungi di nuovo il personaggio.|Zugriff abgelaufen. Charakter erneut hinzufügen.|Autorización caducada. Vuelve a añadir el personaje.
+Personnage transféré. Accès suspendu.|Character transferred. Access suspended.|Персонаж передан. Доступ приостановлен.|角色已转移，访问已暂停。|Personagem transferida. Acesso suspenso.|Personaggio trasferito. Accesso sospeso.|Charakter übertragen. Zugriff gesperrt.|Personaje transferido. Acceso suspendido.
+Échec ESI. Dernières données conservées.|ESI failed. Previous data retained.|Ошибка ESI. Данные сохранены.|ESI 失败，已保留原数据。|Falha ESI. Dados anteriores mantidos.|Errore ESI. Dati precedenti conservati.|ESI-Fehler. Alte Daten beibehalten.|Error ESI. Datos anteriores conservados.
+Configurer EVE SSO|Set up EVE SSO|Настройка EVE SSO|配置 EVE SSO|Configurar EVE SSO|Configura EVE SSO|EVE SSO einrichten|Configurar EVE SSO
+Portail développeur CCP|CCP developer portal|Портал разработчиков CCP|CCP 开发者门户|Portal do programador CCP|Portale sviluppatori CCP|CCP-Entwicklerportal|Portal de desarrolladores CCP
+Enregistrer|Save|Сохранить|保存|Guardar|Salva|Speichern|Guardar
+Tous les comptes|All accounts|Все аккаунты|全部账号|Todas as contas|Tutti gli account|Alle Konten|Todas las cuentas
+Tous les personnages|All characters|Все персонажи|全部角色|Todas as personagens|Tutti i personaggi|Alle Charaktere|Todos los personajes
+Ordres de marché|Market orders|Рыночные ордера|市场订单|Ordens de mercado|Ordini di mercato|Marktaufträge|Órdenes de mercado
+Ordres en cours|Open orders|Активные ордера|当前订单|Ordens abertas|Ordini aperti|Offene Aufträge|Órdenes abiertas
+Exécutions|Trades|Сделки|成交记录|Transações|Transazioni|Transaktionen|Transacciones
+Ordres clôturés|Closed orders|Закрытые ордера|已关闭订单|Ordens fechadas|Ordini chiusi|Geschlossene Aufträge|Órdenes cerradas
+Réinitialiser|Reset filters|Сбросить фильтры|重置筛选|Limpar filtros|Azzera filtri|Filter zurücksetzen|Restablecer filtros
+Sens|Side|Сторона|方向|Sentido|Direzione|Seite|Sentido
+Achats et ventes|Buys and sells|Покупки и продажи|买入和卖出|Compras e vendas|Acquisti e vendite|Käufe und Verkäufe|Compras y ventas
+Période|Period|Период|时间范围|Período|Periodo|Zeitraum|Período
+Tout l’historique|All time|Вся история|全部历史|Todo o histórico|Tutto lo storico|Gesamter Verlauf|Todo el historial
+Semaine en cours|This week|Эта неделя|本周|Esta semana|Questa settimana|Diese Woche|Esta semana
+Mois en cours|This month|Этот месяц|本月|Este mês|Questo mese|Dieser Monat|Este mes
+Année en cours|This year|Этот год|今年|Este ano|Quest’anno|Dieses Jahr|Este año
+Catégorie|Category|Категория|类别|Categoria|Categoria|Kategorie|Categoría
+Type d’objet|Item type|Тип предмета|物品类型|Tipo de objeto|Tipo di oggetto|Gegenstandstyp|Tipo de objeto
+Rechercher|Search|Поиск|搜索|Pesquisar|Cerca|Suchen|Buscar
+Aucun résultat|No results|Нет результатов|无结果|Sem resultados|Nessun risultato|Keine Ergebnisse|Sin resultados
+Précédent|Previous|Назад|上一页|Anterior|Precedente|Zurück|Anterior
+Suivant|Next|Далее|下一页|Seguinte|Avanti|Weiter|Siguiente
+Toutes les catégories|All categories|Все категории|全部类别|Todas as categorias|Tutte le categorie|Alle Kategorien|Todas las categorías
+Tous les objets|All items|Все предметы|全部物品|Todos os objetos|Tutti gli oggetti|Alle Gegenstände|Todos los objetos
+Date et prix de chaque transaction|Date and price of each trade|Дата и цена каждой сделки|每笔交易的日期和价格|Data e preço de cada transação|Data e prezzo delle transazioni|Datum und Preis je Transaktion|Fecha y precio de cada transacción
+Date d’émission et prix de l’ordre|Order issue date and price|Дата размещения и цена ордера|订单发布时间和价格|Data de emissão e preço da ordem|Data di emissione e prezzo dell’ordine|Auftragsdatum und Preis|Fecha de emisión y precio de la orden
+Exécution totale ou partielle|Fully or partially filled|Полное или частичное исполнение|全部或部分成交|Execução total ou parcial|Esecuzione totale o parziale|Vollständig oder teilweise ausgeführt|Ejecución total o parcial
+Catalogue indisponible|Catalogue unavailable|Каталог недоступен|目录不可用|Catálogo indisponível|Catalogo non disponibile|Katalog nicht verfügbar|Catálogo no disponible
+Données à vérifier dans Comptes EVE|Check data in EVE accounts|Проверьте данные в разделе аккаунтов EVE|请在 EVE 账号中核对数据|Verifique os dados em Contas EVE|Verifica i dati negli account EVE|Daten unter EVE-Konten prüfen|Revisa los datos en Cuentas EVE
+Date|Date|Дата|日期|Data|Data|Datum|Fecha
+Émission|Issued|Размещён|发布时间|Emissão|Emissione|Erstellt|Emisión
+Personnage|Character|Персонаж|角色|Personagem|Personaggio|Charakter|Personaje
+Lieu|Location|Место|地点|Local|Luogo|Ort|Lugar
+Restant / initial|Left / initial|Остаток / изначально|剩余 / 初始|Restante / inicial|Residuo / iniziale|Rest / Anfang|Restante / inicial
+Quantité|Quantity|Количество|数量|Quantidade|Quantità|Menge|Cantidad
+Exécuté / initial|Filled / initial|Исполнено / изначально|成交 / 初始|Executado / inicial|Eseguito / iniziale|Ausgeführt / Anfang|Ejecutado / inicial
+Prix unitaire|Unit price|Цена за единицу|单价|Preço unitário|Prezzo unitario|Stückpreis|Precio unitario
+Valeur restante|Remaining value|Остаточная стоимость|剩余价值|Valor restante|Valore residuo|Restwert|Valor restante
+Montant|Amount|Сумма|金额|Montante|Importo|Betrag|Importe
+Réponse CCP non reconnue|Unexpected CCP response|Неизвестный ответ CCP|无法识别 CCP 响应|Resposta CCP inesperada|Risposta CCP inattesa|Unbekannte CCP-Antwort|Respuesta de CCP inesperada
+Demande expirée ou déjà utilisée. Relancez la connexion.|Request expired or already used. Sign in again.|Запрос истёк или уже использован. Войдите заново.|请求已过期或已使用。请重新登录。|Pedido expirado ou já usado. Volte a entrar.|Richiesta scaduta o già usata. Accedi di nuovo.|Anfrage abgelaufen oder bereits verwendet. Erneut anmelden.|Solicitud caducada o ya usada. Vuelve a entrar.
+Reprenez la connexion dans le navigateur et l’onglet de départ.|Sign in again in the original browser and tab.|Войдите в исходном браузере и вкладке.|请在原浏览器和标签页中重新登录。|Volte ao navegador e separador iniciais.|Accedi nella scheda e nel browser originali.|Im ursprünglichen Browser und Tab erneut anmelden.|Accede desde el navegador y la pestaña originales.
+Autorisation refusée chez CCP.|CCP authorization denied.|Авторизация CCP отклонена.|CCP 授权被拒绝。|Autorização CCP recusada.|Autorizzazione CCP negata.|CCP-Autorisierung abgelehnt.|Autorización de CCP denegada.
+Code CCP expiré ou déjà utilisé. Relancez la connexion.|CCP code expired or already used. Sign in again.|Код CCP истёк или использован. Войдите снова.|CCP 代码已过期或已使用，请重新登录。|Código CCP expirado ou usado. Volte a entrar.|Codice CCP scaduto o usato. Accedi di nuovo.|CCP-Code abgelaufen oder verwendet. Erneut anmelden.|Código CCP caducado o utilizado. Vuelve a entrar.
+Vérifiez la configuration de l’application CCP.|Check the CCP app configuration.|Проверьте настройки приложения CCP.|检查 CCP 应用配置。|Verifique a configuração da aplicação CCP.|Verifica la configurazione dell’app CCP.|CCP-App-Konfiguration prüfen.|Revisa la configuración de la aplicación CCP.
+Vérifiez les droits ESI accordés.|Check granted ESI permissions.|Проверьте разрешения ESI.|检查 ESI 授权。|Verifique as permissões ESI.|Verifica i permessi ESI.|ESI-Berechtigungen prüfen.|Revisa los permisos ESI.
+Connexion au serveur CCP impossible. Réessayez.|Cannot reach CCP. Try again.|Нет связи с CCP. Повторите.|无法连接 CCP。请重试。|Sem ligação à CCP. Tente novamente.|CCP non raggiungibile. Riprova.|CCP nicht erreichbar. Erneut versuchen.|No se puede conectar a CCP. Inténtalo de nuevo.
+Windows ne peut pas protéger les données de connexion.|Windows cannot protect login data.|Windows не может защитить данные входа.|Windows 无法保护登录信息。|O Windows não consegue proteger os dados de acesso.|Windows non può proteggere i dati di accesso.|Windows kann Anmeldedaten nicht schützen.|Windows no puede proteger los datos de acceso.
+Vérifiez l’heure du PC puis relancez la connexion.|Check the PC clock and sign in again.|Проверьте время на ПК и войдите снова.|检查电脑时间并重新登录。|Verifique a hora do PC e volte a entrar.|Verifica l’ora del PC e accedi di nuovo.|PC-Uhr prüfen und erneut anmelden.|Comprueba la hora del PC y vuelve a entrar.
+Échec de la vérification du jeton CCP.|CCP token verification failed.|Проверка токена CCP не удалась.|CCP 令牌验证失败。|Falha ao verificar o token CCP.|Verifica token CCP non riuscita.|CCP-Tokenprüfung fehlgeschlagen.|Error de verificación del token de CCP.
