@@ -39,3 +39,30 @@ globalThis.fetch=async url=>url.endsWith('/orders')?new Response(null,{status:42
 assert.equal((await dispatch('sync',{id:fresh.accounts[0].characters[0].id},fresh.token)).error,'esi_orders_429')
 assert.equal((await dispatch('orders',{},fresh.token)).rows.length,3500)
 console.log('OK: sync, pagination, ESI failure and retained data')
+const entries=[...db.keys()].filter(k=>k.startsWith('profiles/'))
+assert.equal(entries.length,1)
+assert.ok(db.get(entries[0]).length<150000)
+const normalSet=db.set.bind(db)
+let failures=0
+db.set=(k,v)=>{
+ if(failures++===0)throw new Error('test outage')
+ return normalSet(k,v)
+}
+assert.equal((await dispatch('language',{lang:'de'},fresh.token)).lang,'de')
+assert.equal(failures,2)
+let writes=0
+db.set=(k,v)=>{writes++;normalSet(k,v);throw new Error('connection lost after write')}
+assert.equal((await dispatch('language',{lang:'ru'},fresh.token)).lang,'ru')
+assert.equal(writes,1)
+db.set=normalSet
+console.log('OK: compression, retry after outage, lost confirmation')
+let raced=false
+db.set=(k,v)=>{
+ if(!raced){raced=true;throw Error('interrupted')}
+ return normalSet(k,v)
+}
+globalThis.fetch=async url=>Response.json(url.endsWith('/wallet')?400:[])
+const updated=await dispatch('sync',{id:fresh.accounts[0].characters[0].id},fresh.token)
+assert.equal(updated.accounts[0].characters[0].balance,400)
+assert.equal((await dispatch('profile',{},fresh.token)).lang,'ru')
+console.log('OK: sync after write failure')

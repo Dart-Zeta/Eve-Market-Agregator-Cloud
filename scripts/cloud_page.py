@@ -30,7 +30,7 @@ page=page.replace("const data=await api('orders')","""const data=await api('orde
  }""")
 page=page.replace("const r=await fetch('/api/ema?", "let r;try{r=await fetch('/api/ema?").replace("body:JSON.stringify(params)})","body:JSON.stringify(params)})}catch{throw Object.assign(Error('Connexion impossible'),{reason:action+'_network'})}")
 page=page.replace("if(!r.ok)throw Error(action==='finish'?invalid:r.status===400?'Vérifiez les champs':'Connexion impossible')","if(!r.ok)throw Object.assign(Error(r.status===400?'Vérifiez les champs':'Connexion impossible'),{reason:action+'_HTTP_'+r.status})")
-page=page.replace("const key=reasons[d.error]||","const key=d.error.startsWith('esi_')?'Échec ESI. Dernières données conservées.':d.error.startsWith('storage_')?'Connexion impossible':reasons[d.error]||")
+page=page.replace("const key=reasons[d.error]||","const key=d.error.startsWith('esi_')?'Échec ESI. Dernières données conservées.':d.error.startsWith('storage_')?'Enregistrement du profil impossible. Réessayez.':reasons[d.error]||")
 page=page.replace("if(d.error){","if(d.error){")
 page=page.replace("+(e.reason?' ['+e.reason+']':'')", "+' ['+(e.reason||'interface_'+e.name)+']'")
 (root/'web/index.html').write_text(page,encoding='utf8')

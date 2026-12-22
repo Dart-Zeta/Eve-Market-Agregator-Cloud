@@ -1,3 +1,5 @@
+import {isDeepStrictEqual} from 'node:util'
+import {gzipSync,gunzipSync} from 'node:zlib'
 import {get,put} from '@vercel/blob'
 import {createRemoteJWKSet,jwtVerify} from 'jose'
 import {randomBytes,createHash,createCipheriv,createDecipheriv} from 'node:crypto'
@@ -29,7 +31,17 @@ async function read(path){
  const r=await get(path,{access:'private',useCache:false})
  if(!r)return null
  requireOk(r.statusCode===200&&r.blob.etag,503)
- return {data:open(path,await new Response(r.stream).text()),etag:r.blob.etag}
+ const record=open(path,await new Response(r.stream).text())
+ if(record.packedRows===1){
+  for(const c of record.accounts.flatMap(a=>a.characters)){
+   if(c.packed){
+    c.rows=JSON.parse(gunzipSync(Buffer.from(c.packed,'base64')).toString())
+    delete c.packed
+   }
+  }
+  delete record.packedRows
+ }
+ return {data:record,etag:r.blob.etag}
 }
 function storageKind(e){
  const name=e.constructor?.name||''
@@ -51,6 +63,13 @@ async function write(path,data,etag){
  }
 }
 async function putRecord(path,data,etag){
+ if(path.startsWith('profiles/')||path==='health/market-v2'&&data.accounts){
+  data={...data,packedRows:1,accounts:data.accounts.map(a=>({...a,characters:a.characters.map(c=>{
+   if(!c.rows?.length)return c
+   const {rows,...rest}=c
+   return {...rest,packed:gzipSync(JSON.stringify(rows)).toString('base64')}
+  })}))}
+ }
  const r=await put(path,seal(path,data),{access:'private',addRandomSuffix:false,contentType:'application/octet-stream',
   ...(etag?{allowOverwrite:true,ifMatch:etag}:{allowOverwrite:false})})
  return r.etag
@@ -75,13 +94,46 @@ function profile(d,current){
  return {lang:d.lang,accounts:d.accounts.map(a=>({id:a.id,label:a.label,characters:a.characters.map(({id,cid,name,balance,counts,synced,status})=>({id,cid,name,balance,counts,synced,status,current:id===current}))}))}
 }
 async function dispatch(action,p,token){
- let uid,d,etag,current
+ let uid,d,etag,current,previous
  async function load(user){
   uid=user
   const obj=await read('profiles/'+uid).catch(()=>{throw Object.assign(Error(),{reason:'storage_read'})})
-  requireOk(obj,403);d=obj.data;etag=obj.etag
+  requireOk(obj,403);d=obj.data;etag=obj.etag;previous=structuredClone(d)
  }
- async function save(){etag=await write('profiles/'+uid,d,etag)}
+ async function save(phase='profile'){
+  const path='profiles/'+uid
+  for(let attempt=0;attempt<3;attempt++){
+   try{
+    etag=await write(path,d,etag)
+    previous=structuredClone(d)
+    return
+   }catch(e){
+    const reason=e.reason||'storage_write'
+    if(!etag||attempt===2)throw Object.assign(e,{reason:reason+'_'+phase})
+    await new Promise(resolve=>setTimeout(resolve,attempt?1800:550))
+    const latest=await read(path).catch(()=>null)
+    if(!latest)throw Object.assign(e,{reason:'storage_read_'+phase})
+    if(isDeepStrictEqual(latest.data,d)){
+     etag=latest.etag;previous=latest.data
+     return
+    }
+    if(!isDeepStrictEqual(latest.data,previous)){
+     // Sessions and preferences may change during a long ESI request.
+     // Merge only this character, never replace a concurrent refresh.
+     const prior=chars(previous).find(x=>x.id===p.id)
+     const now=chars(latest.data).find(x=>x.id===p.id)
+     if(!['sync','closed'].includes(action)||!prior||!now||
+        !(latest.data.sessions[hash(token)]>Date.now())||!isDeepStrictEqual(prior,now))
+      throw Object.assign(e,{reason:'storage_conflict_'+phase})
+     const changed=chars(d).find(x=>x.id===p.id)
+     previous=structuredClone(latest.data)
+     d=latest.data
+     Object.assign(now,changed)
+    }
+    etag=latest.etag
+   }
+  }
+ }
  if(token){
   const session=open('session',token)
   await load(session.uid)
@@ -157,7 +209,7 @@ async function dispatch(action,p,token){
   a.label=name;await save()
  }else if(action==='orders')return orders(d,p.offset??0)
  else if(action==='sync'||action==='closed'){
-  const c=chars(d).find(x=>x.id===p.id);requireOk(c&&c.refresh,403)
+  let c=chars(d).find(x=>x.id===p.id);requireOk(c&&c.refresh,403)
   try{
    const auth=await exchange({grant_type:'refresh_token',refresh_token:c.refresh})
    if(auth.owner!==c.owner||auth.cid!==c.cid){
@@ -165,17 +217,18 @@ async function dispatch(action,p,token){
    }
    if(c.refresh!==auth.refresh){
     c.refresh=auth.refresh
-    await save()
+    await save('refresh')
+    c=chars(d).find(x=>x.id===p.id)
    }
    const snapshot=await download(c,auth.access)
    Object.assign(c,snapshot,{synced:Math.floor(Date.now()/1000),status:''})
   }catch(e){
    if(e.status===403||e.reason?.startsWith('storage_'))throw e
    c.status=e.reason==='invalid_grant'?'revoked':'error'
-   await save()
+   await save('status')
    return {error:e.reason||'refresh_failed'}
   }
-  await save()
+  await save('market')
  }else requireOk(action==='profile',403)
  return profile(d,current)
 }
@@ -255,7 +308,7 @@ export default async function handler(req,res){
      await write(testPath,{stage:3},updated)
     }catch(e){return res.status(503).json({ready:false,storage:e.reason||'cas'})}
    }
-   const large='health/market-v1'
+   const large='health/market-v2'
    let step='init'
    try{
     let obj=await read(large)
@@ -266,9 +319,9 @@ export default async function handler(req,res){
     if(obj.data.stage===1){
      step='rows'
      const rows=Array.from({length:25000},(_,i)=>({mode:'trades',ref:String(i),character:1,date:new Date(1700000000000+i*5000).toISOString(),buy:i%2===0,type:i%150,location:60003760,total:i+1,left:0,price:i*2.35}))
-     const tag=await write(large,{stage:2,rows},obj.etag)
+     const tag=await write(large,{stage:2,accounts:[{characters:[{rows}]}]},obj.etag)
      step='check'
-     requireOk((await read(large)).data.rows.length===25000)
+     requireOk((await read(large)).data.accounts[0].characters[0].rows.length===25000)
      step='reduce'
      await write(large,{stage:3},tag)
     }else if(obj.data.stage===2)await write(large,{stage:3},obj.etag)
