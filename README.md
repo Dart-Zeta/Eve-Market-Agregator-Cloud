@@ -41,3 +41,6 @@ En cas de demande expirée ou déjà utilisée, repartir de la page joueur et s�
 Depuis la racine, lancer `python scripts/vercel_preview.py` puis versionner les changements avec le résultat dans `web/`. Utiliser ce répertoire comme racine Vercel, sans framework. Seuls index.html et modele.csv sont déployés. La console Windows et le SSO ne sont pas inclus.
 
 Le modèle UTF-8 utilise des virgules sans guillemets ni virgule dans les valeurs, des dates ISO UTC et le point décimal. Les modes sont open, trades et closed. Le sens est buy ou sell. Pour trades, remaining vaut zéro. Limite de 2 Mo. Le chargement remplace les exemples dans l’onglet. Actualiser réinitialise les données.
+
+## Vercel avec EVE SSO
+Utiliser web comme racine, sans framework. Configurer EMA_CLIENT_ID (client public PKCE), EMA_DATA_KEY (32 octets aléatoires en hexadécimal, garder la clé pour relire les profils) et BLOB_READ_WRITE_TOKEN (Blob privé) en production. Callback exact https://eve-market-aggregator-cloud.vercel.app/callback avec les trois droits de lecture indiqués plus haut. Ne jamais copier le secret CCP dans le dépôt. Générer la page par python scripts/cloud_page.py et la démo séparée par python scripts/vercel_preview.py. Tester avec node scripts/test_cloud.mjs. Un essai manuel avec consentement CCP reste nécessaire.

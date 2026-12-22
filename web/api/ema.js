@@ -1,0 +1,227 @@
+import {get,put} from '@vercel/blob'
+import {createRemoteJWKSet,jwtVerify} from 'jose'
+import {randomBytes,createHash,createCipheriv,createDecipheriv} from 'node:crypto'
+
+const origin='https://eve-market-aggregator-cloud.vercel.app'
+const login='https://login.eveonline.com'
+const client=process.env.EMA_CLIENT_ID
+const key=Buffer.from(process.env.EMA_DATA_KEY||'','hex')
+const scopes=['esi-assets.read_assets.v1','esi-markets.read_character_orders.v1','esi-wallet.read_character_wallet.v1']
+const jwks=createRemoteJWKSet(new URL(login+'/oauth/jwks'))
+const id=()=>randomBytes(32).toString('base64url')
+const hash=x=>createHash('sha256').update(x).digest('base64url')
+function requireOk(ok,status=400){if(!ok)throw Object.assign(new Error('Rejected'),{status})}
+function seal(purpose,data){
+ const iv=randomBytes(12),c=createCipheriv('aes-256-gcm',key,iv)
+ c.setAAD(Buffer.from(purpose))
+ return Buffer.concat([iv,c.update(JSON.stringify(data)),c.final(),c.getAuthTag()]).toString('base64url')
+}
+function open(purpose,value){
+ try{
+  const b=Buffer.from(value,'base64url'),d=createDecipheriv('aes-256-gcm',key,b.subarray(0,12))
+  d.setAAD(Buffer.from(purpose));d.setAuthTag(b.subarray(-16))
+  const o=JSON.parse(Buffer.concat([d.update(b.subarray(12,-16)),d.final()]))
+  requireOk(!o.until||o.until>Date.now(),403)
+  return o
+ }catch{requireOk(false,403)}
+}
+async function read(path){
+ const r=await get(path,{access:'private',useCache:false})
+ if(!r)return null
+ requireOk(r.statusCode===200&&r.blob.etag,503)
+ return {data:open(path,await new Response(r.stream).text()),etag:r.blob.etag}
+}
+async function write(path,data,etag){
+ const r=await put(path,seal(path,data),{access:'private',addRandomSuffix:false,contentType:'application/octet-stream',
+  ...(etag?{allowOverwrite:true,ifMatch:etag}:{allowOverwrite:false})})
+ return r.etag
+}
+async function exchange(params){
+ const res=await fetch(login+'/v2/oauth/token',{method:'POST',redirect:'error',signal:AbortSignal.timeout(12000),
+ body:new URLSearchParams({client_id:client,...params})})
+ const data=await res.json()
+ if(!res.ok)throw Object.assign(new Error('CCP'),{reason:['invalid_client','invalid_grant','invalid_scope','invalid_request'].includes(data.error)?data.error:'network'})
+ const {payload:p}=await jwtVerify(data.access_token,jwks,{issuer:[login,login+'/','login.eveonline.com'],audience:client,algorithms:['RS256'],clockTolerance:5,requiredClaims:['sub','owner','name','exp','scp']})
+ requireOk(Array.isArray(p.aud)&&p.aud.includes('EVE Online')&&/^CHARACTER:EVE:[1-9]\d+$/.test(p.sub)&&typeof p.owner==='string'&&p.owner.length&&typeof p.name==='string')
+ if(!scopes.every(x=>(Array.isArray(p.scp)?p.scp:String(p.scp).split(' ')).includes(x)))throw Object.assign(new Error('Scopes'),{reason:'scope'})
+ const refresh=data.refresh_token||params.refresh_token
+ requireOk(refresh)
+ return {name:p.name,cid:Number(p.sub.split(':')[2]),owner:p.owner,refresh,access:data.access_token}
+}
+const chars=d=>d.accounts.flatMap(a=>a.characters)
+const indexPath=c=>'identity/'+hash(JSON.stringify([c.cid,c.owner]))
+const label=x=>{requireOk(typeof x==='string'&&x.trim()&&x.length<=40);return x.trim()}
+const language=x=>{requireOk(['en','fr','it','de','es','ru','pt','zh-CN'].includes(x));return x}
+function profile(d,current){
+ return {lang:d.lang,accounts:d.accounts.map(a=>({id:a.id,label:a.label,characters:a.characters.map(({id,cid,name,balance,counts,synced,status})=>({id,cid,name,balance,counts,synced,status,current:id===current}))}))}
+}
+async function dispatch(action,p,token){
+ let uid,d,etag,current
+ async function load(user){
+  uid=user
+  const obj=await read('profiles/'+uid)
+  requireOk(obj,403);d=obj.data;etag=obj.etag
+ }
+ async function save(){etag=await write('profiles/'+uid,d,etag)}
+ if(token){
+  const session=open('session',token)
+  await load(session.uid)
+  current=session.current
+  requireOk(d.sessions[hash(token)]>Date.now()&&chars(d).some(c=>c.id===current&&c.status!=='transfer'),403)
+ }
+ if(action==='start'){
+  let account=null,title=null
+  if(token){
+   if(p.account!=null){requireOk(d.accounts.some(a=>a.id===p.account));account=p.account}
+   else title=label(p.label)
+  }
+  const state=id(),verifier=id()
+  const nonce=seal('attempt',{state,verifier,account,title,lang:language(p.lang),bind:hash(token),until:Date.now()+600000})
+  const q=new URLSearchParams({response_type:'code',client_id:client,redirect_uri:origin+'/callback',scope:scopes.join(' '),state,code_challenge:hash(verifier),code_challenge_method:'S256'})
+  return {state,nonce,url:login+'/v2/oauth/authorize?'+q}
+ }
+ if(action==='finish'||action==='confirm'){
+  let info
+  if(action==='finish'){
+   if(!p.nonce)return {error:'browser'}
+   const pending=open('attempt',p.nonce)
+   requireOk(pending.bind===hash(token)&&pending.state===p.state)
+   if(p.denied)return {error:'denied'}
+   requireOk(typeof p.code==='string'&&p.code.length)
+   const {access,...c}=await exchange({grant_type:'authorization_code',code:p.code,code_verifier:pending.verifier})
+   info={c,...pending,until:Date.now()+180000}
+   if(token){
+    const target=d.accounts.find(a=>a.id===info.account||a.characters.some(x=>x.cid===c.cid&&x.owner===c.owner))
+    return {ticket:seal('confirm',info),name:c.name,label:target?.label||info.title}
+   }
+  }else{
+   requireOk(token,403);info=open('confirm',p.ticket);requireOk(info.bind===hash(token),403)
+  }
+  const c=info.c,path=indexPath(c),index=await read(path)
+  if(index){
+   if(token)requireOk(index.data.uid===uid,409)
+   else await load(index.data.uid)
+  }else if(!token){
+   uid=id();d={accounts:[],lang:info.lang,sessions:{},next:1}
+  }
+  let person=chars(d).find(x=>x.cid===c.cid&&x.owner===c.owner)
+  if(!person){
+   let a=d.accounts.find(x=>x.id===info.account)
+   if(!a){
+    const name=info.title||c.name
+    requireOk(!d.accounts.some(x=>x.label===name),409)
+    a={label:name,id:d.next++,characters:[]};d.accounts.push(a)
+   }
+   person={id:d.next++};a.characters.push(person)
+  }
+  Object.assign(person,c,{status:''})
+  if(!token){
+   current=person.id
+   const until=Date.now()+28800000
+   token=seal('session',{uid,current,until})
+   d.sessions=Object.fromEntries(Object.entries(d.sessions).filter(([,v])=>v>Date.now()).slice(-15))
+   d.sessions[hash(token)]=until
+  }
+  if(!index&&etag)await write(path,{uid})
+  await save()
+  if(!index&&!etag)throw Error('Storage')
+  if(!index&&!info.account&&!info.title)await write(path,{uid})
+  return {...profile(d,current),token,added:person.id}
+ }
+ requireOk(token,403)
+ if(action==='logout'){delete d.sessions[hash(token)];await save();return {}}
+ if(action==='language'){d.lang=language(p.lang);await save()}
+ else if(action==='rename'){
+  const a=d.accounts.find(x=>x.id===p.account);requireOk(a)
+  const name=label(p.label);requireOk(!d.accounts.some(x=>x!==a&&x.label===name),409)
+  a.label=name;await save()
+ }else if(action==='orders')return orders(d)
+ else if(action==='sync'||action==='closed'){
+  const c=chars(d).find(x=>x.id===p.id);requireOk(c&&c.refresh,403)
+  try{
+   const auth=await exchange({grant_type:'refresh_token',refresh_token:c.refresh})
+   if(auth.owner!==c.owner||auth.cid!==c.cid){
+    delete c.refresh;c.status='transfer';d.sessions={};await save();requireOk(false,403)
+   }
+   c.refresh=auth.refresh;await save()
+   const snapshot=await download(c,auth.access)
+   Object.assign(c,snapshot,{synced:Math.floor(Date.now()/1000),status:''})
+  }catch(e){
+   if(e.status===403)throw e
+   c.status=e.reason==='invalid_grant'?'revoked':'error'
+  }
+  await save()
+ }else requireOk(action==='profile',403)
+ return profile(d,current)
+}
+async function download(c,access){
+ const headers={Authorization:'Bearer '+access,'X-Compatibility-Date':'2025-12-01','User-Agent':'EMA Cloud (https://eve-market-aggregator-cloud.vercel.app)'}
+ async function esi(path){
+  const res=await fetch('https://esi.evetech.net/characters/'+c.cid+'/'+path,{headers,redirect:'error',signal:AbortSignal.timeout(15000)})
+  if(!res.ok)throw Error('ESI')
+  return [await res.json(),Number(res.headers.get('x-pages')||1)]
+ }
+ async function pages(path){
+  const [rows,count]=await esi(path+'?page=1')
+  for(let n=2;n<=count;n++){const [more]=await esi(path+'?page='+n);rows.push(...more)}
+  return rows
+ }
+ const [[balance],[active],closed,[transactions],assets]=await Promise.all([esi('wallet'),esi('orders'),pages('orders/history'),esi('wallet/transactions'),pages('assets')])
+ let before=Infinity,chunk=transactions
+ while(chunk.length>=2500){
+  const cursor=Math.min(...chunk.map(x=>x.transaction_id))
+  requireOk(cursor<before);before=cursor
+  ;[chunk]=await esi('wallet/transactions?from_id='+cursor)
+  transactions.push(...chunk)
+ }
+ const rows=new Map((c.rows||[]).filter(r=>r.mode!=='open').map(r=>[r.mode+r.ref,r]))
+ for(const [mode,items] of [['open',active],['closed',closed],['trades',transactions]]){
+  for(const x of items){
+   const trade=mode==='trades'
+   if(x.is_corporation||(!trade&&x.is_corp)||trade&&x.is_personal===false)continue
+   const ref=String(trade?x.transaction_id:x.order_id)
+   rows.set(mode+ref,{mode,ref,character:c.id,date:trade?x.date:x.issued,buy:!!(trade?x.is_buy:x.is_buy_order),type:x.type_id,location:x.location_id,total:trade?x.quantity:x.volume_total,left:trade?0:x.volume_remain,price:trade?x.unit_price:x.price})
+  }
+ }
+ const open=[...rows.values()].filter(r=>r.mode==='open')
+ return {balance,rows:[...rows.values()],counts:{assets:assets.length,buy:open.filter(r=>r.buy).length,sell:open.filter(r=>!r.buy).length}}
+}
+async function orders(d){
+ const rows=chars(d).flatMap(c=>c.rows||[]),types={},places={}
+ const ids=[...new Set(rows.flatMap(r=>[r.type,r.location]).filter(x=>x>0&&x<100000000))]
+ const names=new Map()
+ for(let n=0;n<ids.length;n+=500){
+  try{
+   const r=await fetch('https://esi.evetech.net/universe/names/',{method:'POST',headers:{'Content-Type':'application/json','User-Agent':'EMA Cloud (https://eve-market-aggregator-cloud.vercel.app)'},body:JSON.stringify(ids.slice(n,n+500)),signal:AbortSignal.timeout(6000)})
+   if(r.ok)for(const e of await r.json())names.set(e.id,e.name)
+  }catch{}
+ }
+ for(const r of rows){
+  types[r.type]=[names.get(r.type)||'#'+r.type,null,'']
+  places[r.location]=names.get(r.location)||'#'+r.location
+ }
+ return {rows,types,places,ready:!rows.length||names.size>0,missing:[]}
+}
+export default async function handler(req,res){
+ res.setHeader('Cache-Control','private, no-store')
+ const ready=!!client&&key.length===32&&!!process.env.BLOB_READ_WRITE_TOKEN
+ if(req.method==='GET'&&req.query.action==='health'){
+  if(!ready)return res.status(503).json({ready:false})
+  try{
+   await read('health/probe')
+   return res.json({ready:true,callback:origin+'/callback',storage:'private',sso:'PKCE'})
+  }catch{return res.status(503).json({ready:false,storage:'unavailable'})}
+ }
+ try{
+  requireOk(ready,503)
+  requireOk(req.method==='POST'&&req.headers.origin===origin&&req.headers.host===origin.slice(8),403)
+  requireOk(req.headers['content-type']?.startsWith('application/json')&&req.body&&JSON.stringify(req.body).length<8192)
+  const auth=req.headers.authorization||''
+  const token=auth.startsWith('Bearer ')?auth.slice(7):''
+  const out=await dispatch(req.query.action,req.body,token)
+  res.json(out)
+ }catch(e){
+  if(e.reason)return res.json({error:e.reason})
+  res.status([400,403,409,503].includes(e.status)?e.status:502).json({error:'network'})
+ }
+}

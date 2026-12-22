@@ -51,4 +51,4 @@ try{if(Object.hasOwn(labels,localStorage.emaLang))lang=localStorage.emaLang}catc
 for(const [k,v] of Object.entries(labels))$('lang').add(new Option(v,k))
 '''+helpers+orders+read('scripts/preview.js')+'\n</script></html>'
 assert 'fetch(' not in html and '127.0.0.1' not in html and '__ORDER' not in html
-(root/'web/index.html').write_text(html,encoding='utf8')
+(root/'web/demo.html').write_text(html,encoding='utf8')

@@ -71,3 +71,6 @@ Chaque demande dispose de sa propre valeur temporaire dans l’onglet. Pour la c
 
 ## Prévisualisation Vercel · 22 décembre 2026
 Racine web uniquement. scripts/vercel_preview.py assemble la vue des ordres et les huit langues. Jeu fictif identifié, import du format modele.csv en mémoire dans l’onglet, langue mémorisée dans le navigateur. Les profils, le SSO de bureau, les synchronisations et les bases Windows restent hors ligne. Aucun endpoint d’administration. La migration complète nécessite un retour CCP HTTPS enregistré, un stockage persistant partagé et la gestion des sessions et des secrets côté serveur.
+
+## Version Web · EVE SSO
+La racine web contient une fonction Node et l’interface joueur. Le service utilise le flux public PKCE, la validation JWT et un stockage Blob privé chiffré par profil. Session de huit heures, confirmation des rattachements, préférence de langue, synchronisation à la connexion et à la demande. Les ordres et transactions sont conservés par personnage, avec solde et nombre de stocks. La vue Web résout les noms publics via ESI, sans le catalogue complet de catégories de la version Windows. Les données restent séparées de Windows. Le retour doit se faire dans le même onglet. La démonstration séparée est disponible sur /demo.html.

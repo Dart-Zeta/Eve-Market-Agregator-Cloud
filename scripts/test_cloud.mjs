@@ -1,0 +1,27 @@
+import fs from 'node:fs'
+import assert from 'node:assert/strict'
+import {randomBytes} from 'node:crypto'
+const code=fs.readFileSync(new URL('../web/api/ema.js',import.meta.url),'utf8')
+const db=new Map()
+process.env.EMA_CLIENT_ID='sample'
+process.env.EMA_DATA_KEY=randomBytes(32).toString('hex')
+const src=code.replace(/^import .* from '@vercel\/blob'.*$/m,'const {get,put}=globalThis.mock').replace(/^import .* from 'jose'.*$/m,'const createRemoteJWKSet=()=>null').replace('async function exchange(params){','async function exchange(params){ return {cid:params.code==="second"?2:1,owner:"owner",name:"pilot",refresh:"private",access:"private"};')+'\nexport {dispatch}'
+globalThis.mock={get:async k=>db.has(k)?{blob:{etag:'t'},statusCode:200,stream:db.get(k)}:null,put:async(k,v,o)=>{assert.equal(o.access,'private');assert(!v.includes('private'));assert.equal(o.ifMatch,db.has(k)?'t':undefined);db.set(k,v);return {etag:'t'}}}
+const {dispatch}=await import('data:text/javascript;base64,'+Buffer.from(src).toString('base64'))
+async function login(token='',code='test'){
+ const {url,nonce,state}=await dispatch('start',{lang:'fr',label:token?'Alt':undefined},token)
+ assert.equal(new URL(url).searchParams.get('redirect_uri'),'https://eve-market-aggregator-cloud.vercel.app/callback')
+ await assert.rejects(dispatch('finish',{code,state:'wrong',nonce},token))
+ return dispatch('finish',{code,state,nonce},token)
+}
+const {token}=await login()
+const {ticket}=await login(token,'second')
+const result=await dispatch('confirm',{ticket},token)
+assert.equal(result.accounts.length,2)
+assert(!JSON.stringify(result).includes('private'))
+await dispatch('language',{lang:'it'},token)
+await dispatch('logout',{},token)
+await assert.rejects(dispatch('profile',{},token))
+assert.equal((await login()).lang,'it')
+assert.equal((await login('','second')).accounts.length,2)
+console.log('OK: PKCE callback, state, accounts, profile persistence, logout (mock services)')

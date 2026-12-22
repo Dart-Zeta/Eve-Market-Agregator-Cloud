@@ -28,3 +28,6 @@ Distinguer les causes d’échec de connexion dans les huit langues. Conserver u
 
 ## 22 décembre 2026 · Premier déploiement
 Vercel est la cible du premier déploiement demandé. Aucun achat. Conserver la séparation avec la console locale et exclure les données privées.
+
+## Connexion réelle CCP
+Le domaine de production est eve-market-aggregator-cloud.vercel.app. Réserver la configuration CCP aux variables Vercel. Conserver la démonstration à part et ne jamais envoyer les données des joueurs dans Git.
