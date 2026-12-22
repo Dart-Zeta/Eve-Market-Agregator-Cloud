@@ -316,7 +316,8 @@ function start(data){run(async()=>{
 
 $('sso').onclick=()=>start({})
 $('logout').onclick=()=>run(async()=>{await api('logout');clearSession()})
-$('add').onclick=async()=>{const label=await ask(t('Nom du compte'),{value:''});if(label)start({label})}
+// CCP asks which EVE account and character. The new account takes the character's name.
+$('add').onclick=()=>start({})
 // Every character is tried. One failure never stops the others.
 $('sync').onclick=()=>run(async()=>{
  const notes=[]

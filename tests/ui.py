@@ -31,9 +31,9 @@ try:
         g.click('[data-mode=trades]');ok('totaux',g.locator('#totals div').count()==4 and '321,50' in g.inner_text('#totals'));shot('executions')
         g.fill('#find','pyer');g.wait_for_timeout(400);ok('recherche',g.locator('#lines tr').count()==20);g.click('#reset')
         g.click('[data-mode=stock]');ok('stocks',g.locator('#lines tr').count()==1 and '77' in g.inner_text('#lines'));shot('stocks')
-        for pilot,label in (('b','Second'),('c','Third')):
+        for pilot in 'bc':
             if g.is_hidden('#add'):g.click('#goAccounts')
-            g.click('#add');g.fill('#dialogInput',label);g.click('#dialogOk');g.wait_for_selector('#dialog[open]',timeout=15000);g.wait_for_function("document.querySelector('#dialogText').textContent.length>20");g.click('#dialogOk');settle()
+            g.click('#add');g.wait_for_selector('#dialog[open]',timeout=15000);g.wait_for_function("document.querySelector('#dialogText').textContent.length>20");g.click('#dialogOk');settle()
         ok('trois personnages',g.locator('.pilot').count()==3);shot('comptes')
         g.evaluate("fetch('/test?revoke=b&hours=2')")
         g.click('#sync');settle();text=g.inner_text('#status');print('  ',text)

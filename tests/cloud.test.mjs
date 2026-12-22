@@ -187,6 +187,16 @@ test('duplicate account name is proposed, not refused',async()=>{
  assert.equal(ticket.reuse,true);assert.equal(result.accounts.length,1);assert.equal(result.accounts[0].characters.length,2)
  await assert.rejects(dispatch('rename',{account:result.accounts[0].id,label:' '},x.token))
 })
+test('an account is added from the CCP sign-in alone',async()=>{
+ fresh()
+ const x=await login(),{ticket,result}=await add(x.token,'b')
+ assert.equal(ticket.label,'Bo');assert.equal(ticket.reuse,false)
+ assert.deepEqual(result.accounts.map(a=>a.label),['Ana','Bo'])
+ await dispatch('rename',{account:result.accounts[1].id,label:'Cy'},x.token)
+ const third=(await add(x.token,'c')).result
+ assert.deepEqual(third.accounts.map(a=>[a.label,a.characters.length]),[['Ana',1],['Cy',1],['Cy 2',1]])
+ assert.equal((await add(x.token,'c')).result.accounts.length,3,'known character renews its authorisation')
+})
 test('unlink removes data, revokes at CCP, protects the current character',async()=>{
  fresh();market()
  const x=await login(),{result}=await add(x.token,'b','Second'),b=cid(result,'Bo').id

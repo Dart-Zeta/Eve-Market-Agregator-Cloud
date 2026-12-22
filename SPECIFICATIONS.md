@@ -93,6 +93,7 @@ Cette section remplace les paragraphes Web antérieurs lorsqu’ils diffèrent.
 - Lecture avec plusieurs clés, écriture avec la plus récente. Administration réservée aux personnages déclarés, sans ordre, prix, solde ni jeton.
 - Synchronisation quotidienne des comptes utilisés depuis moins de 60 jours, seulement si CRON_SECRET existe.
 - Barre latérale à gauche sur les deux pages, en haut sur téléphone. Joueur : Ordres de marché en premier, Comptes EVE toujours en dernier ; tout nouveau menu se place entre les deux. Administration : Comptes connectés, puis Système.
+- Ajouter un compte EVE ouvre directement EVE SSO, sans saisie. Le compte prend le nom du personnage choisi chez CCP et peut ensuite être renommé.
 - Comptes connectés : comptes et personnages de chaque joueur, nombre de connexions EVE SSO, dernière connexion, sessions ouvertes et nombre de lignes d’historique.
 - Réinitialisation de l’historique d’un joueur par l’administrateur, après confirmation : exécutions, ordres clôturés et frais effacés. Personnages, ordres en cours, stocks et soldes conservés. La mise à jour suivante relit ce que CCP fournit encore. Date de la dernière réinitialisation conservée.
 

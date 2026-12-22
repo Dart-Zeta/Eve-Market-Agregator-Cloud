@@ -79,7 +79,7 @@ export async function dispatch(action,p,token){
   let account=null,title=null
   if(token){
    if(p.account!=null){requireOk(d.accounts.some(a=>a.id===p.account));account=p.account}
-   else title=label(p.label)
+   else if(p.label!=null)title=label(p.label)
   }
   const state=id(),verifier=id()
   const nonce=seal('attempt',{state,verifier,account,title,lang:language(p.lang),bind:hash(token),until:Date.now()+600000})
@@ -96,6 +96,11 @@ export async function dispatch(action,p,token){
   const info={c,account:pending.account,title:pending.title}
   if(token){
    const existing=d.accounts.find(a=>a.characters.some(x=>same(x,c)))
+   // Without a chosen name, the character's name is used and never joins another account by accident.
+   if(!existing&&info.account==null&&!info.title){
+    info.title=c.name
+    for(let n=2;d.accounts.some(a=>a.label===info.title);n++)info.title=c.name+' '+n
+   }
    const target=existing||d.accounts.find(a=>a.id===info.account||a.label===info.title)
    const reuse=!!target&&!existing&&info.account===null
    if(target)info.account=target.id
