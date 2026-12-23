@@ -199,7 +199,7 @@ Ce lot remplace, dans le lot 6, la case « Gain net » de l’Analyse quand les 
 
 ### Lot 11 du 23 décembre 2026
 - Carte : « Catégorie » et « Nom de l’objet » à droite du choix des comptes, sans libellé visible. Titre « Carte ». Écran étroit : ligne suivante.
-- Menu « Finances » : Bilan et Trésorerie (`web/finance.js`). Les deux suivent le compte et le personnage. Aucune nouvelle autorisation EVE.
+- Menu « Finances (Beta) » (« (Beta) » : en construction, même mot dans toutes les langues ; à retirer quand Patrick le demande) : Bilan et Trésorerie (`web/finance.js`). Les deux suivent le compte et le personnage. Aucune nouvelle autorisation EVE.
 - Mouvements d’ISK : le journal, déjà lu, est gardé hors taxes de marché et hors exécutions, qui ont leurs propres tables. Table `ema_moves` : date, nature, montant. Ni texte, ni nom, ni identifiant d’un autre joueur. Entre deux personnages du profil, la nature est `own_transfer`.
 - Valeurs : à chaque import réussi, `ema_days` garde pour le jour EVE la dernière valeur du portefeuille, de l’ISK bloqué, des objets en vente et du stock, au prix moyen de CCP. S’y ajoutent les soldes du journal en début et en fin de jour. Valeurs chiffrées. Sans prix CCP ou si une lecture échoue, rien n’est écrit. Un personnage non importé garde sa dernière valeur.
 - `known`, dans le profil : périodes du journal lues sans trou. Le jour le plus ancien, peut-être coupé, n’est pas compté.

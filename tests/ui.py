@@ -62,7 +62,7 @@ try:
         g.click('.bar');g.wait_for_timeout(200);ok('categorie vers le stock',g.url.endswith('#stock') and g.inner_text('#assetCategory')=='Material' and g.locator('#assetRows tbody tr').count()==1);g.click('#assetReset')
         go('goOpen')
         ok('connexion et ordres',g.locator('#lines tr').count()==4 and 'Tritanium' in g.inner_text('#lines') and 'Caldari Navy' in g.inner_text('#lines'))
-        ok('menu joueur',g.inner_text('#menu').split()==['Synthèse','Ordres','Ordres','en','cours','Tous','les','ordres','Analyse','Stock','Liste','Carte','Finances','Bilan','Trésorerie','Comptes','EVE','Administration'] and g.get_attribute('#goOpen','aria-current')=='page' and g.locator('#menu').bounding_box()['x']<g.locator('.content').bounding_box()['x']);shot('ordres')
+        ok('menu joueur',g.inner_text('#menu').split()==['Synthèse','Ordres','Ordres','en','cours','Tous','les','ordres','Analyse','Stock','Liste','Carte','Finances','(Beta)','Bilan','Trésorerie','Comptes','EVE','Administration'] and g.get_attribute('#goOpen','aria-current')=='page' and g.locator('#menu').bounding_box()['x']<g.locator('.content').bounding_box()['x']);shot('ordres')
         ok('session invisible pour la page','ema' not in g.evaluate('document.cookie+JSON.stringify(sessionStorage)').lower().replace('emasso',''))
         band=lambda:[x.replace('\u202f',' ').replace('\xa0',' ') for x in g.locator('#totals b').all_inner_texts()]
         # 60 trades at 5.25: purchases 590 units, sales 1240 units, two debits.
