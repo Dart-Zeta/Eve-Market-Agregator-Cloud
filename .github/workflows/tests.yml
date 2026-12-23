@@ -18,6 +18,7 @@ jobs:
       - uses: actions/setup-python@v5
         with: {python-version: '3.13'}
       - run: python scripts/web_texts.py --check
+      - run: python scripts/vercel_preview.py --check
       - run: npm ci
         working-directory: web
       - run: npm audit --audit-level=high

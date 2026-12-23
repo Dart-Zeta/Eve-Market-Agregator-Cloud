@@ -1,15 +1,19 @@
 <!doctype html><html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>EMA Cloud</title>
 <meta name="referrer" content="no-referrer"><link rel="stylesheet" href="/app.css">
-<header><strong>EMA <small>CLOUD</small></strong><label><span data-i="Langue"></span><select id="lang"></select></label></header>
+<body class="connected"><header><strong>EMA <small>CLOUD</small></strong><label><span data-i="Langue"></span><select id="lang"></select></label></header>
 <main><aside><small>EVE Market Aggregator</small><h1 data-i="Espace joueur"></h1>
 <p data-i="Chaque personnage lié donne accès à tout le profil. Autorisez uniquement vos propres personnages chez CCP."></p>
 <small data-i="Lecture seule"></small>
 <p><span data-i="Stocks"></span> · <span data-i="Achats"></span> · <span data-i="Ventes"></span> · <span data-i="Portefeuille"></span></p></aside>
 <section>
+<button id="retry" data-i="Réessayer" hidden></button>
 <div id="login" hidden><h2 data-i="Comptes EVE"></h2><button id="sso" data-i="Connexion avec EVE Online"></button><p><a href="/demo.html" data-i="Exemple"></a></p></div>
 <div id="profile" class="shell" hidden>
 <nav class="menu" id="menu">
-<button id="goOrders" data-i="Ordres de marché"></button>
+<button id="goOpen" data-i="Ordres en cours"></button>
+<button id="goAll" data-i="Tous les ordres"></button>
+<button id="goTrades" data-i="Exécutions"></button>
+<button id="goStock" data-i="Stocks"></button>
 <a id="admin" href="/admin.html" data-i="Administration" hidden></a>
 <button id="goAccounts" data-i="Comptes EVE"></button>
 </nav>
@@ -18,32 +22,27 @@
 <div class="row"><button class="secondary" id="logout" data-i="Se déconnecter"></button></div></div>
 <div class="row scope">
 <div class="row" id="scopeLeft"><select id="accounts"></select><select id="characters"></select></div>
-<button id="sync" data-i="Tout mettre à jour"></button>
+<button id="sync" data-i="Import des données"></button>
 </div>
 <div id="book">
  <div id="totals"></div>
- <div class="tradeTabs row">
-  <div class="row" id="modes">
-   <button data-mode="open"><span data-i="Ordres en cours"></span> <b></b></button>
-   <button data-mode="trades"><span data-i="Exécutions"></span> <b></b></button>
-   <button data-mode="closed"><span data-i="Ordres clôturés"></span> <b></b></button>
-   <button data-mode="stock"><span data-i="Stocks"></span> <b></b></button>
-  </div>
-  <button class="secondary" id="reset" data-i="Réinitialiser"></button>
- </div>
  <div id="filters">
   <label><span data-i="Sens"></span><select id="side">
    <option value="" data-i="Achats et ventes"></option><option value="buy" data-i="Achats"></option><option value="sell" data-i="Ventes"></option>
   </select></label>
-  <label><span data-i="Période"></span> · UTC<select id="period">
-   <option value="" data-i="Tout l’historique"></option><option value="week" data-i="Semaine en cours"></option>
+  <label><span data-i="Période"></span> · EVE Time<select id="period">
+   <option value="day" data-i="Aujourd’hui"></option><option value="" data-i="Tout l’historique" selected></option><option value="week" data-i="Semaine en cours"></option>
    <option value="month" data-i="Mois en cours"></option><option value="year" data-i="Année en cours"></option>
+  </select></label>
+  <label id="stateFilter"><span data-i="État"></span><select id="state">
+   <option value="" data-i="Tous les états"></option><option value="open" data-i="En cours"></option><option value="done" data-i="Entièrement exécuté"></option>
+   <option value="cancelled" data-i="Annulé"></option><option value="expired" data-i="Expiré"></option><option value="unknown" data-i="Clôturé, issue inconnue"></option>
   </select></label>
   <label><span data-i="Catégorie"></span><select id="category"></select></label>
   <label><span data-i="Type d’objet"></span><select id="itemType"></select></label>
   <label><span data-i="Rechercher"></span><input id="find" type="search" autocomplete="off"></label>
  </div>
- <div class="row sub"><p id="basis"></p><b id="matches" aria-live="polite"></b></div>
+ <div class="row sub"><p id="basis"></p><p id="remaining"></p><b id="matches" aria-live="polite"></b><button class="secondary" id="reset" data-i="Réinitialiser"></button></div>
  <p id="orderWarning" role="status" hidden></p>
  <div class="gridWrap" tabindex="0">
   <table id="orders">
@@ -60,6 +59,7 @@
 </div>
 
 <div id="management" hidden>
+<p id="wallet"></p>
 <div id="list"></div>
 <button class="secondary" id="add" data-i="Ajouter un compte EVE"></button>
 <article><h3 data-i="Mes données"></h3><div class="row" id="data">
@@ -71,5 +71,10 @@
 <footer><button class="link" id="privacy" data-i="Confidentialité"></button>
 <p lang="en">EVE Online and the EVE logo are the registered trademarks of CCP hf. All rights are reserved worldwide. EMA Cloud is an independent project. CCP hf. does not endorse it, is not affiliated with it and is not responsible for its content or functioning.</p></footer>
 <dialog id="dialog"><form method="dialog"><p id="dialogText"></p><input id="dialogInput" maxlength="40" autocomplete="off" aria-labelledby="dialogText"><div class="row"><button id="dialogCancel" class="secondary" value="" formnovalidate></button><button id="dialogOk" value="ok"></button></div></form></dialog>
+<dialog id="fees" aria-labelledby="feesTitle"><div class="row head"><h2 id="feesTitle" data-i="Frais et taxes de marché"></h2><button class="secondary" id="feesClose" data-i="Fermer"></button></div>
+<p id="feesScope"></p>
+<div class="gridWrap"><table id="feeTypes"><thead><tr></tr></thead><tbody></tbody></table></div>
+<div class="gridWrap" tabindex="0"><table id="feeRows"><thead><tr></tr></thead><tbody></tbody></table></div>
+<div class="row" id="feesPager"><button class="secondary" id="feesPrev" data-i="Précédent"></button><span id="feesNo"></span><button class="secondary" id="feesNext" data-i="Suivant"></button></div></dialog>
 <noscript>JavaScript is required.</noscript>
 <script src="/texts.js"></script><script src="/app.js"></script></html>

@@ -7,13 +7,14 @@ const port=Number(process.env.PORT||4173)
 process.env.EMA_ORIGIN='http://localhost:'+port
 const handler=(await import('../web/api/ema.js')).default
 const config=JSON.parse(await readFile(new URL('../web/vercel.json',import.meta.url)))
+let slow=0,broken=false
 const many=Number(process.env.ROWS||60)
 Object.assign(world.routes,{
  wallet:({cid})=>reply(1234567.5+cid%10),
  orders:({cid})=>reply(Array.from({length:4},(_,i)=>({order_id:cid*10+i,type_id:34+i%3,location_id:60003760,volume_total:1000,volume_remain:400,issued:new Date().toISOString(),price:4.5+i,is_buy_order:i%2===0,duration:90}))),
  'orders/history':({cid})=>reply(['cancelled','expired','expired'].map((state,i)=>({order_id:cid*100+i,type_id:35,location_id:1035466617946,volume_total:10,volume_remain:[4,0,10][i],issued:new Date().toISOString(),price:9,is_buy_order:false,state}))),
  'wallet/transactions':({cid,url})=>reply(url.searchParams.has('from_id')?[]:Array.from({length:Math.min(many,2499)},(_,i)=>({transaction_id:cid*10000+i,type_id:34+i%3,location_id:60003760,quantity:1+i,date:new Date(Date.now()-i*3600000).toISOString(),unit_price:5.25,is_buy:i%3===0}))),
- 'wallet/journal':({cid})=>reply([{id:cid,date:new Date().toISOString(),ref_type:'transaction_tax',amount:-321.5}]),
+ 'wallet/journal':({cid})=>reply([{id:cid,date:new Date().toISOString(),ref_type:'transaction_tax',amount:-321.5,description:'Sales tax'},{id:cid+1e9,date:new Date().toISOString(),ref_type:'brokers_fee',amount:-100},{id:cid+2e9,date:new Date().toISOString(),ref_type:'brokers_fee',amount:50}]),
  assets:()=>reply([{item_id:1,type_id:36,location_id:60003760,quantity:77}]),
  'universe/names/':({options})=>reply(JSON.parse(options.body).map(id=>({id,name:({34:'Tritanium',35:'Pyerite',36:'Mexallon',60003760:'Jita IV - Moon 4'})[id]||'Nom '+id})))
 })
@@ -21,8 +22,10 @@ const types={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=
 http.createServer(async(req,res)=>{
  const url=new URL(req.url,process.env.EMA_ORIGIN)
  for(const h of config.headers[0].headers)res.setHeader(h.key,h.value)
- if(url.pathname==='/test'){const q=url.searchParams;if(q.has('revoke'))world.revoked.add(q.get('revoke'));if(q.has('hours')){const real=Date.now;Date.now=()=>real()+3600000*q.get('hours')};if(q.has('clear'))world.revoked.clear();return res.end(JSON.stringify({revocations:world.revocations.length}))}
+ if(url.pathname==='/test'){const q=url.searchParams;if(q.has('slow'))slow=Number(q.get('slow'));if(q.has('broken'))broken=q.get('broken')==='1';if(q.has('revoke'))world.revoked.add(q.get('revoke'));if(q.has('hours')){const real=Date.now;Date.now=()=>real()+3600000*q.get('hours')};if(q.has('clear'))world.revoked.clear();return res.end(JSON.stringify({revocations:world.revocations.length}))}
  if(url.pathname==='/api/ema'){
+  if(slow)await new Promise(r=>setTimeout(r,slow))
+  if(broken){res.statusCode=502;return res.end('{}')}
   let body='';for await(const x of req)body+=x
   req.query=Object.fromEntries(url.searchParams);try{req.body=JSON.parse(body||'{}')}catch{}
   res.status=s=>{res.statusCode=s;return res};res.json=x=>{res.setHeader('Content-Type','application/json');res.end(JSON.stringify(x))}

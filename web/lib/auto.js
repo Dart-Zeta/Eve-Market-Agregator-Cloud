@@ -7,7 +7,9 @@ const dayOf=t=>Math.floor(t/86400000)
 // The first storage has no settings: one run a day, as before.
 export async function readAuto(){
  if(!store.setting)return {on:true,days:1,run:null}
- return {on:true,days:1,...await store.setting('auto'),run:await store.setting('run')}
+ // A value that cannot be decrypted: no automatic import until an administrator saves the setting again.
+ const read=(name,lost)=>store.setting(name).catch(e=>{if(e.status===403)return lost;throw e})
+ return {on:true,days:1,...await read('auto',{on:false}),run:await read('run',null)}
 }
 export const saveAuto=v=>store.saveSetting('auto',v)
 export async function plan(){

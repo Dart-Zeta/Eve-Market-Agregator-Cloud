@@ -6,7 +6,7 @@ aside{background:radial-gradient(circle at 54% 124%,#060b17 35%,#12325a 43%,#8fe
 aside:before{content:"";position:absolute;inset:0;background:radial-gradient(#a2ddff 0.6px,transparent 1px) 7px 4px/53px 77px,radial-gradient(#fff 0.5px,transparent 1px) 28px 5px/89px 83px;opacity:.5}
 h1{font-size:clamp(30px,4vw,47px);line-height:1.13;margin:20px 0;letter-spacing:-1px}h2{margin:0 0 20px}
 span,p,label{color:#adbed4}label{display:block;margin:14px 0}input,select,button{padding:12px 14px;border:1px solid #405371;border-radius:8px;color:#eff8ff;background:#0e1726;font:inherit}
-input,button{display:block;width:100%;margin-top:8px}button{cursor:pointer;font-weight:600}button:first-of-type{background:#7de0fc;color:#071526}button:hover{filter:brightness(1.15)}#status{color:#92e7cd}#status.error{color:#ffb6a7}[hidden]{display:none}header label{margin:0}select{margin-left:10px}
+input,button{display:block;width:100%;margin-top:8px}button{cursor:pointer;font-weight:600}button:first-of-type{background:#7de0fc;color:#071526}button:hover{filter:brightness(1.15)}#status{color:#92e7cd}#status.error{color:#ffb6a7}[hidden]{display:none!important}header label{margin:0}select{margin-left:10px}
 main{grid-template-columns: minmax(240px,2fr) minmax(360px,3fr);align-items:start}
 aside{min-height:500px}aside>*{position:relative}section{min-width:0}
 a,code{color:#7de0fc}code{display:block;font-size:13px;margin:6px 0}
@@ -17,7 +17,7 @@ h3{margin:0}button.secondary{color:#bdeafa;background:#13243a}button:disabled{op
 .pilot{background:#0b1524;padding:16px;border-radius:12px;margin:14px 0}
 .pilot p{margin:6px 0;font-size:14px}.pilot b{color:#97eaff}#status{position:sticky;bottom:10px;background:#101b2c}
 @media(max-width:740px){main{grid-template-columns:1fr;margin-top:0}aside{min-height:0;background:#102441}header label{width:100%}}
-body.connected header,body.connected main{max-width:1580px;padding:18px 3%}
+body.connected header,body.connected main{max-width:none;padding:18px clamp(8px,1.6vw,32px)}
 body.connected main{display:block;margin:0 auto}
 .connected aside{display:none}
 .connected section{padding:clamp(12px,2.1vw,30px)}
@@ -33,52 +33,46 @@ body.connected main{display:block;margin:0 auto}
 #profile #sync{background:#80e1f9;color:#051b25}
 #profile .pilot button,#profile article>button{margin-top:12px}
 #profile article{margin-top:0}
-.tradeTabs{padding:16px 0 0}
-#modes button{background:transparent;color:#aec4df;border-color:transparent;padding:9px 14px}
-#modes button[aria-pressed=true]{background:#18374a;border-color:#42758e;color:#a0edff}
-#modes b{font:600 13px monospace;margin-left:6px;color:inherit}
-#modes span{color:inherit}
-#filters{display:grid;grid-template-columns:1fr 1.15fr 1.1fr 1.6fr 1fr;gap:12px;margin:17px 0 10px}
+#filters{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin:17px 0 10px}
 #filters label{margin:0;min-width:0;font-size:13px}
 #filters select,#filters input{width:100%;display:block;margin:5px 0 0;height:41px;font-size:14px}
 #book .sub,#orderWarning{font-size:13px;color:#a8bed6}
 #orderWarning{color:#ffd696;margin:0 0 10px}
 .gridWrap{overflow:auto;max-height:62vh;border:1px solid #2c4058;border-radius:10px;background:#0b1524}
-#orders{width:100%;border-spacing:0;font-size:14px;font-variant-numeric:tabular-nums;line-height:1.35;text-align:left;overflow-wrap:normal}
-#orders th{position:sticky;top:0;background:#192a40;color:#adbed4;z-index:1}
-#orders th button{background:none;color:inherit;border:0;text-align:inherit;padding:5px 10px;white-space:nowrap;min-width:100%;font-size:12px}
-#orders th[aria-sort] button{color:#90e6ff}
-#orders td{padding:11px 10px;border-top:1px solid #203249}
-#orders tr:hover td{background:#12283c}
-#orders .num{text-align:right;white-space:nowrap}
+:is(#orders,#feeTypes,#feeRows,#autoAccounts){width:100%;border-spacing:0;font-size:14px;font-variant-numeric:tabular-nums;line-height:1.35;text-align:left;overflow-wrap:normal}
+:is(#orders,#feeTypes,#feeRows,#autoAccounts) th{position:sticky;top:0;background:#192a40;color:#adbed4;z-index:1}
+:is(#orders,#feeTypes,#feeRows,#autoAccounts) th button{background:none;color:inherit;border:0;text-align:inherit;padding:5px 10px;white-space:nowrap;min-width:100%;font-size:12px}
+:is(#orders,#feeTypes,#feeRows,#autoAccounts) th[aria-sort] button{color:#90e6ff}
+:is(#orders,#feeTypes,#feeRows,#autoAccounts) td{padding:11px 10px;border-top:1px solid #203249}
+:is(#orders,#feeTypes,#feeRows,#autoAccounts) tr:hover td{background:#12283c}
+:is(#orders,#feeTypes,#feeRows,#autoAccounts) .num{text-align:right;white-space:nowrap}
 #orders td:first-child,#orders td:nth-child(2){white-space:nowrap}
 #orders td:nth-child(3){min-width:164px;font-weight:600}
 #orders td:nth-child(4),#orders td:nth-child(5){min-width:130px}
-#orders td:nth-child(5){max-width:280px;color:#c3d2e3;font-size:13px}
-#orders td span{display:block;font-size:12px;margin-top:3px;font-weight:400;color:#8da6c1}
-#orders td.buy{color:#64e3bb}#orders td.sell{color:#ffbc83}
+#orders td:nth-child(5){max-width:460px;color:#c3d2e3;font-size:13px}
+:is(#orders,#feeTypes,#feeRows,#autoAccounts) td span{display:block;font-size:12px;margin-top:3px;font-weight:400;color:#8da6c1}
+:is(#orders,#feeTypes,#feeRows,#autoAccounts) td.buy{color:#7db0ff}:is(#orders,#feeTypes,#feeRows,#autoAccounts) td.sell{color:#64e3bb}
 #empty{text-align:center;padding:32px}
 #pager{margin-top:14px;font-size:14px}
 #status:empty{display:none}
-@media(max-width:980px){#filters{grid-template-columns:1fr 1fr}#filters label:last-child{grid-column:1/-1}}
-@media(max-width:560px){body.connected main{padding:8px}#scopeLeft{flex-basis:100%}#scopeLeft select{max-width:100%;width:100%}#modes{gap:4px}#modes button{padding:6px 8px}#filters{gap:8px}#profile .row{justify-content:flex-start}#profile #pager{justify-content:space-between}}
+@media(max-width:560px){body.connected main{padding:8px}#scopeLeft{flex-basis:100%}#scopeLeft select{max-width:100%;width:100%}#filters{gap:8px;grid-template-columns:1fr 1fr}#profile .row{justify-content:flex-start}#profile #pager{justify-content:space-between}}
 
 .danger{background:#3a1a1c!important;border-color:#a3504c!important;color:#ffc9bf!important}
 #totals{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;margin:14px 0 0}
 #totals div{padding:10px 16px;border:1px solid #2e435e;border-radius:10px;background:#0b1525}
 #totals span{font-size:13px}#totals b{display:block;font-size:19px;font-variant-numeric:tabular-nums}
 #data button,.pilot button{width:auto;display:inline-block}.pilot button{margin-right:8px!important;padding:6px 12px}
-footer{max-width:1580px;margin:auto;padding:10px 5% 30px;font-size:12px}footer p{font-size:12px;max-width:900px;color:#8da6c1}
+footer{max-width:1100px;margin:auto;padding:10px 5% 30px;font-size:12px}footer p{font-size:12px;max-width:900px;color:#8da6c1}
 button.link{display:inline;width:auto;background:none!important;border:0;padding:0;color:#7de0fc!important;text-decoration:underline;font-weight:400}
 dialog{max-width:min(620px,94vw);border:1px solid #405371;border-radius:14px;background:#101b2c;color:#edf6ff;padding:24px}
 dialog::backdrop{background:#04080fcc}#dialogText{white-space:pre-line;margin-top:0;color:#dbe7f5}
 dialog .row{justify-content:flex-end;margin-top:18px}
 @media(max-width:560px){
- #orders,#orders tbody,#orders tr,#orders td{display:block}#orders thead{position:absolute;left:-9999px}
- #orders tr{border-top:1px solid #2c4058;padding:8px 10px}
- #orders td{display:grid;grid-template-columns:38% 1fr;gap:8px;border:0;padding:4px 0;max-width:none!important;min-width:0!important;text-align:left!important;white-space:normal!important;overflow-wrap:anywhere}
- #orders td:before{content:attr(data-label);color:#8da6c1;font-size:12px;font-weight:400}
- #orders td span{grid-column:2;margin:0}
+ :is(#orders,#feeTypes,#feeRows,#autoAccounts),:is(#orders,#feeTypes,#feeRows,#autoAccounts) tbody,:is(#orders,#feeTypes,#feeRows,#autoAccounts) tr,:is(#orders,#feeTypes,#feeRows,#autoAccounts) td{display:block}:is(#orders,#feeTypes,#feeRows,#autoAccounts) thead{position:absolute;left:-9999px}
+ :is(#orders,#feeTypes,#feeRows,#autoAccounts) tr{border-top:1px solid #2c4058;padding:8px 10px}
+ :is(#orders,#feeTypes,#feeRows,#autoAccounts) td{display:grid;grid-template-columns:38% 1fr;gap:8px;border:0;padding:4px 0;max-width:none!important;min-width:0!important;text-align:left!important;white-space:normal!important;overflow-wrap:anywhere}
+ :is(#orders,#feeTypes,#feeRows,#autoAccounts) td:before{content:attr(data-label);color:#8da6c1;font-size:12px;font-weight:400}
+ :is(#orders,#feeTypes,#feeRows,#autoAccounts) td span{grid-column:2;margin:0}
 }
 #adminMain{display:block}#adminMain #tools{justify-content:flex-start;margin-top:18px}#adminMain #tools button{padding:10px 16px}#events{margin-top:24px}
 .connected #scopeLeft{justify-content:flex-start}
@@ -103,3 +97,24 @@ dialog .row{justify-content:flex-end;margin-top:18px}
  .menu{flex-direction:row;flex-wrap:wrap;border-right:0;border-bottom:1px solid #28384d;padding:10px}
  #profile .menu button,.menu button,.menu a{width:auto;padding:8px 12px;font-size:14px}
 }
+body.connected footer{max-width:none;padding:10px clamp(8px,1.6vw,32px) 30px}
+/* Totals of the player page */
+#book #totals{grid-template-columns:repeat(auto-fit,minmax(230px,1fr))}
+#book #totals div{padding:14px 18px;border-radius:12px;background:#121b2a}
+#book #totals p{margin:0;font-size:14px;color:#dbe7f5}#book #totals i{font-style:normal;color:#64e3bb}
+#book #totals b{font-size:clamp(20px,1.5vw,32px);line-height:1.4;font-weight:600;white-space:nowrap;overflow-wrap:normal}#book #totals b small{margin-left:6px;font:12px "Segoe UI",Arial,sans-serif;letter-spacing:0;color:#8da6c1}
+#book #totals span{display:block;font-size:12px;color:#8da6c1}#book #totals .note{color:#ffd696}
+#totals .buy b{color:#7db0ff}#totals .sell b,#totals .net b{color:#64e3bb}#totals .fee b{color:#f0bd74}
+#book #totals .net{background:#142b2a;border-color:#3b6b5c}#totals .net.loss b{color:#ffb6a7}
+#profile #showFees{min-height:0;margin-top:6px;font-size:13px;font-weight:600;color:#64e3bb!important;text-decoration:none}
+#remaining,#wallet{color:#dbe7f5}#wallet b{color:#97eaff}
+#profile .sub{margin-bottom:10px}
+#fees{max-width:none;width:min(1280px,96vw);max-height:94vh}#fees h2{margin:0}#fees .head{margin:0;justify-content:space-between}#fees .head button{margin:0}#fees .gridWrap{margin-top:14px;max-height:none}#fees th{padding:10px;font-size:12px}
+#feesPager{margin-top:14px}
+#adminMain #auto{display:grid;gap:10px;margin-top:24px;border-top:1px solid #405371;padding-top:16px}
+#auto .row{justify-content:flex-start;gap:18px}#auto label{margin:0}#auto input,#auto select{display:inline-block;width:auto;margin:0 8px 0 0}#auto #autoSave{background:#80e1f9;color:#051b25}
+#auto p{margin:0}#auto th{padding:9px 10px}#autoAccounts td:last-child{white-space:nowrap}
+/* Demonstration: nothing to sign in, import or manage */
+.demo #logout,.demo #sync,.demo #goAccounts,.demo #privacy,.demo #retry{display:none!important}
+#preview{font-size:13px;color:#fecf82;background:#342b20;padding:5px 12px;border-radius:20px}#preview:empty{display:none}
+#tips{justify-content:flex-start;gap:14px;font-size:14px;padding:12px clamp(12px,2.1vw,30px);border-bottom:1px solid #28384d}#tips button{margin:0;background:#13243a;color:#bdeafa}#notice{color:#ffb6a7;margin:0}

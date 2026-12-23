@@ -1,6 +1,6 @@
 <!doctype html><html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex"><title>EMA Cloud</title>
 <meta name="referrer" content="no-referrer"><link rel="stylesheet" href="/app.css">
-<body class="connected"><header><strong>EMA <small>CLOUD</small></strong><a href="/" data-i="Retour"></a></header>
+<body class="connected"><header><strong>EMA <small>CLOUD</small></strong><a href="/" id="back" data-i="Retour"></a></header>
 <main id="adminMain"><section><div class="shell">
 <nav class="menu" id="menu"><button id="goPlayers" data-i="Comptes connectés"></button><button id="goSystem" data-i="Système"></button></nav>
 <div class="content"><h2 id="screenTitle"></h2>
@@ -9,6 +9,11 @@
 <button class="secondary" id="backup" data-i="Télécharger la sauvegarde chiffrée"></button>
 <button class="secondary" id="reseal" data-i="Appliquer la nouvelle clé"></button>
 <button class="secondary" id="migrate" data-i="Copier vers PostgreSQL"></button></div>
+<div id="auto" hidden><h3 data-i="Import automatique"></h3>
+<div class="row"><label><input id="autoOn" type="checkbox"><span data-i="Activer l’import automatique"></span></label>
+<label><select id="autoDays"></select><span data-i="Jours entre deux imports"></span></label><button id="autoSave" data-i="Enregistrer"></button></div>
+<p id="autoLast"></p><p id="autoNext"></p><p id="autoCount"></p>
+<div class="gridWrap" id="autoWrap"><table id="autoAccounts"><thead><tr></tr></thead><tbody></tbody></table></div></div>
 <div id="events" hidden><h3 data-i="Incidents des 14 derniers jours"></h3><div class="gridWrap"><table id="orders"><tbody id="lines"></tbody></table></div></div></div>
 </div></div><p role="status" id="status"></p></section></main>
 <dialog id="dialog"><form method="dialog"><p id="dialogText"></p><div class="row"><button id="dialogCancel" class="secondary" value=""></button><button id="dialogOk" class="danger" value="ok"></button></div></form></dialog>

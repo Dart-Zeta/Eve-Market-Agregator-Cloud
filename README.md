@@ -48,8 +48,8 @@ La version Web est indépendante des programmes Windows décrits plus haut. Raci
 | web/texts.js | Textes générés par `python scripts/web_texts.py` depuis player.tsv, scripts/preview.tsv et web.tsv |
 | web/api/ema.js, web/api/cron.js | Points d’entrée du serveur |
 | web/lib | Connexion CCP, lectures ESI, règles, stockages Blob et PostgreSQL |
-| web/catalogue | Objets, catégories et stations publiés par CCP. À actualiser après une extension du jeu avec `python scripts/web_catalogue.py` |
-| web/demo.html, demo.js, demo.css | Démonstration générée par `python scripts/vercel_preview.py` |
+| web/catalogue | Objets et catégories en anglais, stations publiées par CCP. À actualiser après une extension du jeu avec `python scripts/web_catalogue.py` |
+| web/demo.js, web/demo.html | Démonstration : la page joueur avec des données fictives. demo.html est généré depuis index.html par `python scripts/vercel_preview.py` |
 
 ## Réglages Vercel, en production uniquement
 
@@ -60,7 +60,7 @@ La version Web est indépendante des programmes Windows décrits plus haut. Raci
 | EMA_DATA_KEY_V2 | Nouvelle clé dont vous gardez une copie. Elle devient prioritaire, l’ancienne reste lisible |
 | BLOB_READ_WRITE_TOKEN | Stockage privé |
 | EMA_ADMIN_CHARACTERS | Numéros des personnages administrateurs |
-| CRON_SECRET | Active la synchronisation quotidienne |
+| CRON_SECRET | Autorise l’import automatique, réglable ensuite dans Administration, Système |
 | DATABASE_URL | Active PostgreSQL et la copie automatique des profils |
 
 Cles-Cloud.cmd crée `cles-cloud.env` avec la nouvelle clé, le secret quotidien et le numéro d’administrateur. Garder ce fichier sur un support privé, l’importer dans Vercel, puis redéployer.

@@ -43,3 +43,7 @@ Tester sur les deux stockages et dans le navigateur avant chaque mise en ligne.
 
 ## Menus · 22 décembre 2026
 Naviguer par une barre latérale à gauche, côté administration et côté joueur. Côté joueur, la consultation des ordres reste en premier et la gestion des comptes toujours en fin de menu. Demander une confirmation avant toute réinitialisation d’historique.
+
+## Lots · 23 décembre 2026
+Analyser chaque demande une par une et la mettre en attente. Développer, tester et publier le lot en une fois, seulement quand Patrick le demande.
+Afficher tout l’historique importé par compte, sans limite d’âge : les limites de CCP ne concernent que ce qu’un import peut récupérer. Heures en EVE Time. Noms d’objets et catégories en anglais. Montants ISK sans décimales, sauf prix unitaires sous 10 ISK. Achats en bleu, ventes en vert.
