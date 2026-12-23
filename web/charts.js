@@ -92,9 +92,17 @@ const analysis=(()=>{
    }
    for(const k of series)piece(value(s,k.key),k.colour)
    if(fee)piece(fee(s),'url(#hatch'+n+')')
-   if(n===2&&(s.n||s.fee))put(svg,'circle',{cx:x(i),cy:y(total(s)),r:Math.min(4.5,Math.max(1.8,w/4)),fill:'#fff',stroke:'#0d1828','stroke-width':w<8?.7:1.5})
   })
-  else{
+  // Net gain: straight lines from step to step, through zero when nothing happened. Dashed towards a step not finished.
+  if(n===2){
+   const at=(s,i)=>x(i).toFixed(1)+' '+y(total(s)).toFixed(1),last=steps.length-1,cut=steps[last].open?last:last+1,line=(d,more={})=>{for(const [stroke,size] of [['#0d1828',w<8?3:5],['#fff',w<8?1.4:2.2]])put(svg,'path',{d,fill:'none',stroke,'stroke-width':size,'stroke-linejoin':'round',class:'net',...(stroke==='#fff'?more:{})})}
+   if(cut>1)line('M'+steps.slice(0,cut).map(at).join('L'))
+   if(cut===last&&last>0)line('M'+at(steps[last-1],last-1)+'L'+at(steps[last],last),{'stroke-dasharray':'4 4'})
+   steps.forEach((s,i)=>{
+    if(s.n||s.fee)put(svg,'circle',{cx:x(i),cy:y(total(s)),r:Math.min(4.5,Math.max(1.8,w/4)),fill:'#fff',stroke:'#0d1828','stroke-width':w<8?.7:1.5})
+   })
+  }
+  if(line){
    const path=f=>steps.map((s,i)=>(i?'L':'M')+x(i).toFixed(1)+' '+y(f(s)).toFixed(1)).join(''),curve=(f,colour,more={})=>{
     put(svg,'path',{d:path(f),fill:'none',stroke:colour,'stroke-width':1.6,...more})
     if(steps.length===1)put(svg,'circle',{cx:x(0),cy:y(f(steps[0])),r:4,fill:colour})
@@ -162,7 +170,9 @@ const analysis=(()=>{
   $('title2').textContent=name;$('title3').textContent=partial?t('Cumul')+' : '+name:t('Gain net cumulé')
   $('about2').textContent='ISK · '+t(partial?'Les frais ne sont liés ni à un objet ni à un lieu.':'Ventes − achats − frais et taxes')
   $('about3').textContent='ISK · '+t('Départ à zéro le')+' '+plainDate(given.first)
-  $('chartNote').hidden=!late;$('chartNote').textContent=late?t('Frais disponibles depuis le')+' '+plainDate(late)+'. '+t('Avant cette date, le gain net affiché est trop élevé.'):''
+  const only=side==='sell'?' '+t('Seules les ventes sont comptées.'):side==='buy'?' '+t('Seuls les achats sont comptés.'):''
+  $('chartNote').hidden=!late&&!partial;$('chartNote').className=partial?'info':'warning'
+  $('chartNote').textContent=partial?t('Avec ce filtre, les frais et taxes ne peuvent pas être répartis : ils sont comptés à 0. Le gain net affiché est donc trop élevé.')+only:late?t('Frais disponibles depuis le')+' '+plainDate(late)+'. '+t('Avant cette date, le gain net affiché est trop élevé.'):''
   const key=$('chartKey');key.replaceChildren()
   const entry=(name,colour,cls)=>{const s=node(key,'span',''),i=node(s,'i','');if(cls)i.className=cls;else i.style.background=colour;s.append(name)}
   for(const k of series)entry(k.name,k.colour)

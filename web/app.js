@@ -164,7 +164,7 @@ function amount(v,unit){
  const size=Math.abs(v),digits=unit&&size<10?2:0,show=x=>x.toLocaleString(localeOf(lang),{minimumFractionDigits:digits,maximumFractionDigits:digits,useGrouping:'always'})
  return size&&size<(digits?0.005:0.5)?'< '+show(digits?0.01:1):show(v)
 }
-const stateNames={open:'En cours',done:'Entièrement exécuté',cancelled:'Annulé',expired:'Expiré',unknown:'Clôturé, issue inconnue'}
+const stateNames={open:'En cours',done:'Entièrement exécuté',cancelled:'Annulé',expired:'Expiré',unknown:'Clôturé'}
 function stateOf(r){
  // An open order past its duration left the market after the last import.
  if(r.mode==='open')return r.days&&Date.parse(r.date)+r.days*86400000<Date.now()?'unknown':'open'
@@ -277,7 +277,7 @@ function chosenFees(people,start){return book.fees.filter(f=>f.amount<0&&people.
 function renderTotals(trades,people,start){
  const box=$('totals');box.replaceChildren()
  const sum=side=>trades.reduce((v,r)=>v+(r.buy===side?r.value:0),0)
- const buy=sum(true),sell=sum(false),fees=chosenFees(people,start).reduce((v,f)=>v-f.amount,0),partial=itemFilter()
+ const buy=sum(true),sell=sum(false),fees=chosenFees(people,start).reduce((v,f)=>v-f.amount,0),partial=itemFilter(),zero=partial&&screen==='analysis'
  function card(cls,name,icon,value,detail){
   const el=node(box,'div','');el.className=cls
   const head=node(el,'p',t(name));head.className='row';node(head,'i',icon).setAttribute('aria-hidden','true')
@@ -287,20 +287,21 @@ function renderTotals(trades,people,start){
  }
  card('buy','Total des achats','↙',buy,'Achats effectivement réalisés')
  card('sell','Total des ventes','↗',sell,'Ventes effectivement réalisées')
- const el=card('fee','Frais et taxes','−',fees,partial?'Tous objets et lieux':'Prélèvements réels du journal')
+ const el=card('fee','Frais et taxes','−',zero?0:fees,zero?'Non répartis avec ce filtre':partial?'Tous objets et lieux':'Prélèvements réels du journal')
  // The CCP journal starts later than the transactions: say so, the net gain is then too high.
  const first=(rows)=>{const m=new Map();for(const r of rows)if(people.has(r.character)&&!(m.get(r.character)<=r.date))m.set(r.character,r.date);return m}
  const known=first(book.fees),used=first(trades),sold=new Set(trades.filter(r=>!r.buy).map(r=>r.character))
  const late=[...used].filter(([c,d])=>known.has(c)&&Date.parse(known.get(c))-Date.parse(d)>86400000).map(([c])=>c)
  // A sale carries a tax, so a seller without any fee is a gap. Immediate purchases carry none.
  const absent=[...sold].filter(c=>!known.has(c)),names=l=>l.map(c=>people.get(c).name).join(', '),note=x=>{node(el,'span',x).className='note'}
- if(absent.length)note(t('Frais absents pour')+' '+names(absent))
- if(late.length)note(t('Frais disponibles depuis le')+' '+new Date(late.map(c=>known.get(c)).sort().at(-1)).toLocaleDateString(localeOf(lang),{timeZone:'UTC'})+(late.length<people.size?' · '+names(late):''))
+ if(absent.length&&!zero)note(t('Frais absents pour')+' '+names(absent))
+ if(late.length&&!zero)note(t('Frais disponibles depuis le')+' '+new Date(late.map(c=>known.get(c)).sort().at(-1)).toLocaleDateString(localeOf(lang),{timeZone:'UTC'})+(late.length<people.size?' · '+names(late):''))
  if(!fees&&!absent.length&&!late.length)note(t('Aucun prélèvement enregistré'))
  const link=node(el,'button',t('Voir les prélèvements')+' →');link.className='link';link.id='showFees'
  link.onclick=()=>{feesPage=0;feesPushed=true;location.hash=screen+'/fees'}
- const net=card('net','Gain net','±',partial?null:sell-buy-fees,partial?'Non calculable avec ce filtre : les frais ne sont pas liés à un objet.':'Ventes − achats − frais et taxes')
- if(!partial&&sell-buy-fees<0)net.classList.add('loss')
+ // Analysis: the net gain is given without the fees, and a message above the charts says so.
+ const gain=zero?sell-buy:partial?null:sell-buy-fees,net=card('net','Gain net','±',gain,zero?'Ventes − achats, hors frais':partial?'Non calculable avec ce filtre : les frais ne sont pas liés à un objet.':'Ventes − achats − frais et taxes')
+ if(gain<0)net.classList.add('loss')
  net.title=t('Un stock acheté et pas encore vendu compte comme une dépense.')
  return late.length?Date.parse(late.map(c=>known.get(c)).sort().at(-1)):0
 }
@@ -551,7 +552,7 @@ function renderBook(){
   named(cell(r.item,r.category),r)
   cell(r.person,r.account)
   cell(r.place).title=placeTitle(r.location)
-  if(every)cell(r.stateName)
+  if(every){const td=cell(r.stateName);if(r.state==='unknown')td.title=t('CCP n’a pas encore donné le résultat de cet ordre.')}
   cell(count(r.quantity)+' / '+count(r.total),'','num parts')
   cell(amount(r.price,true),'','num').title=exact(r.price)
   cell(amount(r.value),'','num').title=exact(r.value)+(every&&r.quantity?'\n'+t(r.real?'Somme des transactions réelles':'Calculé au prix de l’ordre'):'')
@@ -610,14 +611,23 @@ function renderSummary(rows,all,people,both){
 // Balance of the characters: like the stock, it only follows the account and the character.
 function renderCash(people){
  const box=$('cash'),all=[...people.values()],known=all.filter(c=>c.balance!=null),unread=all.filter(c=>c.balance==null),total=known.reduce((v,c)=>v+c.balance,0);box.replaceChildren()
- const b=node(box,'strong',known.length?amount(total):'—');b.title=(known.length?exact(total)+' ISK\n':'')+t('L’ISK bloqué dans vos ordres d’achat n’est pas compté.');if(known.length)node(b,'small','ISK')
+ const b=node(box,'strong',known.length?amount(total):'—');b.title=(known.length?exact(total)+' ISK\n':'')+t('L’ISK bloqué dans vos ordres d’achat n’est pas compté.')
  if(unread.length&&known.length)node(box,'p',t('Solde inconnu pour')+' : '+unread.map(c=>c.name).join(', '))
  renderReading(node(box,'p',''),'Dernier import',people,lastImport,true)
+}
+// Balance and stock at CCP's average price, for the same characters. CCP gives no such total.
+function renderWorth(people,lines){
+ const box=$('worth'),all=[...people.values()],known=all.filter(c=>c.balance!=null),unread=all.filter(c=>c.balance==null),cash=known.reduce((v,c)=>v+c.balance,0),stock=lines.reduce((v,r)=>v+(r.value||0),0),ready=known.length>0&&(prices||!lines.length);box.replaceChildren()
+ const b=node(box,'strong',ready?amount(cash+stock):'—');if(ready)b.title=exact(cash+stock)+' ISK'
+ if(!prices&&lines.length)node(box,'p',t(asking?'En cours…':'Prix CCP indisponibles pour le moment.'))
+ else if(ready)node(box,'p',t('Portefeuille')+' '+amount(cash)+' + '+t('Stock')+' '+amount(stock))
+ if(unread.length&&known.length)node(box,'p',t('Solde inconnu pour')+' : '+unread.map(c=>c.name).join(', '))
+ node(box,'p',t('Sans les objets en vente ni l’ISK bloqué dans les achats.'))
 }
 // Today's stock: it only follows the account and the character. Eight categories, then the others together.
 function renderStockValue(people){
  loadPrices()
- const box=$('bars'),types=assetTypes(),lines=book.rows.filter(r=>r.mode==='stock'&&people.has(r.character)).map(r=>assetLine(r,types,people)),cats=new Map();box.replaceChildren()
+ const box=$('bars'),types=assetTypes(),lines=book.rows.filter(r=>r.mode==='stock'&&people.has(r.character)).map(r=>assetLine(r,types,people)),cats=new Map();box.replaceChildren();renderWorth(people,lines)
  if(!lines.length){node(box,'p',t('Aucun stock enregistré'));return}
  if(!prices){node(box,'p',t(asking?'En cours…':'Prix CCP indisponibles pour le moment.'));return}
  for(const r of lines)if(r.value){const c=cats.get(r.cat)||{ids:[r.cat],name:r.category,value:0};c.value+=r.value;cats.set(r.cat,c)}
@@ -852,7 +862,7 @@ $('eraseExport').onclick=async()=>{$('eraseExport').disabled=true;await run(expo
 function clearSession(){
  book=null;jobs=null;clearTimeout(saving);saving=0;prefs={rows:10,blocks:null};picked.blocks=new Set(firstBlocks);stockMap.clear();analysis.clear();feesSize=10;$('jobs').hidden=true;resetFilters();delete sessionStorage.screen
  history.replaceState(null,'','/');readAddress()
- for(const key of ['lines','itemType','category','itemTypePanel','categoryPanel','counters','tradesDate','tradesEmpty','bars','cash','nextRead','assetBlocks','assetDate','oldest','lastImport','columns','basis','mapBasis','mapDate','mapWarning','assetWarning','placePanel','assetPlacePanel','blocksPanel','place','assetPlace','blocks','remaining','orderWarning'])$(key).replaceChildren()
+ for(const key of ['lines','itemType','category','itemTypePanel','categoryPanel','counters','tradesDate','tradesEmpty','bars','cash','worth','nextRead','assetBlocks','assetDate','oldest','lastImport','columns','basis','mapBasis','mapDate','mapWarning','assetWarning','placePanel','assetPlacePanel','blocksPanel','place','assetPlace','blocks','remaining','orderWarning'])$(key).replaceChildren()
  for(const id of ['assetCategory','assetGroup','assetMeta','meta','mapCategory','mapItem'])for(const x of [id,id+'Panel'])$(x).replaceChildren()
  for(const id of ['assetRows','trades','people']){$(id).tHead.rows[0].replaceChildren();$(id).tBodies[0].replaceChildren()}
  for(const id of ['fees','erase'])if($(id).open)$(id).close()
