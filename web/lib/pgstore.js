@@ -1,9 +1,10 @@
 import pg from 'pg'
 import {open,seal,hash,requireOk,fail,chars,identityOf} from './util.js'
-import {mergeMeta,visible,past,forgetHistory} from './rows.js'
+import {mergeMeta,past,forgetHistory} from './rows.js'
 import {blobStore,backupPage,pack} from './blobstore.js'
 
 // One line per order and transaction. Names, CCP identifiers, tokens and sessions stay encrypted in doc.
+// CCP descriptions of fees can hold names, so ema_fees.note is encrypted too.
 const schema=`
 create table if not exists ema_profiles(k text primary key,doc text not null,seen timestamptz not null default now());
 create table if not exists ema_identities(h text primary key,k text not null,uid text not null);
@@ -15,6 +16,10 @@ create table if not exists ema_rows(k text not null references ema_profiles on d
 create table if not exists ema_fees(k text not null references ema_profiles on delete cascade,c int not null,ref text not null,date text not null,kind text not null,amount double precision not null,primary key(k,c,ref));
 create table if not exists ema_stock(k text not null references ema_profiles on delete cascade,c int not null,type int not null,location bigint not null,quantity bigint not null,primary key(k,c,type,location));
 create table if not exists ema_events(day date not null default current_date,code text not null,n int not null default 1,primary key(day,code));
+create table if not exists ema_settings(name text primary key,value text not null);
+do $$ begin
+ if not exists(select from information_schema.columns where table_schema=current_schema() and table_name='ema_fees' and column_name='note') then alter table ema_fees add column note text; end if;
+end $$;
 `
 const rowOf=x=>({mode:x.mode,ref:x.ref,character:x.c,date:x.date,buy:x.buy,type:x.type,location:Number(x.location),total:Number(x.total),left:Number(x.remaining),price:x.price,...x.extra})
 export function pgStore(connectionString){
@@ -52,7 +57,16 @@ export function pgStore(connectionString){
   }
   return added
  }
- const insertFees=(q,k,c,fees)=>q('insert into ema_fees select $1,$2,x.* from jsonb_to_recordset($3::jsonb) as x(ref text,date text,kind text,amount double precision) on conflict do nothing',[k,c,JSON.stringify(fees)])
+ const sealNote=(k,note)=>note?seal('fee/'+k,{note}):null
+ const openNote=(k,v)=>{if(!v)return {};try{return {note:open('fee/'+k,v).note}}catch{return {}}}
+ const feeOf=f=>({ref:f.ref,date:f.date,kind:f.kind,amount:f.amount,...openNote(f.k,f.note)})
+ async function insertFees(q,k,c,fees){
+  for(let n=0;n<fees.length;n+=5000){
+   const part=[...new Map(fees.slice(n,n+5000).map(f=>[f.ref,f])).values()].map(({ref,date,kind,amount,note})=>({ref,date,kind,amount,note:sealNote(k,note)}))
+   await q(`insert into ema_fees(k,c,ref,date,kind,amount,note) select $1,$2,x.* from jsonb_to_recordset($3::jsonb) as x(ref text,date text,kind text,amount double precision,note text)
+    on conflict(k,c,ref) do update set note=excluded.note where ema_fees.note is null and excluded.note is not null`,[k,c,JSON.stringify(part)])
+  }
+ }
  async function insertStock(q,k,c,stock){
   await q('delete from ema_stock where k=$1 and c=$2',[k,c])
   await q('insert into ema_stock select $1,$2,x.* from jsonb_to_recordset($3::jsonb) as x(type int,location bigint,quantity bigint)',[k,c,JSON.stringify(stock.map(([type,location,quantity])=>({type,location,quantity})))])
@@ -126,7 +140,11 @@ export function pgStore(connectionString){
    const c=chars(d).find(x=>x.id===cid);requireOk(c,403)
    const accepted=mergeMeta(c,snap)
    if(accepted.has('orders')&&snap.open){
-    await q("delete from ema_rows where k=$1 and c=$2 and mode='open'",[k,cid])
+    const still=snap.open.map(r=>r.ref)
+    // An order that left the market stays in the history, even if CCP never gives its outcome.
+    await q(`insert into ema_rows select k,c,'closed',ref,date,buy,type,location,total,remaining,price,coalesce(extra,'{}')||'{"state":"unknown"}'
+     from ema_rows where k=$1 and c=$2 and mode='open' and not ref=any($3::text[]) on conflict do nothing`,[k,cid,still])
+    await q("delete from ema_rows where k=$1 and c=$2 and (mode='open' or mode='closed' and extra->>'state'='unknown' and ref=any($3::text[]))",[k,cid,still])
     await insertRows(q,k,cid,snap.open,true)
    }
    await insertRows(q,k,cid,[...(snap.closed||[]),...(snap.trades||[])],true)
@@ -146,12 +164,15 @@ export function pgStore(connectionString){
    const r=await q('select * from ema_rows where k=$1 and (c,mode,ref)>($2,$3,$4) order by c,mode,ref limit $5',[keyOf(uid),Number(at[0]),at[1],at[2],limit])
    const last=r.rows.at(-1)
    // Keyset pages stay valid while another device synchronises.
-   return {rows:r.rows.map(rowOf).filter(visible),
+   return {rows:r.rows.map(rowOf),
     next:r.rowCount===limit?[last.c,last.mode,last.ref].join('|'):null,version:''}
   }),
-  extras:uid=>tx(async q=>{
-   const k=keyOf(uid),fees=await q('select * from ema_fees where k=$1',[k]),stock=await q('select * from ema_stock where k=$1',[k])
-   return {fees:fees.rows.map(f=>({character:f.c,ref:f.ref,date:f.date,kind:f.kind,amount:f.amount})),stock:stock.rows.map(s=>[s.c,s.type,Number(s.location),Number(s.quantity)])}
+  extras:(uid,d,from,limit)=>tx(async q=>{
+   const at=from?String(from).split('|'):[-1,'']
+   requireOk(at.length===2&&Number.isSafeInteger(Number(at[0])))
+   const k=keyOf(uid),fees=await q('select * from ema_fees where k=$1 and (c,ref)>($2,$3) order by c,ref limit $4',[k,Number(at[0]),at[1],limit]),last=fees.rows.at(-1)
+   const stock=from?{rows:[]}:await q('select * from ema_stock where k=$1',[k])
+   return {fees:fees.rows.map(f=>({character:f.c,...feeOf(f)})),next:fees.rowCount===limit?last.c+'|'+last.ref:null,stock:stock.rows.map(s=>[s.c,s.type,Number(s.location),Number(s.quantity)])}
   }),
   async forget(uid,c){
    // The previous copy goes first: a failure keeps the link and can be repeated.
@@ -214,10 +235,16 @@ export function pgStore(connectionString){
    for(const {k} of all.rows)await tx(async q=>{
     const r=await q('select doc from ema_profiles where k=$1 for update',[k])
     if(r.rowCount){await save(q,k,open(purpose(k),r.rows[0].doc));changed++}
+    const notes=(await q('select k,c,ref,note from ema_fees where k=$1 and note is not null',[k])).rows.map(f=>({c:f.c,ref:f.ref,note:sealNote(k,openNote(k,f.note).note)})).filter(f=>f.note)
+    for(let n=0;n<notes.length;n+=5000)await q('update ema_fees f set note=x.note from jsonb_to_recordset($2::jsonb) as x(c int,ref text,note text) where f.k=$1 and f.c=x.c and f.ref=x.ref',[k,JSON.stringify(notes.slice(n,n+5000))])
    })
    await tx(async q=>{for(const r of (await q('select h,uid from ema_identities for update')).rows){await q('update ema_identities set uid=$2 where h=$1',[r.h,seal('identity/'+r.h,open('identity/'+r.h,r.uid))]);changed++}})
+   await tx(async q=>{for(const r of (await q('select name,value from ema_settings for update')).rows)await q('update ema_settings set value=$2 where name=$1',[r.name,seal('setting/'+r.name,open('setting/'+r.name,r.value))])})
    return {changed}
   },
+  // Site settings and the report of the last automatic import. Null when never saved.
+  setting:name=>tx(async q=>{const r=await q('select value from ema_settings where name=$1',[name]);return r.rowCount?open('setting/'+name,r.rows[0].value).value:null}),
+  saveSetting:(name,value)=>tx(q=>q('insert into ema_settings values($1,$2) on conflict(name) do update set value=excluded.value',[name,seal('setting/'+name,{value})])),
   // Same file format as the Blob store, so one tool checks and restores both.
   // Steps: profiles (p), character links (i), then files never copied here (b).
   async backup(cursor){
@@ -233,7 +260,7 @@ export function pgStore(connectionString){
      const lines=await q('select * from ema_rows where k=$1 order by c,mode,ref',[k]),fees=await q('select * from ema_fees where k=$1',[k]),stock=await q('select * from ema_stock where k=$1',[k])
      for(const c of chars(d)){
       c.rows=lines.rows.filter(x=>x.c===c.id).map(rowOf)
-      c.fees=fees.rows.filter(f=>f.c===c.id).map(({ref,date,kind,amount})=>({ref,date,kind,amount}))
+      c.fees=fees.rows.filter(f=>f.c===c.id).map(feeOf)
       c.stock=stock.rows.filter(x=>x.c===c.id).map(x=>[x.type,Number(x.location),Number(x.quantity)])
      }
      const path='v2/'+k+'.bin',value=seal(path,pack(d))

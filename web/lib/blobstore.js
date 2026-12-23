@@ -3,7 +3,7 @@ import {gzipSync,gunzipSync} from 'node:zlib'
 import {get,put,head,del,list} from '@vercel/blob'
 import {keys} from './config.js'
 import {open,openWith,seal,hash,requireOk,fail,wait,chars,identityOf} from './util.js'
-import {mergeMeta,mergeRows,visible,past,forgetHistory} from './rows.js'
+import {mergeMeta,mergeRows,past,forgetHistory} from './rows.js'
 
 const profilePath=uid=>'v2/'+hash(uid)+'.bin'
 const legacyPath=uid=>'profiles/'+uid
@@ -114,12 +114,16 @@ export const blobStore={
   })
  },
  async page(uid,d,from,limit){
-  const all=chars(d).flatMap(c=>c.rows||[]).filter(visible),start=from?Number(from):0
+  const all=chars(d).flatMap(c=>c.rows||[]),start=from?Number(from):0
   requireOk(Number.isSafeInteger(start)&&start>=0)
   const last=all.at(-1)
   return {rows:all.slice(start,start+limit),next:start+limit<all.length?String(start+limit):null,version:hash(all.length+':'+last?.mode+last?.ref+chars(d).map(c=>c.synced))}
  },
- async extras(uid,d){return {fees:chars(d).flatMap(c=>(c.fees||[]).map(f=>({...f,character:c.id}))),stock:chars(d).flatMap(c=>(c.stock||[]).map(s=>[c.id,...s]))}},
+ async extras(uid,d,from=null,limit=1e6){
+  const all=chars(d).flatMap(c=>(c.fees||[]).map(f=>({...f,character:c.id}))),start=from?Number(from):0
+  requireOk(Number.isSafeInteger(start)&&start>=0)
+  return {fees:all.slice(start,start+limit),next:start+limit<all.length?String(start+limit):null,stock:start?[]:chars(d).flatMap(c=>(c.stock||[]).map(s=>[c.id,...s]))}
+ },
  async forget(uid,c){if(await identity(c)===uid)await del(identityPath(c))},
  async remove(uid,people){
   // The profile goes last, so an interrupted deletion can be repeated.

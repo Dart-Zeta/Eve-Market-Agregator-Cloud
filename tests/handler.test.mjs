@@ -5,7 +5,7 @@ import {randomUUID} from 'node:crypto'
 world.owner.a=randomUUID()
 import {store} from '../web/lib/store.js'
 const handler=(await import('../web/api/ema.js')).default,cron=(await import('../web/api/cron.js')).default
-if(store.close)test.after(()=>store.close())
+if(store.close){test.after(()=>store.close());await store.saveSetting('run',null);await store.saveSetting('auto',{})}
 console.warn=console.log=()=>{}
 const host='eve-market-aggregator-cloud.vercel.app'
 async function call(action,body={},{headers={},method='POST',to=handler}={}){

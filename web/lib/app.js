@@ -4,7 +4,8 @@ import {resealPage} from './blobstore.js'
 import {id,hash,requireOk,fail,chars,seal,open} from './util.js'
 import {login,scopes,exchange,revoke} from './sso.js'
 import {download,due,pauseOf,resolve} from './esi.js'
-const session=28800000,pageSize=12000
+import {plan,shown,readAuto,saveAuto,maxDays,again} from './auto.js'
+const session=28800000,pageSize=12000,feePage=10000
 const label=x=>{requireOk(typeof x==='string'&&x.trim()&&x.trim().length<=40);return x.trim()}
 const language=x=>{requireOk(['en','fr','it','de','es','ru','pt','zh-CN'].includes(x));return x}
 const same=(a,b)=>a.cid===b.cid&&a.owner===b.owner
@@ -28,13 +29,13 @@ function attach(d,info){
  Object.assign(person,c,{status:''})
  return {added:person.id}
 }
-// Returns null when done, or the reason why nothing new could be read.
+// Returns {state} when done (updated, partial or current), or {error}: why nothing new could be read.
 export async function syncCharacter(uid,cid,guard=()=>{}){
  let c=chars(await store.load(uid)).find(x=>x.id===cid)
  requireOk(c,403)
- if(!c.refresh)return c.status==='transfer'?'transfer':'invalid_grant'
- if(!due(c))return null
- if(pauseOf(c)>Date.now())return 'esi_limited'
+ if(!c.refresh)return {error:c.status==='transfer'?'transfer':'invalid_grant'}
+ if(!due(c))return {state:'current'}
+ if(pauseOf(c)>Date.now())return {error:'esi_limited'}
  const at=(d,change)=>{guard(d);const x=chars(d).find(x=>x.id===cid);requireOk(x,403);return change(x)}
  let auth
  try{auth=await exchange({grant_type:'refresh_token',refresh_token:c.refresh})}
@@ -44,7 +45,7 @@ export async function syncCharacter(uid,cid,guard=()=>{}){
    const used=c.refresh
    await store.update(uid,d=>at(d,x=>{if(x.refresh!==used)return false;x.status='revoked'}))
   }
-  return e.reason||'refresh_failed'
+  return {error:e.reason||'refresh_failed'}
  }
  if(!same(auth,c)){
   await store.update(uid,d=>{const x=chars(d).find(x=>x.id===cid);if(x){delete x.refresh;x.status='transfer'}d.sessions={}})
@@ -57,7 +58,7 @@ export async function syncCharacter(uid,cid,guard=()=>{}){
  const snap=await download(c,auth.access)
  if(snap.failures.length){console.warn('EMA partial',snap.failures.join(','));for(const f of snap.failures)await store.event(f)}
  await store.saveSync(uid,cid,snap,guard)
- return null
+ return {state:snap.failures.length?'partial':'updated'}
 }
 export async function dispatch(action,p,token){
  let uid,current,d
@@ -155,9 +156,9 @@ export async function dispatch(action,p,token){
   const {rows,next,version}=await store.page(uid,d,p.from??null,pageSize)
   return {rows,next,version}
  }
- if(action==='extras')return store.extras(uid,d)
+ if(action==='extras')return store.extras(uid,d,p.from??null,feePage)
  if(action==='sync'){
-  const error=await syncCharacter(uid,p.id,guard)
+  const {error}=await syncCharacter(uid,p.id,guard)
   if(error)return {error}
   return profile(await store.load(uid),current)
  }
@@ -186,18 +187,24 @@ export async function dispatch(action,p,token){
   const number=(x,max=1e15)=>{requireOk(typeof x==='number'&&Number.isFinite(x)&&x>=0&&x<=max);return x}
   const whole=(x,max)=>{requireOk(Number.isSafeInteger(number(x,max)));return x}
   requireOk(Array.isArray(p.rows)&&p.rows.length<=3000)
-  const rows=p.rows.map(r=>{requireOk(r&&typeof r==='object'&&!Number.isNaN(Date.parse(r.date)));return {mode:text(r.mode,/^(trades|closed)$/),ref:text(r.ref,/^\d{1,20}$/),date:text(r.date,/^\d{4}-\d\d-\d\d(T[\d:.]+Z)?$/),buy:r.buy===true,type:whole(r.type,2147483647),location:whole(r.location),total:whole(r.total),left:whole(r.left),price:number(r.price)}})
+  const rows=p.rows.map(r=>{requireOk(r&&typeof r==='object'&&!Number.isNaN(Date.parse(r.date)));return {mode:text(r.mode,/^(trades|closed)$/),ref:text(r.ref,/^\d{1,20}$/),date:text(r.date,/^\d{4}-\d\d-\d\d(T[\d:.]+Z)?$/),buy:r.buy===true,type:whole(r.type,2147483647),location:whole(r.location),total:whole(r.total),left:whole(r.left),price:number(r.price),...(r.mode==='closed'&&r.state!=null?{state:text(r.state,/^(cancelled|expired|unknown)$/)}:{})}})
   return {restored:(await store.addRows(uid,p.id,rows,guard)).out||0}
  }
  if(action.startsWith('admin-')){
   requireOk(admins.has(chars(d).find(c=>c.id===current)?.cid),403)
-  if(action==='admin-status')return {...await store.stats(),storage:store.kind,keys:keyState,cron:!!cronSecret,region:process.env.VERCEL_REGION||'',commit:(process.env.VERCEL_GIT_COMMIT_SHA||'').slice(0,7)}
+  if(action==='admin-status')return {...await store.stats(),storage:store.kind,keys:keyState,auto:{configured:cronSecret.length>=16,adjustable:!!store.setting,...await shown()},region:process.env.VERCEL_REGION||'',commit:(process.env.VERCEL_GIT_COMMIT_SHA||'').slice(0,7)}
   if(action==='admin-players'){
    // Names and visits only: no order, price, balance or token.
-   const {items,unreadable,next}=await store.players(p.cursor)
+   const {items,unreadable,next}=await store.players(p.cursor),results=(await readAuto()).run?.results||{}
    return {unreadable,next,players:items.map(({ref,d,lines})=>({ref:seal('admin-player',{ref,until:Date.now()+3600000}),lines,signins:d.signins||0,signinsFrom:d.signinsFrom||null,seen:d.seen||null,reset:d.reset||null,
     sessions:Object.values(d.sessions).filter(v=>v>Date.now()).length,
-    accounts:d.accounts.map(a=>({label:a.label,characters:a.characters.map(({cid,name,synced,status})=>({cid,name,synced:synced||null,status:status||''}))}))}))}
+    accounts:d.accounts.map(a=>({label:a.label,characters:a.characters.map(({id,cid,name,synced,status})=>({cid,name,synced:synced||null,status:status||'',auto:results[ref]?.[id]||null}))}))}))}
+  }
+  if(action==='admin-auto'){
+   requireOk(store.setting&&typeof p.on==='boolean'&&Number.isInteger(p.days)&&p.days>=1&&p.days<=maxDays)
+   await saveAuto({on:p.on,days:p.days})
+   console.log('EMA admin automatic import',p.on?'on':'off',p.days)
+   return {auto:await shown()}
   }
   if(action==='admin-reset'){
    requireOk(p.confirm===true&&typeof p.ref==='string')
@@ -216,23 +223,37 @@ export async function dispatch(action,p,token){
  requireOk(action==='profile',403)
  return profile(d,current)
 }
-// Daily run: accounts used in the last 60 days, characters not read for 20 hours.
+// Automatic import: accounts used in the last 60 days, characters not read for 20 hours.
 export async function daily(budget=240000){
- const stop=Date.now()+budget,done={synced:0,failed:0,left:0}
+ const {on,run:last,due:now,retry,cycle}=await plan()
+ if(!now)return {skipped:on?'not_due':'off'}
+ const stop=Date.now()+budget,done={updated:0,partial:0,current:0,failed:0,revoked:0,transfer:0,inactive:0,left:0,unreadable:0}
+ const run={started:Date.now(),finished:null,cycle,results:{}}
+ await store.saveSetting?.('run',run)
  const all=[]
  for await(const uid of store.profiles())all.push(uid)
  all.sort(()=>Math.random()-.5)
  for(const uid of all){
-  if(Date.now()>stop){done.left++;continue}
   let d
-  try{d=await store.load(uid)}catch{done.failed++;continue}
+  try{d=await store.load(uid)}catch{done.unreadable++;continue}
+  const ref=hash(uid),before=retry&&last.results[ref]||{},results=run.results[ref]={}
   const seen=d.seen||Math.max(0,...Object.values(d.sessions),...chars(d).map(c=>(c.synced||0)*1000))
-  if(seen<Date.now()-60*86400000)continue
   for(const c of chars(d)){
-   if(!c.refresh||['revoked','transfer'].includes(c.status)||(c.synced||0)*1000>Date.now()-20*3600000)continue
-   if(Date.now()>stop){done.left++;break}
-   try{if(await syncCharacter(uid,c.id))done.failed++;else done.synced++}catch{done.failed++}
+   const state=before[c.id]&&!again.includes(before[c.id])?before[c.id]:await one(uid,c,seen)
+   results[c.id]=state;done[state]++
   }
  }
+ await store.saveSetting?.('run',{...run,finished:Date.now(),pending:Object.values(run.results).some(r=>Object.values(r).some(x=>again.includes(x)))})
  return done
+ async function one(uid,c,seen){
+  if(!c.refresh||c.status==='transfer')return 'transfer'
+  if(c.status==='revoked')return 'revoked'
+  if(seen<Date.now()-60*86400000)return 'inactive'
+  if((c.synced||0)*1000>Date.now()-20*3600000)return 'current'
+  if(Date.now()>stop)return 'left'
+  try{
+   const {state,error}=await syncCharacter(uid,c.id)
+   return state||({invalid_grant:'revoked',transfer:'transfer'}[error]||'failed')
+  }catch(e){return e.status===403?'transfer':'failed'}
+ }
 }

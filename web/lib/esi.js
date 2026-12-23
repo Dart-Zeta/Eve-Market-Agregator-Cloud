@@ -3,11 +3,14 @@ import {requireOk,wait} from './util.js'
 const base='https://esi.evetech.net/'
 const agent={'User-Agent':'EMA-Cloud/1.0 ('+origin+')','X-Compatibility-Date':'2026-11-19'}
 const routes=['wallet','orders','orders/history','wallet/transactions','wallet/journal','assets']
-const taxes=new Set(['brokers_fee','transaction_tax','market_provider_tax'])
+const taxes=new Set(['brokers_fee','transaction_tax','market_provider_tax','market_security_tax'])
+// These routes keep more than before: a character read by an older version is read again once.
+const format={'orders/history':2,'wallet/journal':2}
+const knownOf=(c,route)=>{const k=c.esi?.[route];return format[route]&&k?.v!==format[route]?undefined:k}
 // CCP blocks the whole application, so every request of this instance waits.
 let pausedUntil=0
 export const resetPause=()=>{pausedUntil=0}
-export const due=c=>routes.some(r=>!(c.esi?.[r]?.expires>Date.now()))
+export const due=c=>routes.some(r=>!(knownOf(c,r)?.expires>Date.now()))
 export const pauseOf=c=>Math.max(pausedUntil,c.esi?.pause||0)
 function limits(res){
  const reset=Number(res.headers.get('x-esi-error-limit-reset')),left=res.headers.get('x-esi-error-limit-remain')
@@ -71,11 +74,11 @@ export async function download(c,access){
  const failures=[],snap={started,failures,routes:{}}
  const got={}
  await Promise.all(routes.map(async route=>{
-  const known=c.esi?.[route]
+  const known=knownOf(c,route)
   if(known?.expires>Date.now())return
   try{
    const r=await(route==='wallet/transactions'?history:['wallet','orders'].includes(route)?(p,e)=>esi(p,'',e):paged)(route,known?.etag)
-   snap.routes[route]=r.meta
+   snap.routes[route]=format[route]?{...r.meta,v:format[route]}:r.meta
    if(!r.same)got[route]=r.data
   }catch(e){
    failures.push(/^esi_[a-z_]+_(?:[0-9]{3}|timeout|limited|incomplete)$/.test(e.message)?e.message:'esi_'+route.replaceAll('/','_')+'_incomplete')
@@ -87,10 +90,9 @@ export async function download(c,access){
   ...(x.state?{state:x.state}:{}),...(x.duration!=null?{days:x.duration}:{}),...(x.escrow?{escrow:x.escrow}:{})})
  if('wallet' in got)snap.balance=got.wallet
  if(got.orders)snap.open=got.orders.filter(personal).map(order('open'))
- // An order closed without any execution is not a trade.
- if(got['orders/history'])snap.closed=got['orders/history'].filter(x=>personal(x)&&x.volume_remain<x.volume_total).map(order('closed'))
+ if(got['orders/history'])snap.closed=got['orders/history'].filter(personal).map(order('closed'))
  if(got['wallet/transactions'])snap.trades=got['wallet/transactions'].filter(personal).map(x=>({mode:'trades',ref:String(x.transaction_id),date:x.date,buy:!!x.is_buy,type:x.type_id,location:x.location_id,total:x.quantity,left:0,price:x.unit_price}))
- if(got['wallet/journal'])snap.fees=got['wallet/journal'].filter(x=>taxes.has(x.ref_type)&&Number.isFinite(x.amount)).map(x=>({ref:String(x.id),date:x.date,kind:x.ref_type,amount:x.amount}))
+ if(got['wallet/journal'])snap.fees=got['wallet/journal'].filter(x=>taxes.has(x.ref_type)&&Number.isFinite(x.amount)).map(x=>({ref:String(x.id),date:x.date,kind:x.ref_type,amount:x.amount,...(typeof x.description==='string'&&x.description?{note:x.description.slice(0,300)}:{})}))
  if(got.assets){snap.stock=stock(got.assets);snap.assets=got.assets.length}
  return snap
 }

@@ -14,7 +14,6 @@ export function forgetHistory(d){
 }
 // Merge rules shared by both storage engines.
 // c.rows: open, closed and trades. c.fees: market fees and taxes. c.stock: [type, location, quantity].
-export const visible=r=>r.mode!=='closed'||r.left<r.total
 export function mergeMeta(c,snap){
  // A slower request never replaces a more recent reading of the same route.
  const newer=route=>(c.esi?.[route]?.at||0)<=snap.started
@@ -33,7 +32,10 @@ export function mergeMeta(c,snap){
 }
 export function mergeRows(c,snap,accepted){
  const replaceOpen=accepted.has('orders')&&snap.open
- const rows=new Map((c.rows||[]).filter(r=>!replaceOpen||r.mode!=='open').map(r=>[r.mode+r.ref,r]))
+ const still=new Set(replaceOpen?snap.open.map(r=>r.ref):[]),before=c.rows||[]
+ const rows=new Map(before.filter(r=>!replaceOpen||r.mode!=='open'&&!(r.state==='unknown'&&still.has(r.ref))).map(r=>[r.mode+r.ref,r]))
+ // An order that left the market stays in the history, even if CCP never gives its outcome.
+ if(replaceOpen)for(const r of before)if(r.mode==='open'&&!still.has(r.ref)&&!rows.has('closed'+r.ref))rows.set('closed'+r.ref,{...r,mode:'closed',state:'unknown'})
  for(const r of [...(replaceOpen?snap.open:[]),...(snap.closed||[]),...(snap.trades||[])])rows.set(r.mode+r.ref,{...r,character:c.id})
  c.rows=[...rows.values()]
  if(snap.fees?.length){
