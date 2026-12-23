@@ -1,7 +1,7 @@
 import pg from 'pg'
 import {open,seal,hash,requireOk,fail,chars,identityOf} from './util.js'
 import {mergeMeta,past,forgetHistory} from './rows.js'
-import {pendingOf,number,carry,link} from './clients.js'
+import {pendingOf,number,carry,link,linkVersion} from './clients.js'
 import {blobStore,backupPage,pack} from './blobstore.js'
 
 // One line per order and transaction. Names, CCP identifiers, tokens and sessions stay encrypted in doc.
@@ -22,8 +22,10 @@ create table if not exists ema_events(day date not null default current_date,cod
 create table if not exists ema_settings(name text primary key,value text not null);
 do $$ begin
  if not exists(select from information_schema.columns where table_schema=current_schema() and table_name='ema_fees' and column_name='note') then alter table ema_fees add column note text; end if;
+ if not exists(select from information_schema.columns where table_schema=current_schema() and table_name='ema_stock' and column_name='copies') then alter table ema_stock add column copies bigint; end if;
 end $$;
 `
+const stockOf=s=>[s.type,Number(s.location),Number(s.quantity),...(Number(s.copies)?[Number(s.copies)]:[])]
 const rowOf=x=>({mode:x.mode,ref:x.ref,character:x.c,date:x.date,buy:x.buy,type:x.type,location:Number(x.location),total:Number(x.total),left:Number(x.remaining),price:x.price,...x.extra})
 export function pgStore(connectionString){
  const pool=new pg.Pool({connectionString,max:3,idleTimeoutMillis:5000,connectionTimeoutMillis:8000})
@@ -72,7 +74,7 @@ export function pgStore(connectionString){
  }
  async function insertStock(q,k,c,stock){
   await q('delete from ema_stock where k=$1 and c=$2',[k,c])
-  await q('insert into ema_stock select $1,$2,x.* from jsonb_to_recordset($3::jsonb) as x(type int,location bigint,quantity bigint)',[k,c,JSON.stringify(stock.map(([type,location,quantity])=>({type,location,quantity})))])
+  await q('insert into ema_stock(k,c,type,location,quantity,copies) select $1,$2,x.* from jsonb_to_recordset($3::jsonb) as x(type int,location bigint,quantity bigint,copies bigint)',[k,c,JSON.stringify(stock.map(([type,location,quantity,copies])=>({type,location,quantity,copies})))])
  }
  const readClients=async(q,k,c)=>{const r=await q('select value from ema_clients where k=$1 and c=$2',[k,c]);return r.rowCount?open('clients/'+k,r.rows[0].value).list:[]}
  const saveClients=(q,k,c,list)=>q('insert into ema_clients values($1,$2,$3) on conflict(k,c) do update set value=excluded.value',[k,c,seal('clients/'+k,{list})])
@@ -82,10 +84,10 @@ export function pgStore(connectionString){
   if(JSON.stringify(before)!==JSON.stringify(list))await saveClients(q,k,c,list)
   return out
  }
- // Only the items of the lines just received can change.
+ // Only the items of the lines just received can change. Without them, every order is linked again.
  async function relink(q,k,c,incoming){
-  if(!incoming.length)return
-  const r=await q('select * from ema_rows where k=$1 and c=$2 and type=any($3::int[])',[k,c,[...new Set(incoming.map(r=>r.type))]])
+  if(incoming&&!incoming.length)return
+  const r=await q('select * from ema_rows where k=$1 and c=$2 and ($3::int[] is null or type=any($3::int[]))',[k,c,incoming&&[...new Set(incoming.map(r=>r.type))]])
   const changed=link(r.rows.map(rowOf)).map(({mode,ref,clients})=>({mode,ref,clients}))
   for(let n=0;n<changed.length;n+=5000)await q(`update ema_rows r set extra=case when x.clients is null then r.extra-'clients' else coalesce(r.extra,'{}')||jsonb_build_object('clients',x.clients) end
    from jsonb_to_recordset($3::jsonb) as x(mode text,ref text,clients jsonb) where r.k=$1 and r.c=$2 and r.mode=x.mode and r.ref=x.ref`,[k,c,JSON.stringify(changed.slice(n,n+5000))])
@@ -172,7 +174,8 @@ export function pgStore(connectionString){
     await insertRows(q,k,cid,market,true)
    }
    await insertRows(q,k,cid,[...closed,...trades],true)
-   await relink(q,k,cid,[...market,...closed,...trades])
+   await relink(q,k,cid,c.linked===linkVersion?[...market,...closed,...trades]:null)
+   c.linked=linkVersion
    if(snap.fees?.length)await insertFees(q,k,cid,snap.fees)
    if(accepted.has('assets')&&snap.stock)await insertStock(q,k,cid,snap.stock)
    await save(q,k,d)
@@ -206,7 +209,7 @@ export function pgStore(connectionString){
    requireOk(at.length===2&&Number.isSafeInteger(Number(at[0])))
    const k=keyOf(uid),fees=await q('select * from ema_fees where k=$1 and (c,ref)>($2,$3) order by c,ref limit $4',[k,Number(at[0]),at[1],limit]),last=fees.rows.at(-1)
    const stock=from?{rows:[]}:await q('select * from ema_stock where k=$1',[k])
-   return {fees:fees.rows.map(f=>({character:f.c,...feeOf(f)})),next:fees.rowCount===limit?last.c+'|'+last.ref:null,stock:stock.rows.map(s=>[s.c,s.type,Number(s.location),Number(s.quantity)])}
+   return {fees:fees.rows.map(f=>({character:f.c,...feeOf(f)})),next:fees.rowCount===limit?last.c+'|'+last.ref:null,stock:stock.rows.map(s=>[s.c,...stockOf(s)])}
   }),
   async forget(uid,c){
    // The previous copy goes first: a failure keeps the link and can be repeated.
@@ -299,7 +302,7 @@ export function pgStore(connectionString){
       c.rows=lines.rows.filter(x=>x.c===c.id).map(rowOf)
       c.fees=fees.rows.filter(f=>f.c===c.id).map(feeOf)
       const own=clients.rows.find(x=>x.c===c.id);if(own)c.clients=open('clients/'+k,own.value).list
-      c.stock=stock.rows.filter(x=>x.c===c.id).map(x=>[x.type,Number(x.location),Number(x.quantity)])
+      c.stock=stock.rows.filter(x=>x.c===c.id).map(stockOf)
      }
      const path='v2/'+k+'.bin',value=seal(path,pack(d))
      if(items.length&&size+value.length>2500000)break

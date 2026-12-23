@@ -114,5 +114,14 @@ Cette section remplace les paragraphes Web antérieurs lorsqu’ils diffèrent.
 - Messages : liste vide expliquée, compteur limité aux personnages choisis, frais absents signalés seulement pour un personnage qui a vendu.
 - Couleurs communes dans web/app.css : --buy, --sell, --fee.
 
+### Lot 3 du 23 décembre 2026
+- Import : progression par personnage sous le bouton (en attente, en cours, terminé, déjà à jour, incomplet, échec, autorisation à renouveler, pause CCP). Le serveur répond une fois par personnage : aucun pourcentage inventé. Menus, filtres et listes restent utilisables, les actions qui modifient des données attendent la fin. Les nouvelles données s’affichent à la fin.
+- Messages en haut de la page, fermables, jamais au-dessus d’un tableau. Une réussite disparaît après 8 secondes, une erreur reste.
+- Ordres en cours et Tous les ordres : dernier import et comptes concernés, par exemple 2/3. Un compte compte si tous ses personnages ont été lus dans l’heure précédant le dernier import. Tous les ordres affiche aussi la date de l’ordre le plus ancien parmi les ordres filtrés.
+- Ordres en cours : colonne Temps restant, date d’émission plus durée, jours entiers puis heures.
+- Lien client et ordre : une transaction passée dans les 5 secondes suivant la pose ou le changement de prix, au même prix ou à un meilleur prix, est rattachée en premier. Une version de règle (linkVersion) provoque un seul recalcul de tous les ordres. Quantité identifiée affichée si elle est partielle, raison donnée sur « Non déterminé ».
+- Stocks : écran propre. Total, un bloc par catégorie EVE, quatre filtres multiples (catégorie, groupe, méta-groupe, nom), tableau triable. Valeur = prix moyen CCP (ESI /markets/prices), estimation du jour. Un objet sans prix affiche un tiret et reste hors des totaux. Les copies de plans ont leur ligne et ne sont jamais valorisées. Colonne ema_stock.copies ajoutée sans toucher aux données existantes.
+- Catalogue web : groupes et méta-groupes ajoutés, noms en anglais.
+
 ### Limites
 Les transactions que CCP ne fournit plus restent sans client. Le gain net est un flux de trésorerie : un stock acheté et non vendu compte comme une dépense. Le réglage de l’import automatique ne figure pas dans la sauvegarde : une restauration revient à un import quotidien. Les connexions sont comptées à partir de la mise en ligne de ce menu : les précédentes n’étaient pas enregistrées. Une réinitialisation ne modifie ni les sauvegardes déjà téléchargées ni les anciennes copies Blob. La limitation des requêtes est propre à chaque instance du serveur. Les structures de joueurs gardent leur numéro : leur nom exige un droit CCP supplémentaire. Le journal CCP couvre 30 jours. Après passage à PostgreSQL, un retour à Blob perdrait les nouveautés. Les anciennes copies Blob sont conservées jusqu’à la suppression du compte ou une décision de Patrick. Les traductions n’ont pas été relues par des natifs.

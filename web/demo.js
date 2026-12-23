@@ -28,7 +28,7 @@ window.emaDemo=(()=>{
     if(!buy)fees.push({character:row.character,ref:String(9500+i),date,kind:'transaction_tax',amount:-price*total*0.034})
    }
   }
-  data={accounts:profileOf(people),rows,fees,clients:people.flatMap(p=>buyers.map((x,n)=>[p[2],n,...x])),stock:people.map((p,i)=>[p[2],items[i][0],places[i],items[i][2]])}
+  data={accounts:profileOf(people),rows,fees,clients:people.flatMap(p=>buyers.map((x,n)=>[p[2],n,...x])),stock:people.flatMap((p,i)=>items.map(([type,,total],n)=>[p[2],type,places[(i+n)%4],Math.ceil(total*(i+1)/5)]).filter((x,n)=>(n+i)%3).concat([[p[2],995,places[i],2+i,1+i],[p[2],[519,2048,3057,17887][i],places[i],3]]))}
   example=true
  }
  function ingest(entries){
@@ -75,6 +75,7 @@ window.emaDemo=(()=>{
   if(action==='orders')return {rows:data.rows.map(r=>({...r})),next:null,version:''}
   if(action==='extras')return {fees:data.fees,stock:data.stock,next:null}
   if(action==='clients')return {clients:data.clients,next:null}
+  if(action==='prices')return {prices:Object.fromEntries([...items,[519,1150000],[2048,620000]].map(([type,price])=>[type,price]))}
   if(action==='names')return {names:Object.fromEntries(params.ids.filter(i=>names[i]).map(i=>[i,names[i]]))}
   throw Error('Connexion impossible')
  }

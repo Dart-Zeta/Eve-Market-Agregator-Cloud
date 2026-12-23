@@ -17,7 +17,7 @@ h3{margin:0}button.secondary{color:#bdeafa;background:#13243a}button:disabled{op
 .row{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
 .row button{width:auto;padding:6px 12px}.row select{margin:5px 0;max-width:100%}
 .pilot{background:#0b1524;padding:16px;border-radius:12px;margin:14px 0}
-.pilot p{margin:6px 0;font-size:14px}.pilot b{color:#97eaff}#status{position:sticky;bottom:10px;background:#101b2c}
+.pilot p{margin:6px 0;font-size:14px}.pilot b{color:#97eaff}
 @media(max-width:740px){main{grid-template-columns:1fr;margin-top:0}aside{min-height:0;background:#102441}header label{width:100%}}
 body.connected header,body.connected main{max-width:none;padding:18px clamp(8px,1.6vw,32px)}
 body.connected main{display:block;margin:0 auto}
@@ -35,29 +35,29 @@ body.connected main{display:block;margin:0 auto}
 #profile #sync{background:#80e1f9;color:#051b25}
 #profile .pilot button,#profile article>button{margin-top:12px}
 #profile article{margin-top:0}
-#filters{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin:17px 0 10px}
-#filters>*{margin:0;min-width:0;font-size:13px;position:relative}
-#filters select,#filters>label>input,#profile #filters .choice{width:100%;display:block;margin:5px 0 0;height:41px;font-size:14px}
-#book .sub,#orderWarning{font-size:13px;color:#a8bed6}
-#orderWarning{color:#ffd696;margin:0 0 10px}
+.filters{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin:17px 0 10px}
+.filters>*{margin:0;min-width:0;font-size:13px;position:relative}
+.filters select,.filters>label>input,#profile .filters .choice{width:100%;display:block;margin:5px 0 0;height:41px;font-size:14px}
+#profile .sub,.warning{font-size:13px;color:#a8bed6}
+.warning{color:#ffd696;margin:0 0 10px}
 .gridWrap{overflow:auto;max-height:62vh;border:1px solid #2c4058;border-radius:10px;background:#0b1524}
-:is(#orders,#feeTypes,#feeRows,#autoAccounts){width:100%;border-spacing:0;font-size:14px;font-variant-numeric:tabular-nums;line-height:1.35;text-align:left;overflow-wrap:normal}
-:is(#orders,#feeTypes,#feeRows,#autoAccounts) th{position:sticky;top:0;background:#192a40;color:#adbed4;z-index:1}
-:is(#orders,#feeTypes,#feeRows,#autoAccounts) th button{background:none;color:inherit;border:0;text-align:inherit;padding:5px 10px;white-space:nowrap;min-width:100%;font-size:12px}
-:is(#orders,#feeTypes,#feeRows,#autoAccounts) th[aria-sort] button{color:#90e6ff}
-:is(#orders,#feeTypes,#feeRows,#autoAccounts) td{padding:11px 10px;border-top:1px solid #203249}
-:is(#orders,#feeTypes,#feeRows,#autoAccounts) tr:hover td{background:#12283c}
-:is(#orders,#feeTypes,#feeRows,#autoAccounts) .num{text-align:right;white-space:nowrap}
+:is(#orders,#assetRows,#feeTypes,#feeRows,#autoAccounts){width:100%;border-spacing:0;font-size:14px;font-variant-numeric:tabular-nums;line-height:1.35;text-align:left;overflow-wrap:normal}
+:is(#orders,#assetRows,#feeTypes,#feeRows,#autoAccounts) th{position:sticky;top:0;background:#192a40;color:#adbed4;z-index:1}
+:is(#orders,#assetRows,#feeTypes,#feeRows,#autoAccounts) th button{background:none;color:inherit;border:0;text-align:inherit;padding:5px 10px;white-space:nowrap;min-width:100%;font-size:12px}
+:is(#orders,#assetRows,#feeTypes,#feeRows,#autoAccounts) th[aria-sort] button{color:#90e6ff}
+:is(#orders,#assetRows,#feeTypes,#feeRows,#autoAccounts) td{padding:11px 10px;border-top:1px solid #203249}
+:is(#orders,#assetRows,#feeTypes,#feeRows,#autoAccounts) tr:hover td{background:#12283c}
+:is(#orders,#assetRows,#feeTypes,#feeRows,#autoAccounts) .num{text-align:right;white-space:nowrap}
 #orders td:first-child,#orders td:nth-child(2){white-space:nowrap}
 #orders td:nth-child(3){min-width:130px;font-weight:600}
 #orders td:nth-child(4){min-width:90px}#orders td:nth-child(5){min-width:120px}
 #orders td:nth-child(5){max-width:460px;color:#c3d2e3;font-size:13px}
-:is(#orders,#feeTypes,#feeRows,#autoAccounts) td span{display:block;font-size:12px;margin-top:3px;font-weight:400;color:#8da6c1}
-:is(#orders,#feeTypes,#feeRows,#autoAccounts) td.buy{color:var(--buy)}:is(#orders,#feeTypes,#feeRows,#autoAccounts) td.sell{color:var(--sell)}
-#empty{text-align:center;padding:32px}
-#pager{margin-top:14px;font-size:14px}
-#status:empty{display:none}
-@media(max-width:560px){body.connected main{padding:8px}#scopeLeft{flex-basis:100%}#scopeLeft select{max-width:100%;width:100%}#filters{gap:8px;grid-template-columns:1fr 1fr}#profile .row{justify-content:flex-start}#profile #pager{justify-content:space-between}}
+:is(#orders,#assetRows,#feeTypes,#feeRows,#autoAccounts) td span{display:block;font-size:12px;margin-top:3px;font-weight:400;color:#8da6c1}
+:is(#orders,#assetRows,#feeTypes,#feeRows,#autoAccounts) td.buy{color:var(--buy)}:is(#orders,#assetRows,#feeTypes,#feeRows,#autoAccounts) td.sell{color:var(--sell)}
+.empty{text-align:center;padding:32px}
+.pager{margin-top:14px;font-size:14px}
+#statusBox:has(#status:empty){display:none}
+@media(max-width:560px){body.connected main{padding:8px}#scopeLeft{flex-basis:100%}#scopeLeft select{max-width:100%;width:100%}.filters{gap:8px;grid-template-columns:1fr 1fr}#profile .row{justify-content:flex-start}#profile .pager{justify-content:space-between}}
 
 .danger{background:#3a1a1c!important;border-color:#a3504c!important;color:#ffc9bf!important}
 #totals{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;margin:14px 0 0}
@@ -70,11 +70,11 @@ dialog{max-width:min(620px,94vw);border:1px solid #405371;border-radius:14px;bac
 dialog::backdrop{background:#04080fcc}#dialogText{white-space:pre-line;margin-top:0;color:#dbe7f5}
 dialog .row{justify-content:flex-end;margin-top:18px}
 @media(max-width:560px){
- :is(#orders,#feeTypes,#feeRows,#autoAccounts),:is(#orders,#feeTypes,#feeRows,#autoAccounts) tbody,:is(#orders,#feeTypes,#feeRows,#autoAccounts) tr,:is(#orders,#feeTypes,#feeRows,#autoAccounts) td{display:block}:is(#orders,#feeTypes,#feeRows,#autoAccounts) thead{position:absolute;left:-9999px}
- :is(#orders,#feeTypes,#feeRows,#autoAccounts) tr{border-top:1px solid #2c4058;padding:8px 10px}
- :is(#orders,#feeTypes,#feeRows,#autoAccounts) td{display:grid;grid-template-columns:38% 1fr;gap:8px;border:0;padding:4px 0;max-width:none!important;min-width:0!important;text-align:left!important;white-space:normal!important;overflow-wrap:anywhere}
- :is(#orders,#feeTypes,#feeRows,#autoAccounts) td:before{content:attr(data-label);color:#8da6c1;font-size:12px;font-weight:400}
- :is(#orders,#feeTypes,#feeRows,#autoAccounts) td span{grid-column:2;margin:0}
+ :is(#orders,#assetRows,#feeTypes,#feeRows,#autoAccounts),:is(#orders,#assetRows,#feeTypes,#feeRows,#autoAccounts) tbody,:is(#orders,#assetRows,#feeTypes,#feeRows,#autoAccounts) tr,:is(#orders,#assetRows,#feeTypes,#feeRows,#autoAccounts) td{display:block}:is(#orders,#assetRows,#feeTypes,#feeRows,#autoAccounts) thead{position:absolute;left:-9999px}
+ :is(#orders,#assetRows,#feeTypes,#feeRows,#autoAccounts) tr{border-top:1px solid #2c4058;padding:8px 10px}
+ :is(#orders,#assetRows,#feeTypes,#feeRows,#autoAccounts) td{display:grid;grid-template-columns:38% 1fr;gap:8px;border:0;padding:4px 0;max-width:none!important;min-width:0!important;text-align:left!important;white-space:normal!important;overflow-wrap:anywhere}
+ :is(#orders,#assetRows,#feeTypes,#feeRows,#autoAccounts) td:before{content:attr(data-label);color:#8da6c1;font-size:12px;font-weight:400}
+ :is(#orders,#assetRows,#feeTypes,#feeRows,#autoAccounts) td span{grid-column:2;margin:0}
 }
 #adminMain{display:block}#adminMain #tools{justify-content:flex-start;margin-top:18px}#adminMain #tools button{padding:10px 16px}#events{margin-top:24px}
 .connected #scopeLeft{justify-content:flex-start}
@@ -89,8 +89,15 @@ dialog .row{justify-content:flex-end;margin-top:18px}
 .menu button:hover,.menu a:hover{background:#13243a!important}
 #profile .menu [aria-current],.menu [aria-current]{background:#18374a;border-color:#42758e;color:#a0edff}
 .menu :focus-visible{outline:2px solid #7de0fc;outline-offset:2px}
-.connected .shell:not([hidden])~#status{margin:0;padding:12px clamp(12px,2.1vw,30px);border-radius:0 0 18px 18px}
-.connected .shell:not([hidden])~#status:not(:empty){border-top:1px solid #28384d}
+#statusBox{display:flex;align-items:center;justify-content:space-between;gap:14px;margin:0 0 14px;padding:10px 16px;border:1px solid #42758e;border-radius:10px;background:#13243a}
+#statusBox p{margin:0;min-width:0}#statusBox #statusClose{width:auto;flex:none;margin:0;padding:5px 12px;font-size:13px;background:#101b2c;color:#bdeafa}
+.connected section:has(>.shell:not([hidden]))>#statusBox{margin:12px clamp(12px,2.1vw,30px)}
+.manage #statusBox{position:sticky;top:10px;z-index:7}
+/* Import progress */
+#jobs{margin:0 0 14px;padding:14px 18px;border:1px solid #42758e;border-radius:12px;background:#0b1525}
+#jobs progress{display:block;width:100%;height:8px;margin:10px 0;accent-color:#7de0fc}#jobsHint{margin:8px 0 0;font-size:13px}
+#jobsList{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:4px 26px;max-height:220px;overflow:auto;font-size:14px}
+#jobsList li{display:flex;flex-wrap:wrap;gap:2px 10px;padding:3px 0}#jobsList .wait{opacity:.65}#jobsList .run span{color:#90e6ff}#jobsList :is(.updated,.current) span{color:var(--sell)}#jobsList :is(.partial,.pause) span{color:#ffd696}#jobsList :is(.failed,.revoked) span{color:#ffb6a7}
 #players article:first-child{margin-top:0;border-top:0}
 #players .facts{display:flex;flex-wrap:wrap;gap:4px 26px;margin:6px 0 0;font-size:14px}#players .facts b{color:#edf6ff}
 #players button{width:auto;margin:0;padding:7px 12px;font-size:14px}
@@ -121,8 +128,18 @@ body.connected footer{max-width:none;padding:10px clamp(8px,1.6vw,32px) 30px}
 #counters div{flex:1 1 auto;display:flex;align-items:baseline;justify-content:space-between;gap:0 10px;padding:7px 14px;border:1px solid #2e435e;border-radius:8px;background:#0b1525}
 #counters span{font-size:12px;color:#a8bed6}#counters b{font-size:16px;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
 #counters .buy b,#remaining .buy,.pilot p .buy{color:var(--buy)}#counters .sell b,#remaining .sell,.pilot p .sell{color:var(--sell)}
+/* Stocks */
+#assetBlocks{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:10px;margin:14px 0 0}
+@media(max-width:600px){#assetBlocks{grid-template-columns:1fr 1fr}#assetBlocks .all{grid-column:1/-1}}
+#assetBlocks div{padding:10px 14px;border:1px solid #2e435e;border-radius:10px;background:#121b2a}
+#assetBlocks .all{background:#142433;border-color:#42758e}#assetBlocks .none{opacity:.5}
+#assetBlocks span{display:block;font-size:12px;color:#a8bed6}#assetBlocks span:first-child{font-size:13px;font-weight:600;color:#dbe7f5}
+#assetBlocks b{display:block;font-size:18px;font-weight:600;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}#assetBlocks b small{margin-left:5px;font:11px "Segoe UI",Arial,sans-serif;letter-spacing:0;color:#8da6c1}
+#assetRows td.item{min-width:150px;font-weight:600}#assetRows td.place{color:#c3d2e3;font-size:13px}
+.notes{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 26px}.notes p{margin:0}.notes .link,#profile td .link{min-height:0;font-size:inherit}
+#profile .link.quiet{color:#a8bed6!important;text-decoration-style:dotted}
 /* Multiple selection */
-#profile #filters .choice{padding:9px 30px 9px 12px;background:#0e1726;color:#eff8ff;font-weight:400;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#profile .filters .choice{padding:9px 30px 9px 12px;background:#0e1726;color:#eff8ff;font-weight:400;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .field:after{content:"";position:absolute;right:13px;top:43px;width:7px;height:7px;border:solid #adbed4;border-width:0 2px 2px 0;transform:rotate(45deg);pointer-events:none}
 .panel{position:absolute;z-index:6;top:calc(100% + 6px);left:0;width:min(340px,92vw);padding:12px;border:1px solid #42758e;border-radius:10px;background:#101b2c;box-shadow:0 14px 34px #04080fcc}
 .panel.left{left:auto;right:0}
@@ -131,9 +148,9 @@ body.connected footer{max-width:none;padding:10px clamp(8px,1.6vw,32px) 30px}
 .ticks{max-height:300px;overflow:auto}
 .ticks label{display:flex;align-items:center;gap:10px;margin:0;padding:6px 4px;border-radius:6px;color:#dbe7f5;font-size:14px;cursor:pointer}.ticks label:hover{background:#18374a}
 .ticks input{width:17px;height:17px;margin:0;flex:none;accent-color:#7de0fc}
-#orders td{padding:10px 7px}#orders th button{padding:5px 7px}#orders td.client{min-width:112px}#profile #orders td .link{min-height:0;font-size:14px;text-align:left}
-#profile #empty button{width:auto;display:inline-block;padding:8px 16px;background:#13243a;color:#bdeafa}
-@media(max-width:560px){#counters div{flex-basis:28%;padding:6px 9px}#filters{position:relative}.field{position:static!important}.field:after{display:none}.panel,.panel.left{left:0;right:0;top:auto;width:auto;margin-top:6px}}
+#orders td{padding:10px 7px}#orders th button{padding:5px 7px;white-space:normal}#orders td.client{min-width:112px}#profile #orders td .link{min-height:0;font-size:14px;text-align:left}
+#profile .empty button{width:auto;display:inline-block;padding:8px 16px;background:#13243a;color:#bdeafa}
+@media(max-width:560px){#counters div{flex-basis:28%;padding:6px 9px}.filters{position:relative}.field{position:static!important}.field:after{display:none}.panel,.panel.left{left:0;right:0;top:auto;width:auto;margin-top:6px}}
 /* Demonstration: nothing to sign in, import or manage */
 .demo #logout,.demo #sync,.demo #goAccounts,.demo #privacy,.demo #retry{display:none!important}
 #preview{font-size:13px;color:#fecf82;background:#342b20;padding:5px 12px;border-radius:20px}#preview:empty{display:none}

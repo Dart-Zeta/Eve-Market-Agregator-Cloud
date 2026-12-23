@@ -10,12 +10,15 @@ async function api(action,params={}){
  throw Error(r.status===403?'Accès réservé à l’administrateur.':'Connexion impossible',{cause:d.error||r.status})
 }
 async function run(fn){
- document.querySelector('section').inert=true
+ document.querySelector('section').inert=true;clearTimeout(fading)
  $('status').className='';$('status').textContent=t('En cours…')
  try{$('status').textContent=await fn()||''}
  catch(e){$('status').className='error';$('status').textContent=t(e.message)+(e.cause?' ['+e.cause+']':'')}
  document.querySelector('section').inert=false
+ if(!$('status').className)fading=setTimeout(()=>{$('status').textContent=''},8000)
 }
+let fading
+$('statusClose').onclick=()=>{$('status').textContent='';$('status').className=''}
 function confirmReset(text){
  const box=$('dialog')
  $('dialogText').textContent=text;$('dialogCancel').textContent=t('Annuler');$('dialogOk').textContent=t('Réinitialiser l’historique')

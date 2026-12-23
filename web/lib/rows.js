@@ -1,4 +1,4 @@
-import {number,carry,link} from './clients.js'
+import {number,carry,link,linkVersion} from './clients.js'
 // What an administrator can erase: executions, closed orders and fees. Open orders, assets and balances stay.
 export const past=['closed','trades']
 export function forgetHistory(d){
@@ -14,7 +14,7 @@ export function forgetHistory(d){
  d.reset=at
 }
 // Merge rules shared by both storage engines.
-// c.rows: open, closed and trades. c.fees: market fees and taxes. c.stock: [type, location, quantity]. c.clients: see clients.js.
+// c.rows: open, closed and trades. c.fees: market fees and taxes. c.stock: [type, location, quantity, blueprint copies among them]. c.clients: see clients.js.
 export function mergeMeta(c,snap){
  // A slower request never replaces a more recent reading of the same route.
  const newer=route=>(c.esi?.[route]?.at||0)<=snap.started
@@ -24,7 +24,7 @@ export function mergeMeta(c,snap){
  if(snap.pause)c.esi.pause=snap.pause
  if(accepted.has('wallet')&&snap.balance!==undefined)c.balance=snap.balance
  c.counts={assets:null,buy:null,sell:null,...c.counts}
- if(accepted.has('assets')&&snap.stock)c.counts.assets=snap.assets
+ if(accepted.has('assets')&&snap.stock)c.counts.assets=snap.stock.reduce((n,[,,quantity,copies=0])=>n+(quantity>copies)+(copies>0),0)
  if(accepted.has('orders')&&snap.open)Object.assign(c.counts,{buy:snap.open.filter(r=>r.buy).length,sell:snap.open.filter(r=>!r.buy).length})
  c.failures=snap.failures
  c.status=snap.failures.length?'partial':''
@@ -39,7 +39,8 @@ export function mergeRows(c,snap,accepted){
  if(replaceOpen)for(const r of before)if(r.mode==='open'&&!still.has(r.ref)&&!rows.has('closed'+r.ref))rows.set('closed'+r.ref,{...r,mode:'closed',state:'unknown'})
  const incoming=[...carry(before,[...(replaceOpen?snap.open:[]),...(snap.closed||[])]),...numbered(c,snap.trades||[],snap.people)]
  for(const r of incoming)rows.set(r.mode+r.ref,{...r,character:c.id})
- relink(rows,incoming)
+ relink(rows,c.linked===linkVersion?incoming:null)
+ c.linked=linkVersion
  c.rows=[...rows.values()]
  if(snap.fees?.length){
   const fees=new Map((c.fees||[]).map(f=>[f.ref,f]))
@@ -54,8 +55,8 @@ export function numbered(c,trades,people){
  if(list.length)c.clients=list
  return out
 }
-// Only the items of the lines just received can change.
+// Only the items of the lines just received can change. Without them, every order is linked again.
 export function relink(rows,incoming){
- const types=new Set(incoming.map(r=>r.type))
- for(const r of link([...rows.values()].filter(r=>types.has(r.type))))rows.set(r.mode+r.ref,r)
+ const types=incoming&&new Set(incoming.map(r=>r.type))
+ for(const r of link([...rows.values()].filter(r=>!types||types.has(r.type))))rows.set(r.mode+r.ref,r)
 }

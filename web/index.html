@@ -6,6 +6,7 @@
 <small data-i="Lecture seule"></small>
 <p><span data-i="Stocks"></span> · <span data-i="Achats"></span> · <span data-i="Ventes"></span> · <span data-i="Portefeuille"></span></p></aside>
 <section>
+<div id="statusBox"><p role="status" id="status"></p><button class="secondary" id="statusClose" data-i="Fermer"></button></div>
 <button id="retry" data-i="Réessayer" hidden></button>
 <div id="login" hidden><h2 data-i="Comptes EVE"></h2><button id="sso" data-i="Connexion avec EVE Online"></button><p><a href="/demo.html" data-i="Exemple"></a></p></div>
 <div id="profile" class="shell" hidden>
@@ -24,10 +25,11 @@
 <div class="row" id="scopeLeft"><select id="accounts"></select><select id="characters"></select></div>
 <button id="sync" data-i="Import des données"></button>
 </div>
+<div id="jobs" hidden><div class="row"><b id="jobsTitle" aria-live="polite"></b><button class="secondary" id="jobsClose" data-i="Fermer"></button></div><progress id="jobsBar" aria-labelledby="jobsTitle"></progress><ul id="jobsList"></ul><p id="jobsHint" data-i="Gardez cette page ouverte jusqu’à la fin. Vous pouvez changer d’écran dans EMA."></p></div>
 <div id="book">
  <div id="totals"></div>
  <div id="counters" aria-live="polite"></div>
- <div id="filters">
+ <div id="filters" class="filters">
   <label><span data-i="Sens"></span><select id="side">
    <option value="" data-i="Achats et ventes"></option><option value="buy" data-i="Achats"></option><option value="sell" data-i="Ventes"></option>
   </select></label>
@@ -43,20 +45,34 @@
   <div class="field"><span data-i="Type d’objet" id="itemTypeName"></span><button type="button" class="choice" id="itemType" aria-expanded="false" aria-labelledby="itemTypeName itemType"></button><div class="panel" id="itemTypePanel" role="group" aria-labelledby="itemTypeName" hidden></div></div>
   <label><span data-i="Rechercher"></span><input id="find" type="search" autocomplete="off"></label>
  </div>
- <div class="row sub"><p id="basis"></p><p id="remaining"></p><b id="matches" aria-live="polite"></b><button class="secondary" id="reset" data-i="Réinitialiser"></button></div>
- <p id="orderWarning" role="status" hidden></p>
+ <div class="row sub"><div class="notes"><p id="basis"></p><p id="oldest"></p><p id="lastImport"></p></div><p id="remaining"></p><b id="matches" aria-live="polite"></b><button class="secondary" id="reset" data-i="Réinitialiser les filtres"></button></div>
+ <p id="orderWarning" class="warning" role="status" hidden></p>
  <div class="gridWrap" tabindex="0">
   <table id="orders">
    <thead><tr id="columns"></tr></thead>
    <tbody id="lines"></tbody>
   </table>
-  <div id="empty" hidden></div>
+  <div id="empty" class="empty" hidden></div>
  </div>
- <div class="row" id="pager">
+ <div class="row pager" id="pager">
   <button class="secondary" id="prev" data-i="Précédent"></button>
   <span id="pageNo"></span>
   <button class="secondary" id="next" data-i="Suivant"></button>
  </div>
+</div>
+
+<div id="assets" hidden>
+ <div id="assetBlocks"></div>
+ <div class="filters">
+  <div class="field"><span data-i="Catégorie" id="assetCategoryName"></span><button type="button" class="choice" id="assetCategory" aria-expanded="false" aria-labelledby="assetCategoryName assetCategory"></button><div class="panel" id="assetCategoryPanel" role="group" aria-labelledby="assetCategoryName" hidden></div></div>
+  <div class="field"><span data-i="Type d’objet" id="assetGroupName"></span><button type="button" class="choice" id="assetGroup" aria-expanded="false" aria-labelledby="assetGroupName assetGroup"></button><div class="panel" id="assetGroupPanel" role="group" aria-labelledby="assetGroupName" hidden></div></div>
+  <div class="field"><span data-i="Méta-groupe" id="assetMetaName"></span><button type="button" class="choice" id="assetMeta" aria-expanded="false" aria-labelledby="assetMetaName assetMeta"></button><div class="panel" id="assetMetaPanel" role="group" aria-labelledby="assetMetaName" hidden></div></div>
+  <div class="field"><span data-i="Nom de l’objet" id="assetNameName"></span><button type="button" class="choice" id="assetName" aria-expanded="false" aria-labelledby="assetNameName assetName"></button><div class="panel" id="assetNamePanel" role="group" aria-labelledby="assetNameName" hidden></div></div>
+ </div>
+ <div class="row sub"><div class="notes"><p id="assetBasis"></p><p id="assetDate"></p></div><button class="secondary" id="assetReset" data-i="Réinitialiser les filtres"></button></div>
+ <p id="assetWarning" class="warning" role="status" hidden></p>
+ <div class="gridWrap" tabindex="0"><table id="assetRows"><thead><tr></tr></thead><tbody></tbody></table><div id="assetEmpty" class="empty" hidden></div></div>
+ <div class="row pager" id="assetPager"><button class="secondary" id="assetPrev" data-i="Précédent"></button><span id="assetNo"></span><button class="secondary" id="assetNext" data-i="Suivant"></button></div>
 </div>
 
 <div id="management" hidden>
@@ -68,7 +84,7 @@
 <button class="secondary" id="logoutAll" data-i="Déconnecter tous les appareils"></button><button class="danger" id="remove" data-i="Supprimer mon compte"></button></div></article>
 </div>
 </div>
-</div><p role="status" id="status"></p></section></main>
+</div></section></main>
 <footer><button class="link" id="privacy" data-i="Confidentialité"></button>
 <p lang="en">EVE Online and the EVE logo are the registered trademarks of CCP hf. All rights are reserved worldwide. EMA Cloud is an independent project. CCP hf. does not endorse it, is not affiliated with it and is not responsible for its content or functioning.</p></footer>
 <dialog id="dialog"><form method="dialog"><p id="dialogText"></p><input id="dialogInput" maxlength="40" autocomplete="off" aria-labelledby="dialogText"><div class="row"><button id="dialogCancel" class="secondary" value="" formnovalidate></button><button id="dialogOk" value="ok"></button></div></form></dialog>

@@ -79,6 +79,44 @@ Non calculable avec ce filtre : les frais ne sont pas liés à un objet.|Not ava
 Tous objets et lieux|All items and places|Все предметы и места|所有物品和地点|Todos os itens e locais|Tutti gli oggetti e i luoghi|Alle Gegenstände und Orte|Todos los objetos y lugares
 Frais disponibles depuis le|Fees available since|Сборы доступны с|费用数据起始日期|Taxas disponíveis desde|Commissioni disponibili dal|Gebühren verfügbar seit|Comisiones disponibles desde el
 Frais absents pour|Fees missing for|Нет данных о сборах для|缺少费用数据：|Taxas em falta para|Commissioni mancanti per|Gebühren fehlen für|Faltan comisiones de
+Réinitialiser les filtres|Reset filters|Сбросить фильтры|重置筛选|Limpar filtros|Azzera filtri|Filter zurücksetzen|Restablecer filtros
+En attente|Waiting|Ожидание|等待中|A aguardar|In attesa|Wartet|En espera
+Import en cours|Importing|Импорт|正在导入|A importar|Importazione in corso|Wird importiert|Importando
+Terminé|Done|Готово|已完成|Concluído|Completato|Fertig|Terminado
+Déjà à jour|Already up to date|Уже актуально|已是最新|Já atualizado|Già aggiornato|Bereits aktuell|Ya actualizado
+Incomplet|Incomplete|Неполно|不完整|Incompleto|Incompleto|Unvollständig|Incompleto
+Échec|Failed|Ошибка|失败|Falhou|Non riuscito|Fehlgeschlagen|Error
+Non importé : CCP demande une pause.|Not imported: CCP asks for a pause.|Не импортировано: CCP просит паузу.|未导入：CCP 要求暂停。|Não importado: a CCP pede uma pausa.|Non importato: CCP chiede una pausa.|Nicht importiert: CCP verlangt eine Pause.|No importado: CCP pide una pausa.
+Import terminé, à vérifier.|Import finished, please check.|Импорт завершён, проверьте.|导入完成，请检查。|Importação concluída, a verificar.|Importazione terminata, da verificare.|Import beendet, bitte prüfen.|Importación terminada, revísela.
+Gardez cette page ouverte jusqu’à la fin. Vous pouvez changer d’écran dans EMA.|Keep this page open until the end. You can switch screens in EMA.|Не закрывайте страницу до конца. Экраны EMA можно переключать.|请在完成前保持此页面打开。您可以在 EMA 中切换界面。|Mantenha esta página aberta até ao fim. Pode mudar de ecrã no EMA.|Tenga aperta questa pagina fino alla fine. Può cambiare schermata in EMA.|Lassen Sie diese Seite bis zum Ende geöffnet. Sie können in EMA den Bildschirm wechseln.|Mantenga esta página abierta hasta el final. Puede cambiar de pantalla en EMA.
+Aucun import|No import|Импорта не было|尚未导入|Nenhuma importação|Nessuna importazione|Kein Import|Ninguna importación
+comptes|accounts|аккаунтов|个账户|contas|account|Accounts|cuentas
+Ordre le plus ancien|Oldest order|Самый старый ордер|最早的订单|Ordem mais antiga|Ordine più vecchio|Ältester Auftrag|Orden más antigua
+Temps restant|Time left|Осталось|剩余时间|Tempo restante|Tempo rimanente|Restzeit|Tiempo restante
+Transactions disponibles depuis le|Transactions available since|Сделки доступны с|成交记录起始时间|Transações disponíveis desde|Transazioni disponibili dal|Transaktionen verfügbar seit|Transacciones disponibles desde el
+Cet ordre est plus ancien.|This order is older.|Этот ордер старше.|此订单更早。|Esta ordem é mais antiga.|Questo ordine è più vecchio.|Dieser Auftrag ist älter.|Esta orden es más antigua.
+Aucune transaction enregistrée ne correspond à cet ordre.|No recorded transaction matches this order.|Ни одна сохранённая сделка не соответствует этому ордеру.|没有已保存的成交记录与此订单匹配。|Nenhuma transação registada corresponde a esta ordem.|Nessuna transazione registrata corrisponde a questo ordine.|Keine gespeicherte Transaktion passt zu diesem Auftrag.|Ninguna transacción registrada corresponde a esta orden.
+Quantité identifiée|Quantity identified|Определено|已识别数量|Quantidade identificada|Quantità identificata|Zugeordnete Menge|Cantidad identificada
+Types|Types|Типы|类型|Tipos|Tipi|Typen|Tipos
+Tous les types|All types|Все типы|所有类型|Todos os tipos|Tutti i tipi|Alle Typen|Todos los tipos
+Aucun type sélectionné|No type selected|Типы не выбраны|未选择类型|Nenhum tipo selecionado|Nessun tipo selezionato|Kein Typ ausgewählt|Ningún tipo seleccionado
+Méta-groupe|Meta group|Мета-группа|衍生组|Metagrupo|Metagruppo|Metagruppe|Metagrupo
+Méta-groupes|Meta groups|Мета-группы|衍生组|Metagrupos|Metagruppi|Metagruppen|Metagrupos
+Tous les méta-groupes|All meta groups|Все мета-группы|所有衍生组|Todos os metagrupos|Tutti i metagruppi|Alle Metagruppen|Todos los metagrupos
+Aucun méta-groupe sélectionné|No meta group selected|Мета-группы не выбраны|未选择衍生组|Nenhum metagrupo selecionado|Nessun metagruppo selezionato|Keine Metagruppe ausgewählt|Ningún metagrupo seleccionado
+Sans méta-groupe|No meta group|Без мета-группы|无衍生组|Sem metagrupo|Senza metagruppo|Ohne Metagruppe|Sin metagrupo
+Nom de l’objet|Item name|Название предмета|物品名称|Nome do item|Nome dell’oggetto|Name des Gegenstands|Nombre del objeto
+Objet|Item|Предмет|物品|Item|Oggetto|Gegenstand|Objeto
+Groupe|Group|Группа|组|Grupo|Gruppo|Gruppe|Grupo
+Valeur|Value|Стоимость|价值|Valor|Valore|Wert|Valor
+Total des assets|Total assets|Всего активов|资产总计|Total de ativos|Totale asset|Assets gesamt|Total de activos
+Lignes|Lines|Строки|行数|Linhas|Righe|Zeilen|Líneas
+Lignes sans prix|Lines without a price|Строки без цены|无价格的行|Linhas sem preço|Righe senza prezzo|Zeilen ohne Preis|Líneas sin precio
+Copies de plans, sans valeur|Blueprint copies, no value|Копии чертежей, без стоимости|蓝图拷贝，无估值|Cópias de projetos, sem valor|Copie di progetti, senza valore|Blaupausenkopien, ohne Wert|Copias de planos, sin valor
+Copie de plan|Blueprint copy|Копия чертежа|蓝图拷贝|Cópia de projeto|Copia di progetto|Blaupausenkopie|Copia de plano
+Valeur estimée au prix moyen de CCP|Value estimated at CCP’s average price|Оценка по средней цене CCP|按 CCP 平均价格估值|Valor estimado ao preço médio da CCP|Valore stimato al prezzo medio di CCP|Wert geschätzt zum CCP-Durchschnittspreis|Valor estimado al precio medio de CCP
+Prix CCP indisponibles pour le moment.|CCP prices are unavailable for now.|Цены CCP сейчас недоступны.|CCP 价格暂不可用。|Preços da CCP indisponíveis de momento.|Prezzi CCP al momento non disponibili.|CCP-Preise derzeit nicht verfügbar.|Precios de CCP no disponibles por ahora.
+Date de l’inventaire|Inventory date|Дата инвентаря|库存日期|Data do inventário|Data dell’inventario|Inventardatum|Fecha del inventario
 Client|Client|Контрагент|交易对象|Cliente|Cliente|Kunde|Cliente
 Clients|Clients|Контрагенты|交易对象|Clientes|Clienti|Kunden|Clientes
 Non déterminé|Not determined|Не определён|未确定|Não determinado|Non determinato|Nicht bestimmt|No determinado
@@ -135,7 +173,6 @@ Non configuré|Not configured|Не настроен|未配置|Não configurada|N
 En échec|Failed|Ошибка|失败|Falhou|Non riuscito|Fehlgeschlagen|Fallida
 Non traité, faute de temps|Not processed, out of time|Не обработан: не хватило времени|时间不足，未处理|Não processado por falta de tempo|Non elaborato per mancanza di tempo|Aus Zeitmangel nicht verarbeitet|No procesada por falta de tiempo
 Personnage transféré|Character transferred|Персонаж передан|角色已转移|Personagem transferida|Personaggio trasferito|Charakter übertragen|Personaje transferido
-Déjà à jour|Already up to date|Уже актуально|已是最新|Já atualizado|Già aggiornato|Bereits aktuell|Ya actualizada
 Joueur inactif depuis plus de 60 jours|Player inactive for more than 60 days|Игрок неактивен более 60 дней|玩家超过 60 天未活动|Jogador inativo há mais de 60 dias|Giocatore inattivo da più di 60 giorni|Spieler seit über 60 Tagen inaktiv|Jugador inactivo desde hace más de 60 días
 Pas encore traité|Not processed yet|Ещё не обработан|尚未处理|Ainda não processado|Non ancora elaborato|Noch nicht verarbeitet|Aún no procesada
 Compte|Account|Учётная запись|账户|Conta|Account|Konto|Cuenta

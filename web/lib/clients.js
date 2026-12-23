@@ -32,8 +32,10 @@ export function carry(before,orders){
  })
 }
 // CCP gives no link between a transaction and an order. It is deduced from item, side, place, price, dates and quantities.
+// An order can be filled the moment it is placed, at a better price than its own: the date then decides.
 // One possible order: certain. Otherwise the closest one, marked as estimated. Nothing fits: no client is written.
 // Returns the orders whose clients changed. clients: [position or null, quantity, estimated 0 or 1], largest first.
+export const linkVersion=2,instant=5000
 export function link(rows){
  const groups=new Map(),orders=new Map()
  const groupOf=r=>{const k=r.type+(r.buy?'b':'s');if(!groups.has(k))groups.set(k,{orders:[],trades:[]});return groups.get(k)}
@@ -58,9 +60,13 @@ export function link(rows){
    x[1]+=t.r.total;if(guess)x[2]=1
    o.got.set(n,x);o.left-=t.r.total
   }
+  // Time between a transaction and the moment the order was placed or its price changed, when the price allows it.
+  const gap=(o,t)=>Math.min(...o.steps.filter(s=>o.r.buy?t.r.price<=s[1]+0.005:t.r.price>=s[1]-0.005).map(s=>Math.abs(t.at-s[0])))
+  const placed=(o,t)=>gap(o,t)<=instant
   const rest=[]
   for(const t of g.trades){
-   const same=open.filter(o=>here(o,t)&&fits(o,t)),able=same.filter(o=>o.left>=t.r.total)
+   const near=open.filter(o=>here(o,t)&&o.left>=t.r.total&&placed(o,t)).sort((a,b)=>gap(a,t)-gap(b,t))
+   const same=near.length?near:open.filter(o=>here(o,t)&&fits(o,t)),able=same.filter(o=>o.left>=t.r.total)
    if(!able.length){for(const o of same)o.guess=true;rest.push(t);continue}
    if(able.length>1)for(const o of able)o.guess=true
    give(able[0],t)
@@ -68,7 +74,7 @@ export function link(rows){
   for(const t of rest){
    const able=open.filter(o=>o.left>=t.r.total)
    // A buy order with a range is filled in other stations.
-   const away=able.find(o=>o.r.range&&!here(o,t)&&fits(o,t))
+   const away=able.find(o=>o.r.range&&!here(o,t)&&(fits(o,t)||placed(o,t)))
    // Price changed between two imports: same place, before the last change, close price.
    const o=away||able.find(o=>here(o,t)&&t.at<o.last&&t.at>o.last-365*86400000&&Math.abs(o.r.price-t.r.price)<=o.r.price*0.1)
    if(o)give(o,t,true)

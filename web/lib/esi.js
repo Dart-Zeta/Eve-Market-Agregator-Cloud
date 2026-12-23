@@ -5,7 +5,7 @@ const agent={'User-Agent':'EMA-Cloud/1.0 ('+origin+')','X-Compatibility-Date':'2
 const routes=['wallet','orders','orders/history','wallet/transactions','wallet/journal','assets']
 const taxes=new Set(['brokers_fee','transaction_tax','market_provider_tax','market_security_tax'])
 // These routes keep more than before: a character read by an older version is read again once.
-const format={orders:2,'orders/history':3,'wallet/transactions':2,'wallet/journal':2}
+const format={orders:2,'orders/history':3,'wallet/transactions':2,'wallet/journal':2,assets:2}
 const knownOf=(c,route)=>{const k=c.esi?.[route];return format[route]&&k?.v!==format[route]?undefined:k}
 // CCP blocks the whole application, so every request of this instance waits.
 let pausedUntil=0
@@ -93,19 +93,20 @@ export async function download(c,access){
  if(got['orders/history'])snap.closed=got['orders/history'].filter(personal).map(order('closed'))
  if(got['wallet/transactions'])snap.trades=got['wallet/transactions'].filter(personal).map(x=>({mode:'trades',ref:String(x.transaction_id),date:x.date,buy:!!x.is_buy,type:x.type_id,location:x.location_id,total:x.quantity,left:0,price:x.unit_price,...(x.client_id?{who:x.client_id}:{})}))
  if(got['wallet/journal'])snap.fees=got['wallet/journal'].filter(x=>taxes.has(x.ref_type)&&Number.isFinite(x.amount)).map(x=>({ref:String(x.id),date:x.date,kind:x.ref_type,amount:x.amount,...(typeof x.description==='string'&&x.description?{note:x.description.slice(0,300)}:{})}))
- if(got.assets){snap.stock=stock(got.assets);snap.assets=got.assets.length}
+ if(got.assets){snap.stock=stock(got.assets)}
  return snap
 }
-// Items in containers and ships count at the place that holds the container.
+// Items in containers and ships count at the place that holds the container. Blueprint copies are counted apart: they have no market price.
 export function stock(items){
- const parent=new Map(items.map(x=>[x.item_id,x])),sum=new Map()
+ const parent=new Map(items.map(x=>[x.item_id,x])),sum=new Map(),copies=new Map()
  for(const x of items){
   let at=x
   for(let n=0;n<10&&parent.has(at.location_id);n++)at=parent.get(at.location_id)
   const k=x.type_id+':'+at.location_id
   sum.set(k,(sum.get(k)||0)+x.quantity)
+  if(x.is_blueprint_copy)copies.set(k,(copies.get(k)||0)+x.quantity)
  }
- return [...sum].map(([k,q])=>[...k.split(':').map(Number),q])
+ return [...sum].map(([k,q])=>[...k.split(':').map(Number),q,...(copies.has(k)?[copies.get(k)]:[])])
 }
 const names=new Map()
 // One unknown identifier makes CCP refuse the whole list, so split it to keep the others.
@@ -126,6 +127,20 @@ export async function resolve(ids){
  if(names.size>60000)names.clear()
  await ask(ids.filter(x=>!names.has(x)))
  return Object.fromEntries(ids.filter(x=>names.has(x)).map(x=>[x,names.get(x)]))
+}
+// Average price of every item, published by CCP for the whole game. Kept until CCP renews it, or longer when CCP fails.
+let market={until:0,prices:null}
+export async function averages(){
+ if(market.until>Date.now()||pausedUntil>Date.now())return market.prices
+ try{
+  const r=await fetch(base+'markets/prices/',{headers:agent,signal:AbortSignal.timeout(10000)})
+  limits(r)
+  if(!r.ok)throw await r.body?.cancel()
+  const prices={}
+  for(const x of await r.json())if(x.average_price>0)prices[x.type_id]=x.average_price
+  market={prices,until:Math.min(Date.now()+86400000,Math.max(Date.parse(r.headers.get('expires')||'')||0,Date.now()+600000))}
+ }catch{market.until=Date.now()+60000}
+ return market.prices
 }
 // Public name and corporation of clients: {id: [name, corporation, corporation name]}, null when CCP does not know the id.
 // An id left out was not read (pause, failure, lack of time): it is asked again at the next import.

@@ -32,10 +32,11 @@ function readAddress(){
 }
 readAddress()
 const size=50
-let serverStock=false
 const filters=['side','period','state','find']
 // Ticked categories and items. Null means all, including what a later import brings.
-const picked={category:null,itemType:null}
+const picked={category:null,itemType:null,assetCategory:null,assetGroup:null,assetMeta:null,assetName:null}
+// CCP average prices, asked when the Stocks screen opens.
+let prices=null,pricesAt=0,assetPage=0,assetSort='value',assetDirection=-1
 const textSort=(a,b)=>a.localeCompare(b,lang,{numeric:true,sensitivity:'base'})
 function fromUTC(period,now=new Date()){
  const y=now.getUTCFullYear(),m=now.getUTCMonth(),d=now.getUTCDate()
@@ -50,12 +51,13 @@ const plain=x=>x.toLocaleLowerCase(lang).normalize('NFD').replace(/[\u0300-\u036
 function resetFilters(){
  for(const id of ['accounts','characters',...filters])$(id).value=''
  for(const id in picked){picked[id]=null;closePanel(id)}
- page=0
+ page=assetPage=0
 }
 function switchScreen(){
  const manage=screen==='accounts'
+ document.body.classList.toggle('manage',manage)
  document.body.classList.toggle('connected',!!profile||loading||failed)
- $('book').hidden=manage||!book
+ $('book').hidden=manage||!book||screen==='stock';$('assets').hidden=!book||screen!=='stock'
  $('management').hidden=!manage
  $('screenTitle').textContent=t(screens[screen][1])
  if(profile)sessionStorage.screen=screen
@@ -63,12 +65,12 @@ function switchScreen(){
  for(const [name,[id]] of Object.entries(screens))if(name===screen)$(id).setAttribute('aria-current','page');else $(id).removeAttribute('aria-current')
 }
 // Public names, in English for every language: local catalogue first, then CCP names, kept in this browser.
-let catalogue={types:{},cats:{},stations:{}},catalogueReady=false,known={}
+let catalogue={types:{},groups:{},metas:{},cats:{},stations:{}},catalogueReady=false,known={}
 if(!demo)try{known=JSON.parse(localStorage.emaNames||'{}')}catch{}
 async function loadCatalogue(){
  if(catalogueReady)return
  const get=async(name,empty)=>{try{const r=await fetch('/catalogue/'+name+'.json');if(r.ok)return await r.json()}catch{}return empty}
- const [words,stations]=await Promise.all([get('en',{types:{},cats:{}}),get('stations',{})])
+ const [words,stations]=await Promise.all([get('en',{types:{},groups:{},metas:{},cats:{}}),get('stations',{})])
  catalogueReady=Object.keys(words.types).length>0&&Object.keys(stations).length>0
  catalogue={...words,stations}
 }
@@ -82,7 +84,7 @@ async function nameEverything(data){
  }
  if(missing.length&&!demo)try{localStorage.emaNames=JSON.stringify(known)}catch{}
  data.types={};data.places={}
- for(const x of types){const c=catalogue.types[x];data.types[x]=c?[c[0],c[1],catalogue.cats[c[1]]||'']:[known[x]||'#'+x,null,'']}
+ for(const x of types){const c=catalogue.types[x];const [group,cat]=c&&catalogue.groups[c[1]]||['',null];data.types[x]=c?[c[0],cat,catalogue.cats[cat]||'',c[1],group,c[2]||0,catalogue.metas[c[2]]||'']:[known[x]||'#'+x,null,'',0,'',0,'']}
  for(const x of places)data.places[x]=catalogue.stations[x]||known[x]||'#'+x
  data.ready=!types.size||[...types].some(x=>catalogue.types[x]||known[x])
 }
@@ -103,7 +105,7 @@ async function loadBook(){
  const data={rows,fees:extras.fees,clients:{}}
  for(let from=0;from!=null;){const part=await api('clients',{from});for(const [c,n,...who] of part.clients)(data.clients[c]??=[])[n]=who;from=part.next}
  // Assets use the same table: total is the quantity held.
- for(const [character,type,location,quantity] of extras.stock)rows.push({mode:'stock',ref:'',character,date:'',buy:false,type,location,total:quantity,left:0,price:0})
+ for(const [character,type,location,quantity,copies=0] of extras.stock)for(const [n,copy] of [[quantity-copies,false],[copies,true]])if(n)rows.push({mode:'stock',ref:'',character,date:'',buy:false,type,location,total:n,left:0,price:0,copy})
  await nameEverything(data)
  book=data
  page=0
@@ -135,7 +137,7 @@ function ordersOf(rows){
  }
  return [...all.values()]
 }
-const itemFilter=()=>['side','find'].some(id=>$(id).value.trim())||Object.values(lists).some(l=>l.length&&!l.every(i=>i.on))
+const itemFilter=()=>['side','find'].some(id=>$(id).value.trim())||[lists.category,lists.itemType].some(l=>l.length&&!l.every(i=>i.on))
 // Clients of a line: one per person, largest quantity first. Null when no client is known.
 const clientCache=new WeakMap()
 function clientsOf(r){
@@ -155,7 +157,14 @@ function clientsOf(r){
 }
 function clientCell(td,r){
  const {people:[first,...others],missing,done}=r.clients
- if(!first){td.textContent=done?t('Non déterminé'):'—';return}
+ if(!first){
+  if(!done){td.textContent='—';return}
+  // Why: the order is older than the transactions CCP still gave, or none of them fits.
+  const since=firstTrade(r.character),why=since&&r.date<since?t('Transactions disponibles depuis le')+' '+moment(since)+'. '+t('Cet ordre est plus ancien.'):t('Aucune transaction enregistrée ne correspond à cet ordre.')
+  const b=node(td,'button',t('Non déterminé'),()=>ask(r.item+'\n\n'+why,{notice:true}));b.className='link quiet';b.title=why
+  td.textContent='';td.append(b)
+  return
+ }
  const guess=[first,...others].some(x=>x.guess),name=first.name+(others.length?' + '+count(others.length):'')
  td.textContent=''
  if(others.length||missing||guess){
@@ -165,6 +174,32 @@ function clientCell(td,r){
   b.className='link'
  }else td.textContent=name
  node(td,'span',[first.corporation!==first.name&&first.corporation,guess&&t('estimé')].filter(Boolean).join(' · '))
+ if(missing)node(td,'span',t('Quantité identifiée')+' : '+count(done-missing)+' / '+count(done))
+}
+function firstTrade(character){
+ if(!book.first){book.first=new Map();for(const r of book.rows)if(r.mode==='trades'&&!(book.first.get(r.character)<=r.date))book.first.set(r.character,r.date)}
+ return book.first.get(character)
+}
+const moment=x=>new Date(x).toLocaleString(lang,{timeZone:'UTC',dateStyle:'short',timeStyle:'short'})+' EVE Time'
+// Date of the most recent reading and accounts it covers. Characters are read one after another, so an hour counts as one import.
+function renderReading(el,label,people,at){
+ el.replaceChildren();el.hidden=!!demo
+ const last=Math.max(0,...[...people.values()].map(c=>at(c)||0))
+ if(demo)return
+ if(!last){el.textContent=t('Aucun import');return}
+ const accounts=new Map()
+ for(const c of people.values())accounts.set(c.account,(accounts.get(c.account)??true)&&(at(c)||0)>=last-3600000)
+ el.append(t(label)+' : '+moment(last)+' · ')
+ const detail=[...people.values()].map(c=>c.name+' · '+(at(c)?moment(at(c)):t('Aucun import'))),b=node(el,'button',count([...accounts.values()].filter(Boolean).length)+'/'+count(accounts.size)+' '+t('comptes'),()=>ask([t(label),...detail].join('\n'),{notice:true}))
+ b.className='link';b.title=detail.join('\n')
+}
+const lastImport=c=>c.synced&&c.synced*1000
+function warningsOf(people){
+ const out=[]
+ if(!book.ready)out.push(t('Catalogue indisponible'))
+ for(const person of people.values())if(person.status==='partial')out.push(partialMessage(person))
+ if([...people.values()].some(p=>p.status&&p.status!=='partial'))out.push(t('Données à vérifier dans Comptes EVE'))
+ return out
 }
 function chosenPeople(){
  const people=new Map()
@@ -176,8 +211,7 @@ function chosenPeople(){
 // CCP does not link a fee to an item or a place: fees only follow the character and period filters.
 function chosenFees(people,start){return book.fees.filter(f=>f.amount<0&&people.has(f.character)&&Date.parse(f.date)>=start)}
 function renderTotals(trades,people,start){
- const box=$('totals');box.replaceChildren();box.hidden=screen==='stock'
- if(box.hidden)return
+ const box=$('totals');box.replaceChildren()
  const sum=side=>trades.reduce((v,r)=>v+(r.buy===side?r.value:0),0)
  const buy=sum(true),sell=sum(false),fees=chosenFees(people,start).reduce((v,f)=>v-f.amount,0),partial=itemFilter()
  function card(cls,name,icon,value,detail){
@@ -217,8 +251,9 @@ function renderCounters(rows,all){
  tile('','Personnages',count(names.length),names.join('\n'));tile('','Hubs',count(places.length),places.sort(textSort).slice(0,40).join('\n')+(places.length>40?'\n…':''))
 }
 // Multiple selection: a button and a panel of check boxes. lists holds what each panel can show now.
-const lists={category:[],itemType:[]},words={category:['Toutes les catégories','Catégories','Aucune catégorie sélectionnée'],itemType:['Tous les objets','Objets','Aucun objet sélectionné']}
-let everything={category:[],itemType:[]}
+const itemWords=['Tous les objets','Objets','Aucun objet sélectionné'],categoryWords=['Toutes les catégories','Catégories','Aucune catégorie sélectionnée']
+const words={category:categoryWords,itemType:itemWords,assetCategory:categoryWords,assetGroup:['Tous les types','Types','Aucun type sélectionné'],assetMeta:['Tous les méta-groupes','Méta-groupes','Aucun méta-groupe sélectionné'],assetName:itemWords}
+const lists=Object.fromEntries(Object.keys(words).map(id=>[id,[]])),everything={...lists},most=500
 function choices(id,all,visible){
  everything[id]=all.map(i=>i.id)
  lists[id]=visible.map(i=>({...i,on:!picked[id]||picked[id].has(i.id)}))
@@ -233,7 +268,7 @@ function pick(id,ids,on){
  const now=picked[id]||new Set(everything[id])
  for(const x of ids)if(on)now.add(x);else now.delete(x)
  picked[id]=everything[id].every(x=>now.has(x))?null:now
- page=0;renderBook()
+ page=assetPage=0;renderBook()
  for(const box of $(id+'Panel').querySelectorAll('input[type=checkbox]'))box.checked=!picked[id]||picked[id].has(+box.value)
 }
 function openPanel(id){
@@ -246,11 +281,14 @@ function openPanel(id){
  const box=node(panel,'div','');box.className='ticks'
  const fill=()=>{
   box.replaceChildren()
-  for(const i of shown()){
+  const found=shown()
+  for(const i of found.slice(0,most)){
    const line=node(box,'label',''),tick=node(line,'input','');tick.type='checkbox';tick.value=i.id;tick.checked=i.on
    tick.onchange=()=>pick(id,[i.id],tick.checked);line.append(i.name)
   }
-  if(!box.childElementCount)node(box,'p',t('Aucun résultat'))
+  if(!found.length)node(box,'p',t('Aucun résultat'))
+  // A long list is searched, not scrolled. The two buttons above still act on all of it.
+  if(found.length>most)node(box,'p','+ '+count(found.length-most)+' · '+t('Rechercher'))
  }
  find.oninput=fill;fill()
  panel.hidden=false;$(id).setAttribute('aria-expanded','true')
@@ -293,13 +331,17 @@ function renderFees(){
 }
 function renderBook(){
  if(!profile||screen==='accounts'||!book)return
- const people=chosenPeople(),trade=screen==='trades',stock=screen==='stock',every=screen==='all'
+ if(screen==='stock'){renderAssets();return}
+ const people=chosenPeople(),trade=screen==='trades',every=screen==='all'
  const types=new Map(),cats=new Map()
+ // Items only held in stock have their own screen.
+ const traded=book.traded??=new Set(book.rows.filter(r=>r.mode!=='stock').map(r=>r.type))
  for(const [id,[name,cat,category]] of Object.entries(book.types)){
+  if(!traded.has(+id))continue
   types.set(+id,{id:+id,name,cat:cat??0,category})
   cats.set(cat??0,{id:cat??0,name:cat==null?t('Sans catégorie'):category||'#'+cat})
  }
- for(const r of book.rows)if(!types.has(r.type))types.set(r.type,{id:r.type,name:'#'+r.type,cat:0,category:''})
+ for(const r of book.rows)if(r.mode!=='stock'&&!types.has(r.type))types.set(r.type,{id:r.type,name:'#'+r.type,cat:0,category:''})
  const byName=(a,b)=>textSort(a.name,b.name)
  const allTypes=[...types.values()].sort(byName),allCats=[...cats.values()].sort(byName)
  choices('category',allCats,allCats)
@@ -310,23 +352,26 @@ function renderBook(){
   const out=[]
   for(const r of list){
    const person=people.get(r.character),item=types.get(r.type)
-   if(!person||mode!=='stock'&&(Date.parse(r.date)<start||(side&&r.buy!==(side==='buy'))))continue
+   if(!person||Date.parse(r.date)<start||(side&&r.buy!==(side==='buy')))continue
    if(!wanted.has(r.type))continue
    const place=book.places[r.location]||'#'+r.location
-   const clients=mode==='stock'?null:clientsOf(r)
-   if(search&&!plain([item.name,r.type,item.category,place,r.location,person.name,person.account,r.ref,...(clients?clients.people.flatMap(x=>[x.name,x.corporation]):[])].join(' ')).includes(search))continue
+   const clients=clientsOf(r)
+   if(search&&!plain([item.name,r.type,item.category,place,r.location,person.name,person.account,r.ref,...clients.people.flatMap(x=>[x.name,x.corporation])].join(' ')).includes(search))continue
    const quantity=mode==='open'?r.left:r.total-r.left
-   out.push({...r,person:person.name,account:person.account,item:item.name,category:item.category,place,quantity,value:quantity*r.price,clients,client:clients?.people[0]?.name||''})
+   out.push({...r,person:person.name,account:person.account,item:item.name,category:item.category,place,quantity,value:quantity*r.price,clients,client:clients.people[0]?.name||'',end:mode==='open'&&r.days?Date.parse(r.date)+r.days*86400000:0})
   }
   return out
  }
  const orders=book.orders??=ordersOf(book.rows),trades=select(book.trades??=book.rows.filter(r=>r.mode==='trades'),'trades')
- const source=trade?book.trades:stock?book.rows.filter(r=>r.mode==='stock'):every?orders:orders.filter(r=>r.state==='open')
+ const source=trade?book.trades:every?orders:orders.filter(r=>r.state==='open')
  const rows=(trade?trades:select(source,screen)).filter(r=>!every||!state||r.state===state)
  renderTotals(trades,people,start)
  $('stateFilter').hidden=!every
- $('side').disabled=$('period').disabled=stock
- $('basis').textContent=stock?'':t(trade?'Date et prix de chaque transaction':'Date d’émission et prix de l’ordre')+' · EVE Time'
+ // The date follows the column: CCP moves it when the price of an order changes.
+ const oldest=every&&rows.length?rows.reduce((v,r)=>r.date<v?r.date:v,rows[0].date):null
+ $('oldest').hidden=!oldest;$('oldest').textContent=oldest?t('Ordre le plus ancien')+' : '+moment(oldest):''
+ $('lastImport').hidden=trade;if(!trade)renderReading($('lastImport'),'Dernier import',people,lastImport)
+ $('basis').textContent=t(trade?'Date et prix de chaque transaction':'Date d’émission et prix de l’ordre')+' · EVE Time'
  const rest=side=>amount(rows.reduce((v,r)=>v+(r.buy===side?r.value:0),0))
  $('remaining').textContent=''
  if(screen==='open'){
@@ -336,18 +381,16 @@ function renderBook(){
  const own=source.filter(r=>people.has(r.character))
  renderCounters(rows,own.length)
  $('matches').hidden=!$('counters').hidden;$('matches').textContent=count(rows.length)+' / '+count(own.length)
- const warnings=[]
- if(!book.ready)warnings.push(t('Catalogue indisponible'))
- for(const person of people.values())if(person.status==='partial')warnings.push(partialMessage(person));if([...people.values()].some(p=>p.status&&p.status!=='partial'))warnings.push(t('Données à vérifier dans Comptes EVE'))
+ const warnings=warningsOf(people)
  $('orderWarning').hidden=!warnings.length;$('orderWarning').textContent=warnings.join(' · ')
- const columns=stock?[['item','Type d’objet'],['person','Personnage'],['place','Lieu'],['quantity','Quantité']]:[['date',trade?'Date':'Émission'],['buy','Sens'],['item','Type d’objet'],['person','Personnage'],['place','Lieu'],
-  ...(every?[['stateName','État']]:[]),['quantity',trade?'Quantité':every?'Exécuté / initial':'Restant / initial'],['price','Prix unitaire'],['value',screen==='open'?'Valeur restante':'Montant'],['client','Client']]
+ const columns=[['date',trade?'Date':'Émission'],['buy','Sens'],['item','Type d’objet'],['person','Personnage'],['place','Lieu'],
+  ...(every?[['stateName','État']]:[]),['quantity',trade?'Quantité':every?'Exécuté / initial':'Restant / initial'],['price','Prix unitaire'],['value',screen==='open'?'Valeur restante':'Montant'],...(screen==='open'?[['end','Temps restant']]:[]),['client','Client']]
  if(every)for(const r of rows)r.stateName=t(stateNames[r.state])
- if(!columns.some(([key])=>key===sortBy)){sortBy=stock?'item':'date';direction=stock?1:-1}
+ if(!columns.some(([key])=>key===sortBy)){sortBy='date';direction=-1}
  $('columns').replaceChildren()
  for(const [key,label] of columns){
   const th=node($('columns'),'th','')
-  if(['quantity','price','value'].includes(key))th.className='num'
+  if(['quantity','price','value','end'].includes(key))th.className='num'
   if(key===sortBy)th.setAttribute('aria-sort',direction===1?'ascending':'descending')
   const b=node(th,'button',t(label)+(['price','value'].includes(key)?' · ISK':'')+(key===sortBy?(direction===1?' ↑':' ↓'):''),()=>{
    direction=sortBy===key?-direction:1;sortBy=key;page=0;renderBook()
@@ -367,25 +410,23 @@ function renderBook(){
    if(detail)node(td,'span',detail)
    return td
   }
-  if(!stock){
-   cell(dates.format(new Date(r.date)),new Date(r.date).toISOString().slice(11,19)).title='#'+r.ref
-   cell(t(r.buy?'Achats':'Ventes'),'',r.buy?'buy':'sell')
-  }
+  cell(dates.format(new Date(r.date)),new Date(r.date).toISOString().slice(11,19)).title='#'+r.ref
+  cell(t(r.buy?'Achats':'Ventes'),'',r.buy?'buy':'sell')
   cell(r.item,r.category).title='#'+r.type
   cell(r.person,r.account)
   cell(r.place).title='#'+r.location
-  if(stock){cell(count(r.quantity),'','num');continue}
   if(every)cell(r.stateName)
   cell(count(r.quantity)+(trade?'':' / '+count(r.total)),'','num')
   cell(amount(r.price,true),'','num').title=exact(r.price)
   cell(amount(r.value),'','num').title=exact(r.value)
+  if(screen==='open')cell(r.end?remaining(r.end):'—','','num').title=r.end?moment(r.end):''
   clientCell(cell('','','client'),r)
  }
  $('empty').hidden=rows.length>0;$('empty').replaceChildren()
  if(!rows.length){
-  const none=Object.keys(lists).find(id=>lists[id].length&&!lists[id].some(i=>i.on)),chosen=['characters','accounts'].find(id=>$(id).value)
-  node($('empty'),'p',none?t(words[none][2]):own.length?t('Aucun résultat avec ces filtres'):t({open:'Aucun ordre en cours',all:'Aucun ordre enregistré',trades:'Aucune exécution enregistrée',stock:'Aucun stock enregistré'}[screen])+(chosen?' · '+$(chosen).selectedOptions[0].textContent:''))
-  if(none||own.length)node($('empty'),'button',t('Réinitialiser'),()=>$('reset').click())
+  const none=['category','itemType'].find(id=>lists[id].length&&!lists[id].some(i=>i.on)),chosen=['characters','accounts'].find(id=>$(id).value)
+  node($('empty'),'p',none?t(words[none][2]):own.length?t('Aucun résultat avec ces filtres'):t({open:'Aucun ordre en cours',all:'Aucun ordre enregistré',trades:'Aucune exécution enregistrée'}[screen])+(chosen?' · '+$(chosen).selectedOptions[0].textContent:''))
+  if(none||own.length)node($('empty'),'button',t('Réinitialiser les filtres'),()=>$('reset').click())
   else if(screen==='open'&&book.trades.some(r=>people.has(r.character)))node($('empty'),'button',t('Voir les exécutions'),()=>{location.hash='trades'})
  }
  $('pager').hidden=pages===1
@@ -393,8 +434,81 @@ function renderBook(){
  $('prev').disabled=!page;$('next').disabled=page===pages-1
  document.querySelector('#book .gridWrap').scrollTop=0
 }
+// Whole days, then hours on the last day.
+function remaining(end){
+ const hours=Math.floor((end-Date.now())/3600000),show=(v,unit)=>new Intl.NumberFormat(lang,{style:'unit',unit,unitDisplay:'short'}).format(v)
+ return hours>=24?show(Math.floor(hours/24),'day'):hours>=1?show(hours,'hour'):'< '+show(1,'hour')
+}
+async function loadPrices(){
+ if(prices&&Date.now()-pricesAt<3600000||Date.now()-pricesAt<60000)return
+ pricesAt=Date.now()
+ try{prices=(await api('prices')).prices||prices}catch{}
+ if(screen==='stock'&&profile&&book)renderAssets()
+}
+// Stocks: CCP's inventory. Value is an estimate: CCP average price, never for a blueprint copy.
+function renderAssets(){
+ loadPrices()
+ const people=chosenPeople(),types=new Map(Object.entries(book.types).map(([id,[name,cat,category,group,groupName,meta,metaName]])=>[+id,{id:+id,name,cat:cat??0,category:cat==null?t('Sans catégorie'):category||'#'+cat,group,groupName:groupName||'—',meta,metaName}]))
+ const base=book.rows.filter(r=>r.mode==='stock'&&people.has(r.character)),held=book.held??=new Set(book.rows.filter(r=>r.mode==='stock').map(r=>r.type)),all=[...held].map(x=>types.get(x))
+ const unique=(items,id,name)=>[...new Map(items.map(i=>[i[id],{id:i[id],name:i[name]}])).values()].sort((a,b)=>textSort(a.name,b.name))
+ // Category limits the types, and both limit the names. An item hidden this way keeps its own tick.
+ const inCat=all.filter(i=>!picked.assetCategory||picked.assetCategory.has(i.cat)),inGroup=inCat.filter(i=>!picked.assetGroup||picked.assetGroup.has(i.group))
+ const metas=items=>unique(items,'meta','metaName').map(m=>m.id?m:{...m,name:t('Sans méta-groupe')}),inMeta=inGroup.filter(i=>!picked.assetMeta||picked.assetMeta.has(i.meta))
+ choices('assetCategory',unique(all,'cat','category'),unique(all,'cat','category'))
+ choices('assetGroup',unique(all,'group','groupName'),unique(inCat,'group','groupName'))
+ choices('assetMeta',metas(all),metas(inGroup))
+ choices('assetName',unique(all,'id','name'),unique(inMeta,'id','name'))
+ const wanted=new Set(inMeta.filter(i=>!picked.assetName||picked.assetName.has(i.id)).map(i=>i.id))
+ const rows=base.filter(r=>wanted.has(r.type)).map(r=>{
+  const i=types.get(r.type),person=people.get(r.character),price=r.copy?null:prices?.[r.type]??null
+  return {type:r.type,location:r.location,copy:r.copy,item:i.name,meta:i.metaName||'',cat:i.cat,category:i.category,group:i.groupName,person:person.name,account:person.account,place:book.places[r.location]||'#'+r.location,quantity:r.total,price,value:price==null?null:price*r.total}
+ })
+ const box=$('assetBlocks'),sum=(list,key)=>list.reduce((v,r)=>v+(r[key]||0),0);box.replaceChildren()
+ function block(cls,name,list,...details){
+  const el=node(box,'div','');el.className=cls+(list.length?'':' none')
+  node(el,'span',name);// Nothing priced in a block: a dash, not a value of zero.
+  const priced=prices&&(!list.length||list.some(r=>r.value!=null)),b=node(el,'b',priced?amount(sum(list,'value')):'—');b.title=priced?exact(sum(list,'value')):'';if(priced)node(b,'small','ISK')
+  node(el,'span',t('Quantité')+' : '+count(sum(list,'quantity')))
+  for(const x of details)node(el,'span',x)
+ }
+ const unpriced=prices?rows.filter(r=>r.value==null&&!r.copy).length:0,copies=rows.filter(r=>r.copy).length
+ block('all',t('Total des assets'),rows,t('Lignes')+' : '+count(rows.length)+(rows.length<base.length?' / '+count(base.length):''),...(unpriced?[t('Lignes sans prix')+' : '+count(unpriced)]:[]),...(copies?[t('Copies de plans, sans valeur')+' : '+count(copies)]:[]))
+ const byCat=new Map(unique(base.map(r=>types.get(r.type)),'cat','category').map(c=>[c.id,{name:c.name,rows:[]}]))
+ for(const r of rows)byCat.get(r.cat).rows.push(r)
+ for(const c of byCat.values())block('',c.name,c.rows)
+ $('assetBasis').textContent=prices?t('Valeur estimée au prix moyen de CCP'):t('Prix CCP indisponibles pour le moment.')
+ renderReading($('assetDate'),'Date de l’inventaire',people,c=>c.stocked)
+ const warnings=warningsOf(people);$('assetWarning').hidden=!warnings.length;$('assetWarning').textContent=warnings.join(' · ')
+ const columns=[['item','Objet'],['meta','Méta-groupe'],['category','Catégorie'],['group','Groupe'],['person','Personnage'],['place','Lieu'],['quantity','Quantité'],['value','Valeur']],head=$('assetRows').tHead.rows[0],body=$('assetRows').tBodies[0]
+ head.replaceChildren();body.replaceChildren()
+ for(const [key,label] of columns){
+  const number=['quantity','value'].includes(key),th=node(head,'th','');if(number)th.className='num'
+  if(key===assetSort)th.setAttribute('aria-sort',assetDirection===1?'ascending':'descending')
+  node(th,'button',t(label)+(key==='value'?' · ISK':'')+(key===assetSort?(assetDirection===1?' ↑':' ↓'):''),()=>{assetDirection=assetSort===key?-assetDirection:number?-1:1;assetSort=key;assetPage=0;renderAssets()}).className=''
+ }
+ rows.sort((a,b)=>assetDirection*(['quantity','value'].includes(assetSort)?(a[assetSort]??-1)-(b[assetSort]??-1):textSort(a[assetSort],b[assetSort]))||textSort(a.item,b.item))
+ const pages=Math.max(1,Math.ceil(rows.length/size));assetPage=Math.min(assetPage,pages-1)
+ for(const r of rows.slice(assetPage*size,(assetPage+1)*size)){
+  const tr=node(body,'tr','');let column=0
+  const cell=(value,detail,cls='')=>{const td=node(tr,'td',value);td.className=cls;td.dataset.label=t(columns[column++][1]);if(detail)node(td,'span',detail);return td}
+  cell(r.item,r.copy&&t('Copie de plan'),'item').title='#'+r.type
+  cell(r.meta||'—');cell(r.category);cell(r.group);cell(r.person,r.account);cell(r.place,'','place').title='#'+r.location
+  cell(count(r.quantity),'','num');cell(r.value==null?'—':amount(r.value),'','num').title=r.value==null?'':exact(r.price)+' × '+count(r.quantity)
+ }
+ $('assetEmpty').hidden=rows.length>0;$('assetEmpty').replaceChildren()
+ if(!rows.length){
+  const none=['assetCategory','assetGroup','assetMeta','assetName'].find(id=>lists[id].length&&!lists[id].some(i=>i.on))
+  node($('assetEmpty'),'p',t(none?words[none][2]:base.length?'Aucun résultat avec ces filtres':'Aucun stock enregistré'))
+  if(none||base.length)node($('assetEmpty'),'button',t('Réinitialiser les filtres'),()=>$('assetReset').click())
+ }
+ $('assetPager').hidden=pages===1;$('assetNo').textContent=(assetPage+1)+' / '+pages
+ $('assetPrev').disabled=!assetPage;$('assetNext').disabled=assetPage===pages-1
+}
+$('assetReset').onclick=()=>{resetFilters();draw()}
+$('assetPrev').onclick=()=>{assetPage--;renderAssets()}
+$('assetNext').onclick=()=>{assetPage++;renderAssets()}
 for(const [name,[id]] of Object.entries(screens))$(id).onclick=()=>{location.hash=name}
-window.onhashchange=()=>{const before=screen;readAddress();if(before!==screen)page=0;draw()}
+window.onhashchange=()=>{const before=screen;readAddress();if(before!==screen){page=0;for(const id in picked)closePanel(id)}draw()}
 $('retry').onclick=()=>location.reload()
 function closeFees(){
  if(!feesOpen)return
@@ -434,6 +548,7 @@ function draw(){
  switchScreen()
  $('list').replaceChildren()
  if(!profile)return
+ if(jobs)renderJobs()
  options('accounts','Tous les comptes',profile.accounts)
  const visible=profile.accounts.filter(a=>!$('accounts').value||a.id==$('accounts').value)
  options('characters','Tous les personnages',visible.flatMap(a=>a.characters))
@@ -457,17 +572,20 @@ function draw(){
     if(c.synced)node(el,'p',t('Dernier import')+' · '+new Date(c.synced*1000).toLocaleString(lang,{timeZone:'UTC'})+' EVE Time')
    }
    if(c.status==='partial')node(el,'p',partialMessage(c));else if(c.status)node(el,'p',t({transfer:'Personnage transféré. Accès suspendu.',revoked:'Autorisation expirée. Ajoutez à nouveau ce personnage.',error:'Échec ESI. Dernières données conservées.'}[c.status]))
-   if(!['transfer','revoked'].includes(c.status))node(el,'button',t('Import des données'),()=>run(async()=>{await api('sync',{id:c.id});await loadBook()}))
+   if(!['transfer','revoked'].includes(c.status))node(el,'button',t('Import des données'),()=>importAll([c]))
    if(!c.current)node(el,'button',t('Retirer'),async()=>{if(await ask(c.name+'\n\n'+t('Retirer ce personnage et son historique de ce profil ? Cette action est irréversible.'),{danger:true}))run(async()=>{await api('unlink',{id:c.id});await loadBook()})})
   }
   node(block,'button',t('Ajouter un personnage'),()=>start({account:a.id}))
  }
+ lock()
 }
 function clearSession(){
- book=null;resetFilters();delete sessionStorage.screen
+ book=null;jobs=null;$('jobs').hidden=true;resetFilters();delete sessionStorage.screen
  if($('fees').open)$('fees').close()
  history.replaceState(null,'','/');readAddress()
- for(const key of ['lines','itemType','category','itemTypePanel','categoryPanel','counters','columns','matches','basis','remaining','wallet','orderWarning'])$(key).replaceChildren()
+ for(const key of ['lines','itemType','category','itemTypePanel','categoryPanel','counters','assetBlocks','assetDate','oldest','lastImport','columns','matches','basis','remaining','wallet','orderWarning'])$(key).replaceChildren()
+ for(const id of ['assetCategory','assetGroup','assetMeta','assetName'])for(const x of [id,id+'Panel'])$(x).replaceChildren()
+ for(const part of ['tHead','tBodies'])(part==='tHead'?$('assetRows').tHead.rows[0]:$('assetRows').tBodies[0]).replaceChildren()
  profile=null;$('totals').replaceChildren();$('accounts').replaceChildren();$('characters').replaceChildren()}
 const invalid='Réponse CCP non reconnue'
 const reasons={account_name:'Nom de compte déjà utilisé.',link_changed:'Le rattachement a changé. Relancez l’ajout.',
@@ -503,6 +621,8 @@ async function api(action,params={}){
 async function received(d,action){
  if(d.accounts){
   lang=d.lang;profile=d;loading=failed=false
+  // During an import the lists stay as they are: the new data comes at the end.
+  if(importing&&action==='sync'){if(screen==='accounts')draw();return d}
   if(!book)draw() // the menu does not wait for the orders
   if(!['rename','sync','unlink','confirm'].includes(action))await loadBook()
   draw()
@@ -511,6 +631,7 @@ async function received(d,action){
 }
 async function run(fn){
  if(busy)return
+ clearTimeout(fading)
  busy=true;$('status').className='';$('status').textContent=t('En cours…')
  $('lang').disabled=true;document.querySelector('section').inert=true
  try{$('status').textContent=await fn()||''}
@@ -520,7 +641,60 @@ async function run(fn){
   $('status').textContent=text+(e.expected?'':' ['+(e.reason||'interface')+']')
  }
  finally{busy=false;$('lang').disabled=false;document.querySelector('section').inert=false;draw()}
+ // A success leaves by itself, an error stays until it is closed.
+ if(!$('status').className)fading=setTimeout(()=>{$('status').textContent=''},8000)
 }
+let fading
+$('statusClose').onclick=()=>{$('status').textContent='';$('status').className=''}
+// Import, one character after another: the server answers once per character, so progress is counted in characters.
+let jobs=null,importing=false,ticking,closing
+const jobStates={wait:'En attente',run:'Import en cours',updated:'Terminé',current:'Déjà à jour',partial:'Incomplet',failed:'Échec',revoked:'Autorisation à renouveler',pause:'Non importé : CCP demande une pause.'}
+// Menus, filters and lists stay usable. What changes data waits for the end.
+function lock(){
+ document.body.classList.toggle('importing',importing)
+ for(const b of document.querySelectorAll('#sync,#logout,#add,#lang,#list button,#data button'))b.disabled=importing
+ $('admin').inert=importing
+}
+function renderJobs(){
+ const done=jobs.filter(j=>!['wait','run'].includes(j.state)).length
+ $('jobs').hidden=false;$('jobsBar').max=jobs.length;$('jobsBar').value=done
+ $('jobsTitle').textContent=(importing?t('Import des données')+' · ':t(jobs.every(j=>['updated','current'].includes(j.state))?'Import terminé.':'Import terminé, à vérifier.')+' ')+count(done)+' / '+count(jobs.length)
+ $('jobsHint').hidden=!importing;$('jobsClose').hidden=importing
+ $('jobsList').replaceChildren()
+ for(const j of jobs){
+  const li=node($('jobsList'),'li','');li.className=j.state
+  node(li,'b',j.name);node(li,'span',t(jobStates[j.state])+(j.state==='run'?' · '+count(Math.floor((Date.now()-j.from)/1000))+' s':j.detail?' · '+j.detail:''))
+ }
+}
+async function importAll(people){
+ if(busy||importing||!people.length)return
+ jobs=people.map(c=>({id:c.id,name:c.name,state:'wait'}));importing=true;busy=true;$('status').textContent=''
+ clearTimeout(closing);lock();renderJobs();ticking=setInterval(renderJobs,1000)
+ try{
+  for(const j of jobs){
+   const c=all().find(c=>c.id===j.id)
+   if(c?.status==='transfer'){j.state='failed';j.detail=t('Personnage transféré. Accès suspendu.');continue}
+   if(c?.status==='revoked'){j.state='revoked';continue}
+   j.state='run';j.from=Date.now();renderJobs()
+   try{
+    j.state=(await api('sync',{id:j.id})).state||'updated'
+    const now=all().find(c=>c.id===j.id)
+    if(j.state==='partial')j.detail=partialMessage(now).split(' · ').slice(2).join(' · ')
+   }catch(e){
+    if(!profile)throw e
+    if(e.reason==='invalid_grant')j.state='revoked'
+    else if(e.reason==='esi_limited'){for(const x of jobs)if(['wait','run'].includes(x.state))x.state='pause';break}
+    else{j.state='failed';j.detail=t(e.message)+(e.expected?'':' ['+(e.reason||'interface')+']')}
+   }
+   renderJobs()
+  }
+  await loadBook()
+ }catch(e){$('status').className='error';$('status').textContent=(Object.hasOwn(texts[lang],e.message)?t(e.message):t('Une erreur inattendue est survenue. Rechargez la page.'))+(e.expected?'':' ['+(e.reason||'interface')+']')}
+ finally{clearInterval(ticking);importing=busy=false;lock();draw()}
+ if(jobs?.every(j=>['updated','current'].includes(j.state)))closing=setTimeout(closeJobs,10000)
+}
+function closeJobs(){clearTimeout(closing);jobs=null;$('jobs').hidden=true}
+$('jobsClose').onclick=closeJobs
 function start(data){run(async()=>{
  const d=await api('start',{lang,...data})
  for(const k of Object.keys(sessionStorage))if(k.startsWith('emaSSO.')&&Number(sessionStorage[k].split(':')[0])<Date.now()-600000)sessionStorage.removeItem(k)
@@ -533,21 +707,7 @@ $('logout').onclick=()=>run(async()=>{await api('logout');clearSession()})
 // CCP asks which EVE account and character. The new account takes the character's name.
 $('add').onclick=()=>start({})
 // Every character is tried. One failure never stops the others.
-$('sync').onclick=()=>run(async()=>{
- const notes=[]
- for(const c of [...all()]){
-  if(c.status==='transfer')continue
-  if(c.status==='revoked'){notes.push(c.name+' · '+t('Autorisation à renouveler'));continue}
-  try{await api('sync',{id:c.id})}
-  catch(e){
-   if(!profile)throw e
-   notes.push(c.name+' · '+(e.reason==='invalid_grant'?t('Autorisation à renouveler'):t(e.message)))
-   if(e.reason==='esi_limited')break
-  }
- }
- await loadBook()
- return [t('Import terminé.'),...notes].join(' ')
-})
+$('sync').onclick=()=>importAll([...all()])
 $('logoutAll').onclick=()=>run(async()=>{await api('logout-all');clearSession()})
 $('remove').onclick=async()=>{
  if(await ask(t('Supprimer définitivement le profil et tout son historique ? Exportez d’abord vos données si vous souhaitez les garder.'),{danger:true}))run(async()=>{await api('delete',{confirm:true});clearSession();return t('Terminé.')})
@@ -565,7 +725,7 @@ $('export').onclick=()=>run(async()=>{
  await loadBook()
  const characters=all().map(({id,cid,name,balance,synced})=>({id,cid,name,balance,synced}))
  const file={format:'ema-export-1',date:new Date().toISOString(),accounts:profile.accounts.map(a=>({label:a.label,characters:a.characters.map(c=>c.cid)})),characters,
-  rows:book.rows.filter(r=>r.mode!=='stock').map(({client,clients,...r})=>({...r,...(client!=null&&whoIs(r,client)?{who:whoIs(r,client)}:{}),...(clients?{clients:clients.map(([n,quantity,guess])=>({who:whoIs(r,n),quantity,estimated:!!guess}))}:{}),item:book.types[r.type]?.[0],place:book.places[r.location]})),fees:book.fees,stock:book.rows.filter(r=>r.mode==='stock').map(r=>({character:r.character,type:r.type,item:book.types[r.type]?.[0],location:r.location,quantity:r.total}))}
+  rows:book.rows.filter(r=>r.mode!=='stock').map(({client,clients,...r})=>({...r,...(client!=null&&whoIs(r,client)?{who:whoIs(r,client)}:{}),...(clients?{clients:clients.map(([n,quantity,guess])=>({who:whoIs(r,n),quantity,estimated:!!guess}))}:{}),item:book.types[r.type]?.[0],place:book.places[r.location]})),fees:book.fees,stock:book.rows.filter(r=>r.mode==='stock').map(r=>({character:r.character,type:r.type,item:book.types[r.type]?.[0],location:r.location,quantity:r.total,...(r.copy?{copy:true}:{})}))}
  save('ema-export-'+file.date.slice(0,10)+'.json',JSON.stringify(file))
 })
 function save(name,text){
@@ -592,6 +752,7 @@ $('restoreFile').onchange=e=>{
 $('accounts').onchange=()=>{page=0;$('characters').value='';draw()};$('characters').onchange=()=>{page=0;draw()}
 $('lang').onchange=e=>{if(profile)run(()=>api('language',{lang:e.target.value}));else{lang=e.target.value;$('status').textContent='';draw()}}
 draw()
+let added=null
 run(async()=>{
  if(!callback){
   try{await api('profile')}catch(e){failed=!e.expected;throw e}
@@ -599,7 +760,7 @@ run(async()=>{
   return
  }
  try{await signedIn()}finally{loading=false}
-})
+}).then(()=>{const c=added&&profile&&all().find(c=>c.id===added);if(c)importAll([c])})
 async function signedIn(){
  const state=query.get('state')
  const nonce=sessionStorage.getItem(attemptKey(state))?.split(':')[1]
@@ -620,6 +781,7 @@ async function signedIn(){
   d=await api('confirm',{ticket:d.ticket,syncOnly:!!d.external})
  }
  $('accounts').value='';$('characters').value=''
- if(d.added){await api('sync',{id:d.added});await loadBook()}
+ added=d.added||null
+ if(!book)await loadBook()
 }
 window.addEventListener('pageshow',e=>{if(e.persisted)location.reload()})

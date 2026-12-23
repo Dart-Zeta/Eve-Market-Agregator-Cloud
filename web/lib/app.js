@@ -3,14 +3,14 @@ import {store} from './store.js'
 import {resealPage} from './blobstore.js'
 import {id,hash,requireOk,fail,chars,seal,open} from './util.js'
 import {login,scopes,exchange,revoke} from './sso.js'
-import {download,due,pauseOf,resolve,whois} from './esi.js'
+import {download,due,pauseOf,resolve,whois,averages} from './esi.js'
 import {plan,shown,readAuto,saveAuto,maxDays,again} from './auto.js'
 const session=28800000,pageSize=12000,feePage=10000,clientPage=20000
 const label=x=>{requireOk(typeof x==='string'&&x.trim()&&x.trim().length<=40);return x.trim()}
 const language=x=>{requireOk(['en','fr','it','de','es','ru','pt','zh-CN'].includes(x));return x}
 const same=(a,b)=>a.cid===b.cid&&a.owner===b.owner
 function profile(d,current){
- return {lang:d.lang,admin:admins.has(chars(d).find(c=>c.id===current)?.cid),accounts:d.accounts.map(a=>({id:a.id,label:a.label,characters:a.characters.map(({id,cid,name,balance,counts,synced,failures,status})=>({id,cid,name,balance,counts,synced,failures,status,current:id===current}))}))}
+ return {lang:d.lang,admin:admins.has(chars(d).find(c=>c.id===current)?.cid),accounts:d.accounts.map(a=>({id:a.id,label:a.label,characters:a.characters.map(({id,cid,name,balance,counts,synced,failures,status,esi})=>({id,cid,name,balance,counts,synced,failures,status,stocked:esi?.assets?.v?esi.assets.at:null,current:id===current}))}))}
 }
 // Add the character to the profile. Pure, so it can run again after a conflict.
 function attach(d,info){
@@ -159,6 +159,7 @@ export async function dispatch(action,p,token){
   const {rows,next,version}=await store.page(uid,d,p.from??null,pageSize)
   return {rows,next,version}
  }
+ if(action==='prices')return {prices:await averages()}
  if(action==='extras')return store.extras(uid,d,p.from??null,feePage)
  if(action==='clients'){
   const all=Object.entries(await store.clients(uid,d)).flatMap(([c,list])=>list.map((x,n)=>[Number(c),n,...x.slice(0,4)])),start=p.from??0
@@ -166,9 +167,9 @@ export async function dispatch(action,p,token){
   return {clients:all.slice(start,start+clientPage),next:start+clientPage<all.length?start+clientPage:null}
  }
  if(action==='sync'){
-  const {error}=await syncCharacter(uid,p.id,guard)
+  const {error,state}=await syncCharacter(uid,p.id,guard)
   if(error)return {error}
-  return profile(await store.load(uid),current)
+  return {...profile(await store.load(uid),current),state}
  }
  if(action==='unlink'){
   const c=chars(d).find(x=>x.id===p.id)

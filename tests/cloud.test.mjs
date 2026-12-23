@@ -35,6 +35,7 @@ const market=()=>Object.assign(world.routes,{
  'wallet/journal':()=>reply([{id:7,date:'2026-12-02T10:00:00Z',ref_type:'transaction_tax',amount:-1.5,description:'Sales tax paid by Ana'},{id:8,date:'2026-12-02T10:00:00Z',ref_type:'player_donation',amount:99}],{expires:3600}),
  assets:()=>reply([{item_id:100,type_id:34,location_id:60003760,quantity:5},{item_id:101,type_id:35,location_id:100,quantity:2}],{expires:3600})})
 
+const later=async(ms,work)=>{const now=Date.now;try{Date.now=()=>now()+ms;return await work()}finally{Date.now=now}}
 test('sign-in: PKCE, state, profile persistence, no token sent to the page',async()=>{
  fresh()
  const s=await dispatch('start',{lang:'it'},''),q=new URL(s.url).searchParams
@@ -249,6 +250,35 @@ test('item names: one unknown identifier does not lose the others',async()=>{
  const {names}=await dispatch('names',{ids:[34,35,666,36]},x.token)
  assert.deepEqual(names,{34:'N34',35:'N35',36:'N36'})
 })
+test('average prices: read once, kept when CCP fails',async()=>{
+ fresh()
+ const x=await login(),read=async()=>(await dispatch('prices',{},x.token)).prices
+ world.routes['markets/prices/']=()=>reply({},{status:503});assert.equal(await read(),null)
+ world.routes['markets/prices/']=()=>reply([{type_id:34,average_price:3.9,adjusted_price:3},{type_id:35,adjusted_price:2}],{expires:3600})
+ const good={34:3.9}
+ await later(120000,async()=>{assert.deepEqual(await read(),good);await read();assert.equal(world.calls.filter(c=>c.route==='markets/prices/').length,2)})
+ world.routes['markets/prices/']=()=>reply({},{status:503})
+ await later(8000000,async()=>assert.deepEqual(await read(),good))
+ await assert.rejects(dispatch('prices',{},''))
+})
+test('blueprint copies are counted apart; every order is linked again once',async()=>{
+ fresh();market();publicNames()
+ world.routes.assets=()=>reply([{item_id:1,type_id:34,location_id:60003760,quantity:5},{item_id:2,type_id:34,location_id:60003760,quantity:1,is_blueprint_copy:true},{item_id:3,type_id:35,location_id:60003760,quantity:1,is_blueprint_copy:true}],{expires:3600})
+ world.routes['wallet/transactions']=()=>reply([trade(5,{type_id:34,unit_price:2.5,is_buy:true,client_id:700001})],{expires:3600})
+ world.routes['orders/history']=()=>reply([],{expires:3600})
+ const {token,...p}=await login(),id=cid(p,'Ana').id,uid=open('session',token).uid
+ const done=await dispatch('sync',{id},token)
+ assert.equal(done.state,'updated');assert.equal(cid(done,'Ana').counts.assets,3);assert(cid(done,'Ana').stocked>0);assert(!JSON.stringify(done).includes('etag'))
+ assert.deepEqual((await dispatch('extras',{},token)).stock.sort((a,b)=>a[1]-b[1]),[[id,34,60003760,6,1],[id,35,60003760,1,1]])
+ assert.equal((await dispatch('sync',{id},token)).state,'current')
+ const linked=async()=>(await dispatch('orders',{},token)).rows.find(r=>r.ref==='1').clients
+ assert.equal((await linked()).length,1)
+ // Lines linked by an earlier version: an import that only brings the balance is enough.
+ await store.update(uid,d=>{const c=d.accounts[0].characters[0];delete c.linked;for(const r of c.rows||[])delete r.clients})
+ if(isPg){const pg=(await import('pg')).default,db=new pg.Client({connectionString:process.env.DATABASE_URL});await db.connect();await db.query("update ema_rows set extra=extra-'clients' where k=$1",[hash(uid)]);await db.end()}
+ assert.equal(await linked(),undefined)
+ await later(120000,()=>dispatch('sync',{id},token));assert.equal((await linked()).length,1)
+})
 test('nested containers count at their place',()=>{
  assert.deepEqual(stock([{item_id:1,type_id:9,location_id:60,quantity:1},{item_id:2,type_id:8,location_id:1,quantity:1},{item_id:3,type_id:7,location_id:2,quantity:4}]),[[9,60,1],[8,60,1],[7,60,4]])
 })
@@ -310,7 +340,6 @@ test('fees: security tax and description; an older reading is completed once',as
 const publicNames=()=>Object.assign(world.routes,{
  'universe/names/':({options})=>{const ids=JSON.parse(options.body);return ids.includes(700003)?reply({},{status:404}):reply(ids.map(id=>({id,name:(id>=800000?'Corp ':'Client ')+id,category:id>=800000?'corporation':'character'})))},
  'characters/affiliation/':({options})=>reply(JSON.parse(options.body).map(id=>({character_id:id,corporation_id:id+100000})))})
-const later=async(ms,work)=>{const now=Date.now;try{Date.now=()=>now()+ms;return await work()}finally{Date.now=now}}
 test('clients: name and corporation at import, on the transaction and on the order',async()=>{
  fresh();market();publicNames()
  const fill=(n,who,x={})=>trade(n,{type_id:34,unit_price:2.5,is_buy:true,client_id:who,...x})
@@ -393,6 +422,12 @@ test('link between orders and transactions: certain, estimated, unknown',()=>{
  assert.deepEqual(after.was,[['2026-12-01T10:00:00Z',5]]);assert.deepEqual(carry([after],[o('1',moved)])[0].was,after.was)
  assert.deepEqual(of(after,s('a',10,0)),{1:[[0,10,0]]});assert.deepEqual(of(o('1',moved),s('a',10,0)),{1:[[0,10,1]]})
  assert.deepEqual(of(o('1',moved),s('a',10,0,{price:9})),{},'too far')
+ // Filled when placed, at a better price than asked: certain, even one second early. Never at a worse price or later.
+ const now={date:'2026-12-01T10:00:00Z'}
+ assert.deepEqual(of(o('1',{buy:true}),s('a',10,0,{...now,buy:true,price:4})),{1:[[0,10,0]]});assert.deepEqual(of(o('1'),s('a',10,0,{date:'2026-12-01T09:59:59Z',price:6})),{1:[[0,10,0]]})
+ assert.deepEqual(of(o('1',{buy:true}),s('a',10,0,{...now,buy:true,price:6})),{});assert.deepEqual(of(o('1',{buy:true}),s('a',10,0,{buy:true,price:4})),{})
+ assert.deepEqual(of(o('1',{buy:true}),s('a',4,0,{...now,buy:true,price:4}),s('b',6,1,{buy:true})),{1:[[1,6,0],[0,4,0]]})
+ assert.deepEqual(of(o('1'),o('2'),s('a',10,0,now),s('b',10,1,now)),{1:[[0,10,1]],2:[[1,10,1]]})
  // A buy order with a range is filled elsewhere.
  assert.deepEqual(of(o('1',{buy:true,range:'region'}),s('a',10,0,{buy:true,location:2})),{1:[[0,10,1]]})
  // Same order in both lists of CCP, unchanged result, and a client that no longer applies.
