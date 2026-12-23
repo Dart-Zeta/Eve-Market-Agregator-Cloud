@@ -112,7 +112,6 @@ Valeur|Value|Стоимость|价值|Valor|Valore|Wert|Valor
 Total des assets|Total assets|Всего активов|资产总计|Total de ativos|Totale asset|Assets gesamt|Total de activos
 Lignes|Lines|Строки|行数|Linhas|Righe|Zeilen|Líneas
 Lignes sans prix|Lines without a price|Строки без цены|无价格的行|Linhas sem preço|Righe senza prezzo|Zeilen ohne Preis|Líneas sin precio
-Copies de plans, sans valeur|Blueprint copies, no value|Копии чертежей, без стоимости|蓝图拷贝，无估值|Cópias de projetos, sem valor|Copie di progetti, senza valore|Blaupausenkopien, ohne Wert|Copias de planos, sin valor
 Copie de plan|Blueprint copy|Копия чертежа|蓝图拷贝|Cópia de projeto|Copia di progetto|Blaupausenkopie|Copia de plano
 Valeur estimée au prix moyen de CCP|Value estimated at CCP’s average price|Оценка по средней цене CCP|按 CCP 平均价格估值|Valor estimado ao preço médio da CCP|Valore stimato al prezzo medio di CCP|Wert geschätzt zum CCP-Durchschnittspreis|Valor estimado al precio medio de CCP
 Prix CCP indisponibles pour le moment.|CCP prices are unavailable for now.|Цены CCP сейчас недоступны.|CCP 价格暂不可用。|Preços da CCP indisponíveis de momento.|Prezzi CCP al momento non disponibili.|CCP-Preise derzeit nicht verfügbar.|Precios de CCP no disponibles por ahora.
@@ -132,9 +131,7 @@ Aucun objet sélectionné|No item selected|Предметы не выбраны|
 Aucun résultat avec ces filtres|No result with these filters|Нет результатов с этими фильтрами|当前筛选条件下无结果|Sem resultados com estes filtros|Nessun risultato con questi filtri|Keine Ergebnisse mit diesen Filtern|Sin resultados con estos filtros
 Aucun ordre en cours|No open order|Нет активных ордеров|没有进行中的订单|Nenhuma ordem em curso|Nessun ordine in corso|Keine offenen Aufträge|Ninguna orden en curso
 Aucun ordre enregistré|No recorded order|Нет сохранённых ордеров|没有已保存的订单|Nenhuma ordem registada|Nessun ordine registrato|Keine Aufträge gespeichert|Ninguna orden registrada
-Aucune exécution enregistrée|No recorded trade|Нет сохранённых сделок|没有已保存的成交记录|Nenhuma transação registada|Nessuna transazione registrata|Keine Transaktionen gespeichert|Ninguna transacción registrada
 Aucun stock enregistré|No recorded asset|Нет сохранённых запасов|没有已保存的库存|Nenhum stock registado|Nessuna giacenza registrata|Kein Bestand gespeichert|Ninguna existencia registrada
-Voir les exécutions|View trades|Показать сделки|查看成交记录|Ver transações|Vedi le transazioni|Transaktionen anzeigen|Ver las transacciones
 Ordres|Orders|Ордера|订单|Ordens|Ordini|Aufträge|Órdenes
 dont exécutions partielles|incl. partly filled|в т. ч. частично исполненные|其中部分成交|das quais parcialmente executadas|di cui eseguiti in parte|davon teilweise ausgeführt|de ellas, ejecutadas en parte
 Hubs|Hubs|Хабы|交易中心|Hubs|Hub|Hubs|Hubs
@@ -176,3 +173,33 @@ Personnage transféré|Character transferred|Персонаж передан|角
 Joueur inactif depuis plus de 60 jours|Player inactive for more than 60 days|Игрок неактивен более 60 дней|玩家超过 60 天未活动|Jogador inativo há mais de 60 dias|Giocatore inattivo da più di 60 giorni|Spieler seit über 60 Tagen inaktiv|Jugador inactivo desde hace más de 60 días
 Pas encore traité|Not processed yet|Ещё не обработан|尚未处理|Ainda não processado|Non ancora elaborato|Noch nicht verarbeitet|Aún no procesada
 Compte|Account|Учётная запись|账户|Conta|Account|Konto|Cuenta
+Stock|Stock|Склад|库存|Stock|Scorte|Bestand|Existencias
+Liste|List|Список|列表|Lista|Elenco|Liste|Lista
+Carte|Map|Карта|地图|Mapa|Mappa|Karte|Mapa
+Carte des stocks|Stock map|Карта склада|库存地图|Mapa de stock|Mappa delle scorte|Bestandskarte|Mapa de existencias
+Nom|Name|Название|名称|Nome|Nome|Name|Nombre
+Nouveau|New|Новый|新|Novo|Nuovo|Neu|Nuevo
+Vu pour la première fois le|First seen on|Впервые замечен|首次发现于|Visto pela primeira vez em|Visto per la prima volta il|Erstmals gesehen am|Visto por primera vez el
+Transactions|Transactions|Сделки|交易记录|Transações|Transazioni|Transaktionen|Transacciones
+Voir tous les ordres|See all orders|Показать все ордера|查看所有订单|Ver todas as ordens|Vedi tutti gli ordini|Alle Aufträge anzeigen|Ver todas las órdenes
+Lignes par page|Rows per page|Строк на странице|每页行数|Linhas por página|Righe per pagina|Zeilen pro Seite|Filas por página
+Copier le nom|Copy name|Копировать название|复制名称|Copiar o nome|Copia il nome|Namen kopieren|Copiar el nombre
+Nom copié|Name copied|Название скопировано|名称已复制|Nome copiado|Nome copiato|Name kopiert|Nombre copiado
+Copie impossible dans ce navigateur.|Copying is not possible in this browser.|Копирование в этом браузере невозможно.|此浏览器无法复制。|Não é possível copiar neste navegador.|Copia non possibile in questo browser.|Kopieren ist in diesem Browser nicht möglich.|No se puede copiar en este navegador.
+Hub|Hub|Хаб|交易中心|Hub|Hub|Hub|Hub
+Hubs principaux|Main hubs|Главные хабы|主要交易中心|Hubs principais|Hub principali|Haupthandelsplätze|Centros principales
+Autres lieux|Other places|Другие места|其他地点|Outros locais|Altri luoghi|Weitere Orte|Otros lugares
+Tous les lieux|All places|Все места|所有地点|Todos os locais|Tutti i luoghi|Alle Orte|Todos los lugares
+Lieux|Places|Места|地点|Locais|Luoghi|Orte|Lugares
+Aucun lieu sélectionné|No place selected|Места не выбраны|未选择地点|Nenhum local selecionado|Nessun luogo selezionato|Kein Ort ausgewählt|Ningún lugar seleccionado
+Tous les blocs|All blocks|Все блоки|所有区块|Todos os blocos|Tutti i blocchi|Alle Blöcke|Todos los bloques
+Blocs affichés|Blocks shown|Показано блоков|显示的区块|Blocos visíveis|Blocchi visibili|Angezeigte Blöcke|Bloques visibles
+Aucun bloc affiché|No block shown|Блоки скрыты|未显示区块|Nenhum bloco visível|Nessun blocco visibile|Kein Block angezeigt|Ningún bloque visible
+Chargement de la carte…|Loading the map…|Загрузка карты…|正在加载地图…|A carregar o mapa…|Caricamento della mappa…|Karte wird geladen…|Cargando el mapa…
+La carte n’a pas pu être chargée. Rechargez la page.|The map could not be loaded. Reload the page.|Не удалось загрузить карту. Обновите страницу.|无法加载地图。请刷新页面。|Não foi possível carregar o mapa. Recarregue a página.|Impossibile caricare la mappa. Ricarichi la pagina.|Die Karte konnte nicht geladen werden. Laden Sie die Seite neu.|No se pudo cargar el mapa. Recargue la página.
+Non situés sur la carte|Not placed on the map|Нет на карте|未在地图上标出|Não situados no mapa|Non situati sulla mappa|Nicht auf der Karte|No situados en el mapa
+Position non fournie par CCP ou hors de la carte.|Position not provided by CCP, or off the map.|CCP не сообщает положение, или место вне карты.|CCP 未提供位置，或位于地图之外。|Posição não fornecida pela CCP ou fora do mapa.|Posizione non fornita da CCP o fuori dalla mappa.|Position von CCP nicht angegeben oder außerhalb der Karte.|Posición no facilitada por CCP o fuera del mapa.
+Sécurité des systèmes|System security|Безопасность систем|星系安全等级|Segurança dos sistemas|Sicurezza dei sistemi|Systemsicherheit|Seguridad de los sistemas
+Zoomer|Zoom in|Приблизить|放大|Aproximar|Ingrandisci|Vergrößern|Acercar
+Dézoomer|Zoom out|Отдалить|缩小|Afastar|Riduci|Verkleinern|Alejar
+Voir toute la carte|Show the whole map|Показать всю карту|显示整张地图|Ver todo o mapa|Mostra tutta la mappa|Ganze Karte anzeigen|Ver todo el mapa

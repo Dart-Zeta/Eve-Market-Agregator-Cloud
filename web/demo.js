@@ -9,7 +9,7 @@ window.emaDemo=(()=>{
   for(const [label,name,id,balance] of people){
    let a=accounts.find(a=>a.label===label)
    if(!a)accounts.push(a={id:accounts.length+1,label,characters:[]})
-   a.characters.push({id,cid:id,name,balance:balance??null,counts:null,synced:null,failures:[],status:'',current:false})
+   a.characters.push({id,cid:id,name,balance:balance??null,fresh:0,counts:null,synced:null,failures:[],status:'',current:false})
   }
   return accounts
  }
@@ -22,13 +22,13 @@ window.emaDemo=(()=>{
    const row={character:i%4+1,mode,ref:String(7000+i),date,buy,type,location:places[i%4],total,left,price},done=total-left
    if(mode==='trades')row.client=i%3
    else if(done&&i%5)row.clients=i%4===1&&done>1?[[i%3,Math.ceil(done*0.7),1],[(i+1)%3,done-Math.ceil(done*0.7),1]]:[[i%3,done,0]]
-   rows.push(mode==='open'?{...row,days:90}:mode==='closed'?{...row,state}:row)
+   rows.push(mode==='open'?{...row,days:90,...(i%5===1?{first:Date.now()-600000}:{})}:mode==='closed'?{...row,state}:row)
    if(mode==='trades'){
     fees.push({character:row.character,ref:String(9000+i),date,kind:'brokers_fee',amount:-price*total*0.015})
     if(!buy)fees.push({character:row.character,ref:String(9500+i),date,kind:'transaction_tax',amount:-price*total*0.034})
    }
   }
-  data={accounts:profileOf(people),rows,fees,clients:people.flatMap(p=>buyers.map((x,n)=>[p[2],n,...x])),stock:people.flatMap((p,i)=>items.map(([type,,total],n)=>[p[2],type,places[(i+n)%4],Math.ceil(total*(i+1)/5)]).filter((x,n)=>(n+i)%3).concat([[p[2],995,places[i],2+i,1+i],[p[2],[519,2048,3057,17887][i],places[i],3]]))}
+  data={accounts:profileOf(people),rows,fees,clients:people.flatMap(p=>buyers.map((x,n)=>[p[2],n,...x])),stock:people.flatMap((p,i)=>items.map(([type,,total],n)=>[p[2],type,places[(i+n)%4],Math.ceil(total*(i+1)/5)]).filter((x,n)=>(n+i)%3).concat([[p[2],995,places[i],2+i,1+i],[p[2],[519,2048,3057,17887][i],places[i],3],[p[2],626,[60012526,60005686,60011893,1035466617946][i],2]]))}
   example=true
  }
  function ingest(entries){
@@ -75,6 +75,7 @@ window.emaDemo=(()=>{
   if(action==='orders')return {rows:data.rows.map(r=>({...r})),next:null,version:''}
   if(action==='extras')return {fees:data.fees,stock:data.stock,next:null}
   if(action==='clients')return {clients:data.clients,next:null}
+  if(action==='prefs')return {prefs:params}
   if(action==='prices')return {prices:Object.fromEntries([...items,[519,1150000],[2048,620000]].map(([type,price])=>[type,price]))}
   if(action==='names')return {names:Object.fromEntries(params.ids.filter(i=>names[i]).map(i=>[i,names[i]]))}
   throw Error('Connexion impossible')

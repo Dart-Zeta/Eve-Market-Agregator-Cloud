@@ -19,6 +19,10 @@ export function mergeMeta(c,snap){
  // A slower request never replaces a more recent reading of the same route.
  const newer=route=>(c.esi?.[route]?.at||0)<=snap.started
  const accepted=new Set(Object.keys(snap.routes).filter(newer))
+ // Nothing is new at the first reading of a character's orders.
+ accepted.found=c.esi?.orders?snap.started:undefined
+ // Times of the last two imports asked by the player: an order found after the first of them is new.
+ if(snap.manual&&accepted.has('orders'))c.looks=[c.looks?.[1]||0,snap.started]
  c.esi={...c.esi}
  for(const r of accepted)c.esi[r]=snap.routes[r]
  if(snap.pause)c.esi.pause=snap.pause
@@ -37,7 +41,7 @@ export function mergeRows(c,snap,accepted){
  const rows=new Map(before.filter(r=>!replaceOpen||r.mode!=='open'&&!(r.state==='unknown'&&still.has(r.ref))).map(r=>[r.mode+r.ref,r]))
  // An order that left the market stays in the history, even if CCP never gives its outcome.
  if(replaceOpen)for(const r of before)if(r.mode==='open'&&!still.has(r.ref)&&!rows.has('closed'+r.ref))rows.set('closed'+r.ref,{...r,mode:'closed',state:'unknown'})
- const incoming=[...carry(before,[...(replaceOpen?snap.open:[]),...(snap.closed||[])]),...numbered(c,snap.trades||[],snap.people)]
+ const incoming=[...carry(before,replaceOpen?snap.open:[],accepted.found),...carry(before,snap.closed||[]),...numbered(c,snap.trades||[],snap.people)]
  for(const r of incoming)rows.set(r.mode+r.ref,{...r,character:c.id})
  relink(rows,c.linked===linkVersion?incoming:null)
  c.linked=linkVersion

@@ -23,7 +23,7 @@ function options(id,key,items){
 }
 let book=null,page=0,sortBy='date',direction=-1,feesPage=0,feesPushed=false
 // One address per screen, so the browser's back button and the administration return to it.
-const screens={open:['goOpen','Ordres en cours'],all:['goAll','Tous les ordres'],trades:['goTrades','Exécutions'],stock:['goStock','Stocks'],accounts:['goAccounts','Comptes EVE']}
+const screens={open:['goOpen','Ordres en cours'],all:['goAll','Tous les ordres'],stock:['goStock','Stock'],map:['goMap','Carte des stocks'],accounts:['goAccounts','Comptes EVE']}
 let screen='open',feesOpen=false
 function readAddress(){
  const [name,sub]=location.hash.slice(1).split('/')
@@ -31,10 +31,16 @@ function readAddress(){
  feesOpen=sub==='fees'
 }
 readAddress()
-const size=50
+// Display choices, saved in the profile: rows per page, and the blocks of the Stock screen (EVE categories, -1 for the total).
+const firstBlocks=[-1,6,7,8,18,25]
+let prefs={rows:10,blocks:null},saving=0
+function savePrefs(change){
+ Object.assign(prefs,change);clearTimeout(saving)
+ saving=setTimeout(async()=>{saving=0;try{await api('prefs',prefs)}catch(e){$('status').className='error';$('status').textContent=t(e.message)}},300)
+}
 const filters=['side','period','state','find']
 // Ticked categories and items. Null means all, including what a later import brings.
-const picked={category:null,itemType:null,assetCategory:null,assetGroup:null,assetMeta:null,assetName:null}
+const picked={category:null,itemType:null,place:null,assetCategory:null,assetGroup:null,assetMeta:null,assetName:null,assetPlace:null,blocks:new Set(firstBlocks)}
 // CCP average prices, asked when the Stocks screen opens.
 let prices=null,pricesAt=0,assetPage=0,assetSort='value',assetDirection=-1
 const textSort=(a,b)=>a.localeCompare(b,lang,{numeric:true,sensitivity:'base'})
@@ -50,18 +56,20 @@ function fromUTC(period,now=new Date()){
 const plain=x=>x.toLocaleLowerCase(lang).normalize('NFD').replace(/[\u0300-\u036f]/g,'')
 function resetFilters(){
  for(const id of ['accounts','characters',...filters])$(id).value=''
- for(const id in picked){picked[id]=null;closePanel(id)}
+ // The choice of blocks is a display choice, not a filter.
+ for(const id in picked){if(id!=='blocks')picked[id]=null;closePanel(id)}
  page=assetPage=0
 }
 function switchScreen(){
  const manage=screen==='accounts'
  document.body.classList.toggle('manage',manage)
  document.body.classList.toggle('connected',!!profile||loading||failed)
- $('book').hidden=manage||!book||screen==='stock';$('assets').hidden=!book||screen!=='stock'
+ $('book').hidden=!book||!['open','all'].includes(screen);$('assets').hidden=$('blocksField').hidden=!book||screen!=='stock';$('mapView').hidden=!book||screen!=='map'
  $('management').hidden=!manage
  $('screenTitle').textContent=t(screens[screen][1])
  if(profile)sessionStorage.screen=screen
  $('menu').setAttribute('aria-label',t('Menu'))
+ for(const [id,name] of [['mapIn','Zoomer'],['mapOut','Dézoomer'],['mapAll','Voir toute la carte']]){$(id).title=t(name);$(id).setAttribute('aria-label',t(name))}
  for(const [name,[id]] of Object.entries(screens))if(name===screen)$(id).setAttribute('aria-current','page');else $(id).removeAttribute('aria-current')
 }
 // Public names, in English for every language: local catalogue first, then CCP names, kept in this browser.
@@ -112,7 +120,7 @@ async function loadBook(){
  renderBook()
 }
 function partialMessage(c){
- const keys={orders:'Ordres en cours',orders_history:'Ordres clôturés',wallet_transactions:'Exécutions',wallet:'Portefeuille',wallet_journal:'Taxes et frais',assets:'Stocks'}
+ const keys={orders:'Ordres en cours',orders_history:'Ordres clôturés',wallet_transactions:'Transactions',wallet:'Portefeuille',wallet_journal:'Taxes et frais',assets:'Stocks'}
  return c.name+' · '+t('Import incomplet')+' · '+c.failures.map(x=>t(keys[x.slice(4,x.lastIndexOf('_'))]||'Données à vérifier dans Comptes EVE')+' ['+x+']').join(', ')
 }
 // Amounts are rounded for display only. A small unit price keeps its decimals, or it would mislead.
@@ -137,7 +145,7 @@ function ordersOf(rows){
  }
  return [...all.values()]
 }
-const itemFilter=()=>['side','find'].some(id=>$(id).value.trim())||[lists.category,lists.itemType].some(l=>l.length&&!l.every(i=>i.on))
+const itemFilter=()=>['side','find'].some(id=>$(id).value.trim())||[lists.category,lists.itemType,lists.place].some(l=>l.length&&!l.every(i=>i.on))
 // Clients of a line: one per person, largest quantity first. Null when no client is known.
 const clientCache=new WeakMap()
 function clientsOf(r){
@@ -241,8 +249,7 @@ function renderTotals(trades,people,start){
 }
 // Counters of the orders listed, all pages included.
 function renderCounters(rows,all){
- const box=$('counters');box.replaceChildren();box.hidden=!['open','all'].includes(screen)
- if(box.hidden)return
+ const box=$('counters');box.replaceChildren()
  const tile=(cls,name,value,title)=>{const el=node(box,'div','');el.className=cls;node(el,'span',t(name));node(el,'b',value);if(title)el.title=title}
  const some=test=>count(rows.filter(test).length),places=[...new Set(rows.map(r=>r.location))].map(x=>book.places[x]||'#'+x),names=[...new Map(rows.map(r=>[r.character,r.person])).values()]
  tile('','Ordres',count(rows.length)+(rows.length<all?' / '+count(all):''))
@@ -251,23 +258,33 @@ function renderCounters(rows,all){
  tile('','Personnages',count(names.length),names.join('\n'));tile('','Hubs',count(places.length),places.sort(textSort).slice(0,40).join('\n')+(places.length>40?'\n…':''))
 }
 // Multiple selection: a button and a panel of check boxes. lists holds what each panel can show now.
+// Main trade stations, under the short name players use.
+const hubs=[[60008494,'Amarr'],[60003760,'Jita'],[60011866,'Dodixie'],[60005686,'Hek'],[60004588,'Rens']]
+function placeChoices(id,held){
+ const others=[...held].filter(x=>!hubs.some(([hub])=>hub===x)).map(x=>({id:x,name:book.places[x]||'#'+x,part:'Autres lieux'}))
+ others.sort((a,b)=>a.name.startsWith('#')-b.name.startsWith('#')||textSort(a.name,b.name))
+ const items=[...hubs.map(([x,name])=>({id:x,name,part:'Hubs principaux',none:!held.has(x)})),...others]
+ choices(id,items,items)
+}
+const placeWords=['Tous les lieux','Lieux','Aucun lieu sélectionné']
 const itemWords=['Tous les objets','Objets','Aucun objet sélectionné'],categoryWords=['Toutes les catégories','Catégories','Aucune catégorie sélectionnée']
-const words={category:categoryWords,itemType:itemWords,assetCategory:categoryWords,assetGroup:['Tous les types','Types','Aucun type sélectionné'],assetMeta:['Tous les méta-groupes','Méta-groupes','Aucun méta-groupe sélectionné'],assetName:itemWords}
+const words={category:categoryWords,itemType:itemWords,assetCategory:categoryWords,assetGroup:['Tous les types','Types','Aucun type sélectionné'],assetMeta:['Tous les méta-groupes','Méta-groupes','Aucun méta-groupe sélectionné'],assetName:itemWords,place:placeWords,assetPlace:placeWords,blocks:['Tous les blocs','Blocs affichés','Aucun bloc affiché']}
 const lists=Object.fromEntries(Object.keys(words).map(id=>[id,[]])),everything={...lists},most=500
 function choices(id,all,visible){
  everything[id]=all.map(i=>i.id)
  lists[id]=visible.map(i=>({...i,on:!picked[id]||picked[id].has(i.id)}))
  const on=lists[id].filter(i=>i.on),[every,some,none]=words[id]
- $(id).textContent=on.length===lists[id].length?t(every):!on.length?t(none):on.length===1?on[0].name:t(some)+' : '+count(on.length)
+ $(id).textContent=on.length===lists[id].length?t(every):!on.length?t(none):on.length===1&&id!=='blocks'?on[0].name:t(some)+' : '+count(on.length)
 }
 function closePanel(id,focus){
  if($(id+'Panel').hidden)return
  $(id+'Panel').hidden=true;$(id).setAttribute('aria-expanded','false');if(focus)$(id).focus()
 }
 function pick(id,ids,on){
- const now=picked[id]||new Set(everything[id])
+ const now=new Set(picked[id]||everything[id])
  for(const x of ids)if(on)now.add(x);else now.delete(x)
- picked[id]=everything[id].every(x=>now.has(x))?null:now
+ picked[id]=id!=='blocks'&&everything[id].every(x=>now.has(x))?null:now
+ if(id==='blocks')savePrefs({blocks:[...now]})
  page=assetPage=0;renderBook()
  for(const box of $(id+'Panel').querySelectorAll('input[type=checkbox]'))box.checked=!picked[id]||picked[id].has(+box.value)
 }
@@ -281,10 +298,11 @@ function openPanel(id){
  const box=node(panel,'div','');box.className='ticks'
  const fill=()=>{
   box.replaceChildren()
-  const found=shown()
+  const found=shown();let part
   for(const i of found.slice(0,most)){
+   if(i.part!==part)node(box,'h4',t(part=i.part))
    const line=node(box,'label',''),tick=node(line,'input','');tick.type='checkbox';tick.value=i.id;tick.checked=i.on
-   tick.onchange=()=>pick(id,[i.id],tick.checked);line.append(i.name)
+   tick.onchange=()=>pick(id,[i.id],tick.checked);line.append(i.name);if(i.none)line.className='none'
   }
   if(!found.length)node(box,'p',t('Aucun résultat'))
   // A long list is searched, not scrolled. The two buttons above still act on all of it.
@@ -310,7 +328,7 @@ function table(id,columns){
 }
 function renderFees(){
  const box=$('fees')
- if(!feesOpen||!profile||!book||screen==='accounts'||screen==='stock'){if(box.open)box.close();return}
+ if(!feesOpen||!profile||!book||!['open','all'].includes(screen)){if(box.open)box.close();return}
  const people=chosenPeople(),rows=chosenFees(people,fromUTC($('period').value)).sort((a,b)=>a.date<b.date?1:a.date>b.date?-1:0)
  const text=id=>$(id).selectedOptions[0]?.textContent
  $('feesScope').textContent=[text('accounts'),text('characters'),text('period'),t('Tous objets et lieux')].join(' · ')+'. '+t('Seuls les débits sont comptés. Les cumuls couvrent toutes les pages.')
@@ -319,20 +337,48 @@ function renderFees(){
   const own=rows.filter(f=>f.kind===kind),total=own.reduce((v,f)=>v-f.amount,0)
   type([[t(name),kind],[count(own.length)],[amount(total)]]).lastChild.title=exact(total)
  }
- const pages=Math.max(1,Math.ceil(rows.length/size));feesPage=Math.min(feesPage,pages-1)
+ const size=prefs.rows;feesPage=turn('fees',feesPage,rows.length)
  const line=table('feeRows',[['Date'],['Personnage'],['Nature'],['Débit','num']]),days=new Intl.DateTimeFormat(lang,{timeZone:'UTC',year:'numeric',month:'2-digit',day:'2-digit'})
  for(const f of rows.slice(feesPage*size,(feesPage+1)*size)){
   const person=people.get(f.character),at=new Date(f.date)
   line([[days.format(at),at.toISOString().slice(11,19)+' EVE Time'],[person.name,person.account],[t(feeNames[f.kind]||f.kind),f.kind+' · ID '+f.ref,f.note],[amount(-f.amount)]]).lastChild.title=exact(-f.amount)
  }
- $('feesPager').hidden=pages===1;$('feesNo').textContent=(feesPage+1)+' / '+pages
- $('feesPrev').disabled=!feesPage;$('feesNext').disabled=feesPage===pages-1
  if(!box.open)box.showModal()
+}
+// Page buttons and rows per page of a list. Returns the page to show.
+const pagers={fees:['feesPager','feesPrev','feesNo','feesNext'],orders:['pager','prev','pageNo','next'],assets:['assetPager','assetPrev','assetNo','assetNext']}
+function turn(name,at,rows){
+ const [bar,back,no,on]=pagers[name],pages=Math.max(1,Math.ceil(rows/prefs.rows)),now=Math.min(at,pages-1)
+ $(bar).hidden=rows<=10;$(no).textContent=(now+1)+' / '+pages;$(back).disabled=!now;$(on).disabled=now===pages-1
+ $(bar).querySelector('select').value=prefs.rows
+ $(bar).parentNode.classList.toggle('ten',prefs.rows===10)
+ return now
+}
+for(const [bar] of Object.values(pagers))$(bar).querySelector('select').onchange=e=>{savePrefs({rows:+e.target.value});page=assetPage=feesPage=0;renderBook();renderFees()}
+// Item name of a list, followed by its copy button.
+function named(cell,r){
+ const b=node(cell,'b',r.item);b.append(copyButton(r.item));cell.firstChild.replaceWith(b);cell.title='#'+r.type
+}
+// Copies an item name, to paste it in the game's search.
+function icon(path){
+ const make=name=>document.createElementNS('http://www.w3.org/2000/svg',name),svg=make('svg'),line=make('path')
+ svg.setAttribute('viewBox','0 0 16 16');svg.setAttribute('aria-hidden','true');line.setAttribute('d',path);svg.append(line);return svg
+}
+function copyButton(name){
+ const b=document.createElement('button'),sheet='M5.5 5.5h8v8h-8zM3 10.5H2.5v-8h8V3';b.type='button';b.className='copy';b.title=t('Copier le nom');b.setAttribute('aria-label',t('Copier le nom')+' : '+name);b.append(icon(sheet))
+ b.onclick=async e=>{
+  e.stopPropagation()
+  try{await navigator.clipboard.writeText(name)}catch{$('status').className='error';$('status').textContent=t('Copie impossible dans ce navigateur.');return}
+  b.classList.add('done');b.replaceChildren(icon('M3 8.5l3.2 3.2L13 4.8'));$('said').textContent=t('Nom copié')+' : '+name
+  setTimeout(()=>{b.classList.remove('done');b.replaceChildren(icon(sheet));$('said').textContent=''},2000)
+ }
+ return b
 }
 function renderBook(){
  if(!profile||screen==='accounts'||!book)return
  if(screen==='stock'){renderAssets();return}
- const people=chosenPeople(),trade=screen==='trades',every=screen==='all'
+ if(screen==='map'){renderMap();return}
+ const people=chosenPeople(),every=screen==='all'
  const types=new Map(),cats=new Map()
  // Items only held in stock have their own screen.
  const traded=book.traded??=new Set(book.rows.filter(r=>r.mode!=='stock').map(r=>r.type))
@@ -346,6 +392,7 @@ function renderBook(){
  const allTypes=[...types.values()].sort(byName),allCats=[...cats.values()].sort(byName)
  choices('category',allCats,allCats)
  choices('itemType',allTypes,allTypes.filter(i=>!picked.category||picked.category.has(i.cat)))
+ placeChoices('place',book.spots??=new Set(book.rows.filter(r=>r.mode!=='stock').map(r=>r.location)))
  const wanted=new Set(lists.itemType.filter(i=>i.on).map(i=>i.id))
  const start=fromUTC($('period').value),side=$('side').value,search=plain($('find').value.trim()),state=$('state').value
  function select(list,mode){
@@ -353,7 +400,7 @@ function renderBook(){
   for(const r of list){
    const person=people.get(r.character),item=types.get(r.type)
    if(!person||Date.parse(r.date)<start||(side&&r.buy!==(side==='buy')))continue
-   if(!wanted.has(r.type))continue
+   if(!wanted.has(r.type)||picked.place&&!picked.place.has(r.location))continue
    const place=book.places[r.location]||'#'+r.location
    const clients=clientsOf(r)
    if(search&&!plain([item.name,r.type,item.category,place,r.location,person.name,person.account,r.ref,...clients.people.flatMap(x=>[x.name,x.corporation])].join(' ')).includes(search))continue
@@ -363,15 +410,15 @@ function renderBook(){
   return out
  }
  const orders=book.orders??=ordersOf(book.rows),trades=select(book.trades??=book.rows.filter(r=>r.mode==='trades'),'trades')
- const source=trade?book.trades:every?orders:orders.filter(r=>r.state==='open')
- const rows=(trade?trades:select(source,screen)).filter(r=>!every||!state||r.state===state)
+ const source=every?orders:orders.filter(r=>r.state==='open')
+ const rows=select(source,screen).filter(r=>!every||!state||r.state===state)
  renderTotals(trades,people,start)
  $('stateFilter').hidden=!every
  // The date follows the column: CCP moves it when the price of an order changes.
  const oldest=every&&rows.length?rows.reduce((v,r)=>r.date<v?r.date:v,rows[0].date):null
  $('oldest').hidden=!oldest;$('oldest').textContent=oldest?t('Ordre le plus ancien')+' : '+moment(oldest):''
- $('lastImport').hidden=trade;if(!trade)renderReading($('lastImport'),'Dernier import',people,lastImport)
- $('basis').textContent=t(trade?'Date et prix de chaque transaction':'Date d’émission et prix de l’ordre')+' · EVE Time'
+ renderReading($('lastImport'),'Dernier import',people,lastImport)
+ $('basis').textContent=t('Date d’émission et prix de l’ordre')+' · EVE Time'
  const rest=side=>amount(rows.reduce((v,r)=>v+(r.buy===side?r.value:0),0))
  $('remaining').textContent=''
  if(screen==='open'){
@@ -380,11 +427,10 @@ function renderBook(){
  }
  const own=source.filter(r=>people.has(r.character))
  renderCounters(rows,own.length)
- $('matches').hidden=!$('counters').hidden;$('matches').textContent=count(rows.length)+' / '+count(own.length)
  const warnings=warningsOf(people)
  $('orderWarning').hidden=!warnings.length;$('orderWarning').textContent=warnings.join(' · ')
- const columns=[['date',trade?'Date':'Émission'],['buy','Sens'],['item','Type d’objet'],['person','Personnage'],['place','Lieu'],
-  ...(every?[['stateName','État']]:[]),['quantity',trade?'Quantité':every?'Exécuté / initial':'Restant / initial'],['price','Prix unitaire'],['value',screen==='open'?'Valeur restante':'Montant'],...(screen==='open'?[['end','Temps restant']]:[]),['client','Client']]
+ const columns=[['date','Date'],['buy','Sens'],['item','Nom'],['person','Personnage'],['place','Lieu'],
+  ...(every?[['stateName','État']]:[]),['quantity',every?'Exécuté / initial':'Restant / initial'],['price','Prix unitaire'],['value',screen==='open'?'Valeur restante':'Montant'],...(screen==='open'?[['end','Temps restant']]:[]),['client','Client']]
  if(every)for(const r of rows)r.stateName=t(stateNames[r.state])
  if(!columns.some(([key])=>key===sortBy)){sortBy='date';direction=-1}
  $('columns').replaceChildren()
@@ -399,8 +445,7 @@ function renderBook(){
  }
  rows.sort((a,b)=>direction*(sortBy==='date'?Date.parse(a.date)-Date.parse(b.date):
   typeof a[sortBy]==='string'?textSort(a[sortBy],b[sortBy]):a[sortBy]-b[sortBy]))
- const pages=Math.max(1,Math.ceil(rows.length/size))
- page=Math.min(page,pages-1)
+ const size=prefs.rows;page=turn('orders',page,rows.length)
  const dates=new Intl.DateTimeFormat(lang,{timeZone:'UTC',year:'numeric',month:'2-digit',day:'2-digit'})
  $('lines').replaceChildren()
  for(const r of rows.slice(page*size,(page+1)*size)){
@@ -411,12 +456,14 @@ function renderBook(){
    return td
   }
   cell(dates.format(new Date(r.date)),new Date(r.date).toISOString().slice(11,19)).title='#'+r.ref
-  cell(t(r.buy?'Achats':'Ventes'),'',r.buy?'buy':'sell')
-  cell(r.item,r.category).title='#'+r.type
+  const way=cell(t(r.buy?'Achats':'Ventes'),'',r.buy?'buy':'sell')
+  // A sale found since the previous import asked by the player.
+  if(!every&&!r.buy&&r.first>people.get(r.character).fresh){const mark=node(way,'span',t('Nouveau'));mark.className='new';mark.title=t('Vu pour la première fois le')+' '+moment(r.first)}
+  named(cell(r.item,r.category),r)
   cell(r.person,r.account)
   cell(r.place).title='#'+r.location
   if(every)cell(r.stateName)
-  cell(count(r.quantity)+(trade?'':' / '+count(r.total)),'','num')
+  cell(count(r.quantity)+' / '+count(r.total),'','num parts')
   cell(amount(r.price,true),'','num').title=exact(r.price)
   cell(amount(r.value),'','num').title=exact(r.value)
   if(screen==='open')cell(r.end?remaining(r.end):'—','','num').title=r.end?moment(r.end):''
@@ -424,14 +471,11 @@ function renderBook(){
  }
  $('empty').hidden=rows.length>0;$('empty').replaceChildren()
  if(!rows.length){
-  const none=['category','itemType'].find(id=>lists[id].length&&!lists[id].some(i=>i.on)),chosen=['characters','accounts'].find(id=>$(id).value)
-  node($('empty'),'p',none?t(words[none][2]):own.length?t('Aucun résultat avec ces filtres'):t({open:'Aucun ordre en cours',all:'Aucun ordre enregistré',trades:'Aucune exécution enregistrée'}[screen])+(chosen?' · '+$(chosen).selectedOptions[0].textContent:''))
+  const none=['category','itemType','place'].find(id=>lists[id].length&&!lists[id].some(i=>i.on)),chosen=['characters','accounts'].find(id=>$(id).value)
+  node($('empty'),'p',none?t(words[none][2]):own.length?t('Aucun résultat avec ces filtres'):t({open:'Aucun ordre en cours',all:'Aucun ordre enregistré'}[screen])+(chosen?' · '+$(chosen).selectedOptions[0].textContent:''))
   if(none||own.length)node($('empty'),'button',t('Réinitialiser les filtres'),()=>$('reset').click())
-  else if(screen==='open'&&book.trades.some(r=>people.has(r.character)))node($('empty'),'button',t('Voir les exécutions'),()=>{location.hash='trades'})
+  else if(screen==='open'&&orders.some(r=>people.has(r.character)))node($('empty'),'button',t('Voir tous les ordres'),()=>{location.hash='all'})
  }
- $('pager').hidden=pages===1
- $('pageNo').textContent=(page+1)+' / '+pages
- $('prev').disabled=!page;$('next').disabled=page===pages-1
  document.querySelector('#book .gridWrap').scrollTop=0
 }
 // Whole days, then hours on the last day.
@@ -443,12 +487,29 @@ async function loadPrices(){
  if(prices&&Date.now()-pricesAt<3600000||Date.now()-pricesAt<60000)return
  pricesAt=Date.now()
  try{prices=(await api('prices')).prices||prices}catch{}
- if(screen==='stock'&&profile&&book)renderAssets()
+ if(['stock','map'].includes(screen)&&profile&&book)renderBook()
 }
-// Stocks: CCP's inventory. Value is an estimate: CCP average price, never for a blueprint copy.
+const assetTypes=()=>new Map(Object.entries(book.types).map(([id,[name,cat,category,group,groupName,meta,metaName]])=>[+id,{id:+id,name,cat:cat??0,category:cat==null?t('Sans catégorie'):category||'#'+cat,group,groupName:groupName||'—',meta,metaName}]))
+// A stock line as shown. Value is an estimate: CCP average price, never for a blueprint copy.
+function assetLine(r,types,people){
+ const i=types.get(r.type),person=people.get(r.character),price=r.copy?null:prices?.[r.type]??null
+ return {type:r.type,location:r.location,copy:r.copy,item:i.name,meta:i.metaName||'',cat:i.cat,category:i.category,group:i.groupName,person:person.name,account:person.account,place:book.places[r.location]||'#'+r.location,quantity:r.total,price,value:price==null?null:price*r.total}
+}
+function assetNotes(people,basis,date,warning){
+ $(basis).textContent=prices?t('Valeur estimée au prix moyen de CCP'):t('Prix CCP indisponibles pour le moment.')
+ renderReading($(date),'Date de l’inventaire',people,c=>c.stocked)
+ const warnings=warningsOf(people);$(warning).hidden=!warnings.length;$(warning).textContent=warnings.join(' · ')
+}
+function renderMap(){
+ loadPrices()
+ const people=chosenPeople(),types=assetTypes()
+ assetNotes(people,'mapBasis','mapDate','mapWarning')
+ stockMap.show(book.rows.filter(r=>r.mode==='stock'&&people.has(r.character)).map(r=>assetLine(r,types,people)))
+}
+// Stock: CCP's inventory.
 function renderAssets(){
  loadPrices()
- const people=chosenPeople(),types=new Map(Object.entries(book.types).map(([id,[name,cat,category,group,groupName,meta,metaName]])=>[+id,{id:+id,name,cat:cat??0,category:cat==null?t('Sans catégorie'):category||'#'+cat,group,groupName:groupName||'—',meta,metaName}]))
+ const people=chosenPeople(),types=assetTypes()
  const base=book.rows.filter(r=>r.mode==='stock'&&people.has(r.character)),held=book.held??=new Set(book.rows.filter(r=>r.mode==='stock').map(r=>r.type)),all=[...held].map(x=>types.get(x))
  const unique=(items,id,name)=>[...new Map(items.map(i=>[i[id],{id:i[id],name:i[name]}])).values()].sort((a,b)=>textSort(a.name,b.name))
  // Category limits the types, and both limit the names. An item hidden this way keeps its own tick.
@@ -458,28 +519,31 @@ function renderAssets(){
  choices('assetGroup',unique(all,'group','groupName'),unique(inCat,'group','groupName'))
  choices('assetMeta',metas(all),metas(inGroup))
  choices('assetName',unique(all,'id','name'),unique(inMeta,'id','name'))
+ placeChoices('assetPlace',book.stores??=new Set(book.rows.filter(r=>r.mode==='stock').map(r=>r.location)))
  const wanted=new Set(inMeta.filter(i=>!picked.assetName||picked.assetName.has(i.id)).map(i=>i.id))
- const rows=base.filter(r=>wanted.has(r.type)).map(r=>{
-  const i=types.get(r.type),person=people.get(r.character),price=r.copy?null:prices?.[r.type]??null
-  return {type:r.type,location:r.location,copy:r.copy,item:i.name,meta:i.metaName||'',cat:i.cat,category:i.category,group:i.groupName,person:person.name,account:person.account,place:book.places[r.location]||'#'+r.location,quantity:r.total,price,value:price==null?null:price*r.total}
- })
+ const rows=base.filter(r=>wanted.has(r.type)&&(!picked.assetPlace||picked.assetPlace.has(r.location))).map(r=>assetLine(r,types,people))
+ // Blocks to show: the usual ones, every category held and those already chosen.
+ const cats=new Map(unique(all,'cat','category').map(c=>[c.id,c.name]))
+ for(const x of [...firstBlocks,...picked.blocks])if(x!==-1&&!cats.has(x))cats.set(x,catalogue.cats[x]||'#'+x)
+ const parts=[{id:-1,name:t('Total des assets')},...[...cats].map(([id,name])=>({id,name})).sort((a,b)=>textSort(a.name,b.name))]
+ choices('blocks',parts,parts)
  const box=$('assetBlocks'),sum=(list,key)=>list.reduce((v,r)=>v+(r[key]||0),0);box.replaceChildren()
- function block(cls,name,list,...details){
+ function block(cls,name,list){
   const el=node(box,'div','');el.className=cls+(list.length?'':' none')
   node(el,'span',name);// Nothing priced in a block: a dash, not a value of zero.
   const priced=prices&&(!list.length||list.some(r=>r.value!=null)),b=node(el,'b',priced?amount(sum(list,'value')):'—');b.title=priced?exact(sum(list,'value')):'';if(priced)node(b,'small','ISK')
-  node(el,'span',t('Quantité')+' : '+count(sum(list,'quantity')))
-  for(const x of details)node(el,'span',x)
+  if(cls!=='all')node(el,'span',t('Quantité')+' : '+count(sum(list,'quantity')))
+  return b
  }
- const unpriced=prices?rows.filter(r=>r.value==null&&!r.copy).length:0,copies=rows.filter(r=>r.copy).length
- block('all',t('Total des assets'),rows,t('Lignes')+' : '+count(rows.length)+(rows.length<base.length?' / '+count(base.length):''),...(unpriced?[t('Lignes sans prix')+' : '+count(unpriced)]:[]),...(copies?[t('Copies de plans, sans valeur')+' : '+count(copies)]:[]))
- const byCat=new Map(unique(base.map(r=>types.get(r.type)),'cat','category').map(c=>[c.id,{name:c.name,rows:[]}]))
- for(const r of rows)byCat.get(r.cat).rows.push(r)
- for(const c of byCat.values())block('',c.name,c.rows)
- $('assetBasis').textContent=prices?t('Valeur estimée au prix moyen de CCP'):t('Prix CCP indisponibles pour le moment.')
- renderReading($('assetDate'),'Date de l’inventaire',people,c=>c.stocked)
- const warnings=warningsOf(people);$('assetWarning').hidden=!warnings.length;$('assetWarning').textContent=warnings.join(' · ')
- const columns=[['item','Objet'],['meta','Méta-groupe'],['category','Catégorie'],['group','Groupe'],['person','Personnage'],['place','Lieu'],['quantity','Quantité'],['value','Valeur']],head=$('assetRows').tHead.rows[0],body=$('assetRows').tBodies[0]
+ box.hidden=!parts.some(p=>picked.blocks.has(p.id))
+ // The total counts every category, shown or not.
+ for(const p of parts)if(picked.blocks.has(p.id)){
+  if(p.id!==-1){block('c'+p.id,p.name,rows.filter(r=>r.cat===p.id));continue}
+  const unpriced=prices?rows.filter(r=>r.value==null).length:0,b=block('all',p.name,rows)
+  if(unpriced)b.title+='\n'+t('Lignes sans prix')+' : '+count(unpriced)
+ }
+ assetNotes(people,'assetBasis','assetDate','assetWarning')
+ const columns=[['item','Nom'],['meta','Méta-groupe'],['category','Catégorie'],['group','Groupe'],['person','Personnage'],['place','Lieu'],['quantity','Quantité'],['value','Valeur']],head=$('assetRows').tHead.rows[0],body=$('assetRows').tBodies[0]
  head.replaceChildren();body.replaceChildren()
  for(const [key,label] of columns){
   const number=['quantity','value'].includes(key),th=node(head,'th','');if(number)th.className='num'
@@ -487,22 +551,20 @@ function renderAssets(){
   node(th,'button',t(label)+(key==='value'?' · ISK':'')+(key===assetSort?(assetDirection===1?' ↑':' ↓'):''),()=>{assetDirection=assetSort===key?-assetDirection:number?-1:1;assetSort=key;assetPage=0;renderAssets()}).className=''
  }
  rows.sort((a,b)=>assetDirection*(['quantity','value'].includes(assetSort)?(a[assetSort]??-1)-(b[assetSort]??-1):textSort(a[assetSort],b[assetSort]))||textSort(a.item,b.item))
- const pages=Math.max(1,Math.ceil(rows.length/size));assetPage=Math.min(assetPage,pages-1)
+ const size=prefs.rows;assetPage=turn('assets',assetPage,rows.length)
  for(const r of rows.slice(assetPage*size,(assetPage+1)*size)){
   const tr=node(body,'tr','');let column=0
   const cell=(value,detail,cls='')=>{const td=node(tr,'td',value);td.className=cls;td.dataset.label=t(columns[column++][1]);if(detail)node(td,'span',detail);return td}
-  cell(r.item,r.copy&&t('Copie de plan'),'item').title='#'+r.type
+  named(cell(r.item,r.copy&&t('Copie de plan'),'item'),r)
   cell(r.meta||'—');cell(r.category);cell(r.group);cell(r.person,r.account);cell(r.place,'','place').title='#'+r.location
   cell(count(r.quantity),'','num');cell(r.value==null?'—':amount(r.value),'','num').title=r.value==null?'':exact(r.price)+' × '+count(r.quantity)
  }
  $('assetEmpty').hidden=rows.length>0;$('assetEmpty').replaceChildren()
  if(!rows.length){
-  const none=['assetCategory','assetGroup','assetMeta','assetName'].find(id=>lists[id].length&&!lists[id].some(i=>i.on))
+  const none=['assetCategory','assetGroup','assetMeta','assetName','assetPlace'].find(id=>lists[id].length&&!lists[id].some(i=>i.on))
   node($('assetEmpty'),'p',t(none?words[none][2]:base.length?'Aucun résultat avec ces filtres':'Aucun stock enregistré'))
   if(none||base.length)node($('assetEmpty'),'button',t('Réinitialiser les filtres'),()=>$('assetReset').click())
  }
- $('assetPager').hidden=pages===1;$('assetNo').textContent=(assetPage+1)+' / '+pages
- $('assetPrev').disabled=!assetPage;$('assetNext').disabled=assetPage===pages-1
 }
 $('assetReset').onclick=()=>{resetFilters();draw()}
 $('assetPrev').onclick=()=>{assetPage--;renderAssets()}
@@ -580,10 +642,10 @@ function draw(){
  lock()
 }
 function clearSession(){
- book=null;jobs=null;$('jobs').hidden=true;resetFilters();delete sessionStorage.screen
+ book=null;jobs=null;clearTimeout(saving);saving=0;prefs={rows:10,blocks:null};picked.blocks=new Set(firstBlocks);stockMap.clear();$('jobs').hidden=true;resetFilters();delete sessionStorage.screen
  if($('fees').open)$('fees').close()
  history.replaceState(null,'','/');readAddress()
- for(const key of ['lines','itemType','category','itemTypePanel','categoryPanel','counters','assetBlocks','assetDate','oldest','lastImport','columns','matches','basis','remaining','wallet','orderWarning'])$(key).replaceChildren()
+ for(const key of ['lines','itemType','category','itemTypePanel','categoryPanel','counters','assetBlocks','assetDate','oldest','lastImport','columns','basis','mapBasis','mapDate','mapWarning','assetWarning','placePanel','assetPlacePanel','blocksPanel','place','assetPlace','blocks','remaining','wallet','orderWarning'])$(key).replaceChildren()
  for(const id of ['assetCategory','assetGroup','assetMeta','assetName'])for(const x of [id,id+'Panel'])$(x).replaceChildren()
  for(const part of ['tHead','tBodies'])(part==='tHead'?$('assetRows').tHead.rows[0]:$('assetRows').tBodies[0]).replaceChildren()
  profile=null;$('totals').replaceChildren();$('accounts').replaceChildren();$('characters').replaceChildren()}
@@ -621,6 +683,8 @@ async function api(action,params={}){
 async function received(d,action){
  if(d.accounts){
   lang=d.lang;profile=d;loading=failed=false
+  // A choice being saved wins over the answer to an earlier request.
+  if(d.prefs&&!saving){prefs={rows:d.prefs.rows||10,blocks:d.prefs.blocks||null};picked.blocks=new Set(prefs.blocks||firstBlocks)}
   // During an import the lists stay as they are: the new data comes at the end.
   if(importing&&action==='sync'){if(screen==='accounts')draw();return d}
   if(!book)draw() // the menu does not wait for the orders
@@ -724,7 +788,7 @@ const whoIs=(r,n)=>n==null?null:book.clients[r.character]?.[n]||null
 $('export').onclick=()=>run(async()=>{
  await loadBook()
  const characters=all().map(({id,cid,name,balance,synced})=>({id,cid,name,balance,synced}))
- const file={format:'ema-export-1',date:new Date().toISOString(),accounts:profile.accounts.map(a=>({label:a.label,characters:a.characters.map(c=>c.cid)})),characters,
+ const file={format:'ema-export-1',date:new Date().toISOString(),accounts:profile.accounts.map(a=>({label:a.label,characters:a.characters.map(c=>c.cid)})),prefs,characters,
   rows:book.rows.filter(r=>r.mode!=='stock').map(({client,clients,...r})=>({...r,...(client!=null&&whoIs(r,client)?{who:whoIs(r,client)}:{}),...(clients?{clients:clients.map(([n,quantity,guess])=>({who:whoIs(r,n),quantity,estimated:!!guess}))}:{}),item:book.types[r.type]?.[0],place:book.places[r.location]})),fees:book.fees,stock:book.rows.filter(r=>r.mode==='stock').map(r=>({character:r.character,type:r.type,item:book.types[r.type]?.[0],location:r.location,quantity:r.total,...(r.copy?{copy:true}:{})}))}
  save('ema-export-'+file.date.slice(0,10)+'.json',JSON.stringify(file))
 })
@@ -745,6 +809,8 @@ $('restoreFile').onchange=e=>{
    const rows=data.rows.filter(r=>r.character===old.id&&['trades','closed'].includes(r.mode)).map(({mode,ref,date,buy,type,location,total,left,price,state,was,range,who})=>({mode,ref,date,buy,type,location,total,left,price,state,was,range,who:who?.[1]&&who[3]?who:undefined}))
    for(let n=0;n<rows.length;n+=2000)total+=(await api('restore',{id:c.id,rows:rows.slice(n,n+2000)})).restored
   }
+  // Display choices of the file. An unusable one is ignored.
+  if(data.prefs)await api('prefs',{rows:data.prefs.rows,blocks:data.prefs.blocks??null}).then(d=>{prefs=d.prefs;picked.blocks=new Set(prefs.blocks||firstBlocks)}).catch(e=>{if(!profile)throw e})
   await loadBook()
   return t('Lignes restaurées')+' : '+count(total)
  })

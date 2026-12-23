@@ -164,7 +164,7 @@ export function pgStore(connectionString){
    const accepted=mergeMeta(c,snap)
    const refs=[...(snap.open||[]),...(snap.closed||[])].map(r=>r.ref)
    const before=refs.length?(await q("select * from ema_rows where k=$1 and c=$2 and mode in('open','closed') and ref=any($3::text[])",[k,cid,refs])).rows.map(rowOf):[]
-   const market=carry(before,snap.open||[]),closed=carry(before,snap.closed||[]),trades=await numbered(q,k,cid,snap.trades||[],snap.people)
+   const market=carry(before,snap.open||[],accepted.found),closed=carry(before,snap.closed||[]),trades=await numbered(q,k,cid,snap.trades||[],snap.people)
    if(accepted.has('orders')&&snap.open){
     const still=snap.open.map(r=>r.ref)
     // An order that left the market stays in the history, even if CCP never gives its outcome.

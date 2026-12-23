@@ -42,10 +42,10 @@ La clé EMA_DATA_KEY n’a pas de copie hors de Vercel. Ne jamais l’écraser a
 Tester sur les deux stockages et dans le navigateur avant chaque mise en ligne.
 
 ## Menus · 22 décembre 2026
-Naviguer par une barre latérale à gauche, côté administration et côté joueur. Côté joueur, la consultation des ordres reste en premier et la gestion des comptes toujours en fin de menu. Demander une confirmation avant toute réinitialisation d’historique.
+Naviguer par une barre latérale à gauche, côté administration et côté joueur. Côté joueur, la consultation des ordres reste en premier et la gestion des comptes en fin de menu, avant Administration. Demander une confirmation avant toute réinitialisation d’historique.
 
 ## Lots · 23 décembre 2026
 Analyser chaque demande une par une et la mettre en attente. Développer, tester et publier le lot en une fois, seulement quand Patrick le demande.
 Afficher tout l’historique importé par compte, sans limite d’âge : les limites de CCP ne concernent que ce qu’un import peut récupérer. Heures en EVE Time. Noms d’objets et catégories en anglais. Montants ISK sans décimales, sauf prix unitaires sous 10 ISK. Achats en bleu, ventes en vert.
-Couleurs identiques sur tout le site : achats en bleu, ventes et crédits en vert, frais et débits en orange. Garder le nom du menu « Exécutions ».
+Couleurs identiques sur tout le site : achats en bleu, ventes et crédits en vert, frais et débits en orange. Menus : Ordres, Stock, Comptes EVE, puis Administration. L’écran Exécutions est retiré. Listes à 10 lignes par défaut, haut des pages compact. Les choix d’affichage du joueur sont conservés.
 Stocks valorisés au prix moyen de CCP, choix de Patrick. Le bouton des filtres se nomme « Réinitialiser les filtres » partout.

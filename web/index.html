@@ -11,20 +11,21 @@
 <div id="login" hidden><h2 data-i="Comptes EVE"></h2><button id="sso" data-i="Connexion avec EVE Online"></button><p><a href="/demo.html" data-i="Exemple"></a></p></div>
 <div id="profile" class="shell" hidden>
 <nav class="menu" id="menu">
+<div role="group" aria-labelledby="menuOrders"><span id="menuOrders" data-i="Ordres"></span>
 <button id="goOpen" data-i="Ordres en cours"></button>
-<button id="goAll" data-i="Tous les ordres"></button>
-<button id="goTrades" data-i="Exécutions"></button>
-<button id="goStock" data-i="Stocks"></button>
-<a id="admin" href="/admin.html" data-i="Administration" hidden></a>
+<button id="goAll" data-i="Tous les ordres"></button></div>
+<div role="group" aria-labelledby="menuStock"><span id="menuStock" data-i="Stock"></span>
+<button id="goStock" data-i="Liste"></button>
+<button id="goMap" data-i="Carte"></button></div>
 <button id="goAccounts" data-i="Comptes EVE"></button>
+<a id="admin" href="/admin.html" data-i="Administration" hidden></a>
 </nav>
 <div class="content">
 <div class="row head"><h2 id="screenTitle"></h2>
-<div class="row"><button class="secondary" id="logout" data-i="Se déconnecter"></button></div></div>
-<div class="row scope">
-<div class="row" id="scopeLeft"><select id="accounts"></select><select id="characters"></select></div>
-<button id="sync" data-i="Import des données"></button>
-</div>
+<div class="row" id="scopeLeft"><select id="accounts"></select><select id="characters"></select>
+<div class="field" id="blocksField" hidden><button type="button" class="choice" id="blocks" aria-expanded="false"></button><div class="panel" id="blocksPanel" role="group" aria-labelledby="blocks" hidden></div></div></div>
+<div class="row"><button id="sync" data-i="Import des données"></button><button class="secondary" id="logout" data-i="Se déconnecter"></button></div></div>
+<p id="said" role="status"></p>
 <div id="jobs" hidden><div class="row"><b id="jobsTitle" aria-live="polite"></b><button class="secondary" id="jobsClose" data-i="Fermer"></button></div><progress id="jobsBar" aria-labelledby="jobsTitle"></progress><ul id="jobsList"></ul><p id="jobsHint" data-i="Gardez cette page ouverte jusqu’à la fin. Vous pouvez changer d’écran dans EMA."></p></div>
 <div id="book">
  <div id="totals"></div>
@@ -42,10 +43,11 @@
    <option value="cancelled" data-i="Annulé"></option><option value="expired" data-i="Expiré"></option><option value="unknown" data-i="Clôturé, issue inconnue"></option>
   </select></label>
   <div class="field"><span data-i="Catégorie" id="categoryName"></span><button type="button" class="choice" id="category" aria-expanded="false" aria-labelledby="categoryName category"></button><div class="panel" id="categoryPanel" role="group" aria-labelledby="categoryName" hidden></div></div>
-  <div class="field"><span data-i="Type d’objet" id="itemTypeName"></span><button type="button" class="choice" id="itemType" aria-expanded="false" aria-labelledby="itemTypeName itemType"></button><div class="panel" id="itemTypePanel" role="group" aria-labelledby="itemTypeName" hidden></div></div>
+  <div class="field"><span data-i="Nom de l’objet" id="itemTypeName"></span><button type="button" class="choice" id="itemType" aria-expanded="false" aria-labelledby="itemTypeName itemType"></button><div class="panel" id="itemTypePanel" role="group" aria-labelledby="itemTypeName" hidden></div></div>
+  <div class="field"><span data-i="Hub" id="placeName"></span><button type="button" class="choice" id="place" aria-expanded="false" aria-labelledby="placeName place"></button><div class="panel" id="placePanel" role="group" aria-labelledby="placeName" hidden></div></div>
   <label><span data-i="Rechercher"></span><input id="find" type="search" autocomplete="off"></label>
  </div>
- <div class="row sub"><div class="notes"><p id="basis"></p><p id="oldest"></p><p id="lastImport"></p></div><p id="remaining"></p><b id="matches" aria-live="polite"></b><button class="secondary" id="reset" data-i="Réinitialiser les filtres"></button></div>
+ <div class="row sub"><div class="notes"><p id="basis"></p><p id="oldest"></p><p id="lastImport"></p></div><p id="remaining"></p><button class="secondary" id="reset" data-i="Réinitialiser les filtres"></button></div>
  <p id="orderWarning" class="warning" role="status" hidden></p>
  <div class="gridWrap" tabindex="0">
   <table id="orders">
@@ -57,7 +59,7 @@
  <div class="row pager" id="pager">
   <button class="secondary" id="prev" data-i="Précédent"></button>
   <span id="pageNo"></span>
-  <button class="secondary" id="next" data-i="Suivant"></button>
+  <button class="secondary" id="next" data-i="Suivant"></button><label><span data-i="Lignes par page"></span><select id="perPage"><option>10</option><option>50</option><option>100</option></select></label>
  </div>
 </div>
 
@@ -68,11 +70,21 @@
   <div class="field"><span data-i="Type d’objet" id="assetGroupName"></span><button type="button" class="choice" id="assetGroup" aria-expanded="false" aria-labelledby="assetGroupName assetGroup"></button><div class="panel" id="assetGroupPanel" role="group" aria-labelledby="assetGroupName" hidden></div></div>
   <div class="field"><span data-i="Méta-groupe" id="assetMetaName"></span><button type="button" class="choice" id="assetMeta" aria-expanded="false" aria-labelledby="assetMetaName assetMeta"></button><div class="panel" id="assetMetaPanel" role="group" aria-labelledby="assetMetaName" hidden></div></div>
   <div class="field"><span data-i="Nom de l’objet" id="assetNameName"></span><button type="button" class="choice" id="assetName" aria-expanded="false" aria-labelledby="assetNameName assetName"></button><div class="panel" id="assetNamePanel" role="group" aria-labelledby="assetNameName" hidden></div></div>
+  <div class="field"><span data-i="Hub" id="assetPlaceName"></span><button type="button" class="choice" id="assetPlace" aria-expanded="false" aria-labelledby="assetPlaceName assetPlace"></button><div class="panel" id="assetPlacePanel" role="group" aria-labelledby="assetPlaceName" hidden></div></div>
  </div>
  <div class="row sub"><div class="notes"><p id="assetBasis"></p><p id="assetDate"></p></div><button class="secondary" id="assetReset" data-i="Réinitialiser les filtres"></button></div>
  <p id="assetWarning" class="warning" role="status" hidden></p>
  <div class="gridWrap" tabindex="0"><table id="assetRows"><thead><tr></tr></thead><tbody></tbody></table><div id="assetEmpty" class="empty" hidden></div></div>
- <div class="row pager" id="assetPager"><button class="secondary" id="assetPrev" data-i="Précédent"></button><span id="assetNo"></span><button class="secondary" id="assetNext" data-i="Suivant"></button></div>
+ <div class="row pager" id="assetPager"><button class="secondary" id="assetPrev" data-i="Précédent"></button><span id="assetNo"></span><button class="secondary" id="assetNext" data-i="Suivant"></button><label><span data-i="Lignes par page"></span><select id="assetPerPage"><option>10</option><option>50</option><option>100</option></select></label></div>
+</div>
+
+<div id="mapView" hidden>
+ <div class="row sub"><div class="notes"><p id="mapBasis"></p><p id="mapDate"></p></div></div>
+ <p id="mapWarning" class="warning" role="status" hidden></p>
+ <div class="mapStage"><div class="mapFrame"><canvas id="mapCanvas" role="img" aria-labelledby="screenTitle"></canvas>
+  <div class="mapZoom"><button id="mapIn" class="secondary">+</button><button id="mapOut" class="secondary">−</button><button id="mapAll" class="secondary">⤢</button></div>
+  <div id="mapKey"><span data-i="Sécurité des systèmes"></span><i></i><div><span>−1</span><span>0</span><span>1</span></div></div></div>
+ <div id="mapSide"></div></div>
 </div>
 
 <div id="management" hidden>
@@ -92,6 +104,6 @@
 <p id="feesScope"></p>
 <div class="gridWrap"><table id="feeTypes"><thead><tr></tr></thead><tbody></tbody></table></div>
 <div class="gridWrap" tabindex="0"><table id="feeRows"><thead><tr></tr></thead><tbody></tbody></table></div>
-<div class="row" id="feesPager"><button class="secondary" id="feesPrev" data-i="Précédent"></button><span id="feesNo"></span><button class="secondary" id="feesNext" data-i="Suivant"></button></div></dialog>
+<div class="row pager" id="feesPager"><button class="secondary" id="feesPrev" data-i="Précédent"></button><span id="feesNo"></span><button class="secondary" id="feesNext" data-i="Suivant"></button><label><span data-i="Lignes par page"></span><select id="feesPerPage"><option>10</option><option>50</option><option>100</option></select></label></div></dialog>
 <noscript>JavaScript is required.</noscript>
-<script src="/texts.js"></script><script src="/app.js"></script></html>
+<script src="/texts.js"></script><script src="/map.js"></script><script src="/app.js"></script></html>

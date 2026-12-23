@@ -10,7 +10,7 @@ const label=x=>{requireOk(typeof x==='string'&&x.trim()&&x.trim().length<=40);re
 const language=x=>{requireOk(['en','fr','it','de','es','ru','pt','zh-CN'].includes(x));return x}
 const same=(a,b)=>a.cid===b.cid&&a.owner===b.owner
 function profile(d,current){
- return {lang:d.lang,admin:admins.has(chars(d).find(c=>c.id===current)?.cid),accounts:d.accounts.map(a=>({id:a.id,label:a.label,characters:a.characters.map(({id,cid,name,balance,counts,synced,failures,status,esi})=>({id,cid,name,balance,counts,synced,failures,status,stocked:esi?.assets?.v?esi.assets.at:null,current:id===current}))}))}
+ return {lang:d.lang,prefs:d.prefs||{},admin:admins.has(chars(d).find(c=>c.id===current)?.cid),accounts:d.accounts.map(a=>({id:a.id,label:a.label,characters:a.characters.map(({id,cid,name,balance,counts,synced,failures,status,esi,looks})=>({id,cid,name,balance,counts,synced,failures,status,fresh:looks?.[0]||0,stocked:esi?.assets?.v?esi.assets.at:null,current:id===current}))}))}
 }
 // Add the character to the profile. Pure, so it can run again after a conflict.
 function attach(d,info){
@@ -30,7 +30,7 @@ function attach(d,info){
  return {added:person.id}
 }
 // Returns {state} when done (updated, partial or current), or {error}: why nothing new could be read.
-export async function syncCharacter(uid,cid,guard=()=>{}){
+export async function syncCharacter(uid,cid,guard=()=>{},manual=false){
  let c=chars(await store.load(uid)).find(x=>x.id===cid)
  requireOk(c,403)
  if(!c.refresh)return {error:c.status==='transfer'?'transfer':'invalid_grant'}
@@ -55,7 +55,7 @@ export async function syncCharacter(uid,cid,guard=()=>{}){
   const {d}=await store.update(uid,d=>at(d,x=>{x.refresh=auth.refresh}))
   c=chars(d).find(x=>x.id===cid)
  }
- const snap=await download(c,auth.access)
+ const snap={...await download(c,auth.access),manual}
  if(snap.failures.length){console.warn('EMA partial',snap.failures.join(','));for(const f of snap.failures)await store.event(f)}
  const unnamed=await store.unnamed(uid,cid,snap.trades||[])
  // Without an answer the import continues: the client is kept and its name is asked again next time.
@@ -145,6 +145,12 @@ export async function dispatch(action,p,token){
  if(action==='logout'){await store.update(uid,x=>{delete x.sessions[hash(token)]});return {end:true}}
  if(action==='logout-all'){await store.update(uid,x=>{x.sessions={}});return {end:true}}
  if(action==='language')return profile((await store.update(uid,x=>{guard(x);x.lang=language(p.lang)})).d,current)
+ if(action==='prefs'){
+  // Display choices of the player: blocks of the Stock screen (EVE categories, -1 for the total) and rows per page.
+  requireOk([10,50,100].includes(p.rows)&&(p.blocks===null||Array.isArray(p.blocks)&&p.blocks.length<=100&&p.blocks.every(x=>Number.isSafeInteger(x)&&x>=-1&&x<1000000)))
+  const {d:saved}=await store.update(uid,x=>{guard(x);x.prefs={blocks:p.blocks&&[...new Set(p.blocks)],rows:p.rows}})
+  return {prefs:saved.prefs}
+ }
  if(action==='rename'){
   const name=label(p.label)
   const {d:saved}=await store.update(uid,x=>{
@@ -167,7 +173,7 @@ export async function dispatch(action,p,token){
   return {clients:all.slice(start,start+clientPage),next:start+clientPage<all.length?start+clientPage:null}
  }
  if(action==='sync'){
-  const {error,state}=await syncCharacter(uid,p.id,guard)
+  const {error,state}=await syncCharacter(uid,p.id,guard,true)
   if(error)return {error}
   return {...profile(await store.load(uid),current),state}
  }

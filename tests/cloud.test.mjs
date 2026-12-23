@@ -8,7 +8,7 @@ import {carry,link,number} from '../web/lib/clients.js'
 import {allow,limits} from '../web/lib/limit.js'
 import {seal,open,openWith,hash} from '../web/lib/util.js'
 import {keys,keyState} from '../web/lib/config.js'
-const {dispatch,daily}=await import('../web/lib/app.js')
+const {dispatch,daily,syncCharacter}=await import('../web/lib/app.js')
 const {store}=await import('../web/lib/store.js')
 const isPg=store.kind==='postgres'
 const forgetRun=()=>store.saveSetting?.('run',null)
@@ -317,6 +317,36 @@ test('an order gone from the market stays in the history',async()=>{
   await dispatch('sync',{id},token)
   assert.deepEqual(await rows(),{open1:'',closed2:'expired',closed3:'expired',closed4:'cancelled'})
  }finally{Date.now=now}
+})
+test('new orders: found since the previous import asked by the player',async()=>{
+ fresh();market()
+ const {token,...p}=await login(),id=cid(p,'Ana').id,{uid}=open('session',token),now=Date.now
+ let n=0,list=[order(1)]
+ world.routes.orders=()=>reply(list,{expires:60})
+ const step=async work=>{const shift=++n*600000;Date.now=()=>now()+shift;await work();const fresh=cid(await dispatch('profile',{},token),'Ana').fresh;return (await dispatch('orders',{},token)).rows.filter(r=>r.mode==='open'&&r.first>fresh).map(r=>r.ref).sort().join()}
+ const asked=()=>step(async()=>{await dispatch('sync',{id},token)}),automatic=()=>step(async()=>{await syncCharacter(uid,id)})
+ try{
+  assert.equal(await asked(),'')
+  list=[order(1,{price:3,issued:'2026-12-02T10:00:00Z',volume_remain:1}),order(2)];assert.equal(await asked(),'2')
+  assert.equal((await dispatch('sync',{id},token)).state,'current')
+  assert.equal(cid(await dispatch('profile',{},token),'Ana').fresh>0,true)
+  list=[order(1),order(2),order(5)];assert.equal(await automatic(),'2,5')
+  // Seen by the automatic import first, still new at the next one asked by the player, then not.
+  assert.equal(await asked(),'5')
+  const works=world.routes.orders;world.routes.orders=()=>reply([],{status:500})
+  assert.equal(await asked(),'5')
+  world.routes.orders=works;assert.equal(await asked(),'')
+  // An order that comes back is not new.
+  list=[order(1)];await asked();list=[order(1),order(2)];assert.equal(await asked(),'')
+ }finally{Date.now=now}
+})
+test('display choices follow the player',async()=>{
+ fresh()
+ const x=await login();assert.deepEqual(x.prefs,{})
+ await dispatch('prefs',{blocks:[-1,6,6,25],rows:50},x.token)
+ assert.deepEqual((await login()).prefs,{blocks:[-1,6,25],rows:50})
+ assert.deepEqual((await dispatch('prefs',{blocks:null,rows:10},x.token)).prefs,{blocks:null,rows:10})
+ for(const bad of [{blocks:null,rows:20},{blocks:['6'],rows:10},{blocks:'6',rows:10},{blocks:[-2],rows:10},{blocks:Array(101).fill(6),rows:10},{rows:10}])await assert.rejects(dispatch('prefs',bad,x.token))
 })
 test('fees: security tax and description; an older reading is completed once',async()=>{
  fresh();market()
