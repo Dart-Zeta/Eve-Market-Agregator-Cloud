@@ -33,7 +33,9 @@ function readAddress(){
 readAddress()
 const size=50
 let serverStock=false
-const filters=['side','period','state','category','itemType','find']
+const filters=['side','period','state','find']
+// Ticked categories and items. Null means all, including what a later import brings.
+const picked={category:null,itemType:null}
 const textSort=(a,b)=>a.localeCompare(b,lang,{numeric:true,sensitivity:'base'})
 function fromUTC(period,now=new Date()){
  const y=now.getUTCFullYear(),m=now.getUTCMonth(),d=now.getUTCDate()
@@ -47,6 +49,7 @@ function fromUTC(period,now=new Date()){
 const plain=x=>x.toLocaleLowerCase(lang).normalize('NFD').replace(/[\u0300-\u036f]/g,'')
 function resetFilters(){
  for(const id of ['accounts','characters',...filters])$(id).value=''
+ for(const id in picked){picked[id]=null;closePanel(id)}
  page=0
 }
 function switchScreen(){
@@ -97,7 +100,8 @@ async function loadBook(){
   }
   if(part.version===version)break
  }
- const data={rows,fees:extras.fees}
+ const data={rows,fees:extras.fees,clients:{}}
+ for(let from=0;from!=null;){const part=await api('clients',{from});for(const [c,n,...who] of part.clients)(data.clients[c]??=[])[n]=who;from=part.next}
  // Assets use the same table: total is the quantity held.
  for(const [character,type,location,quantity] of extras.stock)rows.push({mode:'stock',ref:'',character,date:'',buy:false,type,location,total:quantity,left:0,price:0})
  await nameEverything(data)
@@ -131,7 +135,37 @@ function ordersOf(rows){
  }
  return [...all.values()]
 }
-const itemFilter=()=>['side','category','itemType','find'].some(id=>$(id).value.trim())
+const itemFilter=()=>['side','find'].some(id=>$(id).value.trim())||Object.values(lists).some(l=>l.length&&!l.every(i=>i.on))
+// Clients of a line: one per person, largest quantity first. Null when no client is known.
+const clientCache=new WeakMap()
+function clientsOf(r){
+ if(clientCache.has(r))return clientCache.get(r)
+ const list=book.clients[r.character]||[],people=new Map(),done=r.total-r.left
+ let known=0
+ for(const [n,quantity,guess] of r.mode==='trades'?(r.client==null?[]:[[r.client,r.total,0]]):r.clients||[]){
+  const who=n==null?null:list[n]
+  if(!who)continue
+  const x=people.get(who[0])||{name:who[1]||'#'+who[0],corporation:who[3]||'',quantity:0,guess:false}
+  x.quantity+=quantity;x.guess||=!!guess;known+=quantity
+  people.set(who[0],x)
+ }
+ const out={people:[...people.values()].sort((a,b)=>b.quantity-a.quantity),missing:Math.max(0,done-known),done}
+ clientCache.set(r,out)
+ return out
+}
+function clientCell(td,r){
+ const {people:[first,...others],missing,done}=r.clients
+ if(!first){td.textContent=done?t('Non déterminé'):'—';return}
+ const guess=[first,...others].some(x=>x.guess),name=first.name+(others.length?' + '+count(others.length):'')
+ td.textContent=''
+ if(others.length||missing||guess){
+  const b=node(td,'button',name,()=>ask([r.item+' · '+t('Clients'),...r.clients.people.map(x=>x.name+(x.corporation&&x.corporation!==x.name?' · '+x.corporation:'')+'\n'+t('Quantité')+' : '+count(x.quantity)+(x.guess?' · '+t('estimé'):'')),
+   ...(missing?[t('Non déterminé')+'\n'+t('Quantité')+' : '+count(missing)]:[]),
+   ...(guess?[t('Estimé : CCP ne relie pas les transactions aux ordres. EMA a retenu l’ordre le plus proche.')]:[])].join('\n\n'),{notice:true}))
+  b.className='link'
+ }else td.textContent=name
+ node(td,'span',[first.corporation!==first.name&&first.corporation,guess&&t('estimé')].filter(Boolean).join(' · '))
+}
 function chosenPeople(){
  const people=new Map()
  for(const a of profile.accounts)for(const c of a.characters)
@@ -158,14 +192,77 @@ function renderTotals(trades,people,start){
  const el=card('fee','Frais et taxes','−',fees,partial?'Tous objets et lieux':'Prélèvements réels du journal')
  // The CCP journal starts later than the transactions: say so, the net gain is then too high.
  const first=(rows)=>{const m=new Map();for(const r of rows)if(people.has(r.character)&&!(m.get(r.character)<=r.date))m.set(r.character,r.date);return m}
- const known=first(book.fees),used=first(trades),late=[...used].filter(([c,d])=>known.has(c)&&Date.parse(known.get(c))-Date.parse(d)>86400000).map(([c])=>known.get(c)).sort().at(-1)
- if(late)node(el,'span',t('Frais disponibles depuis le')+' '+new Date(late).toLocaleDateString(lang,{timeZone:'UTC'})).className='note'
- else if([...used.keys()].some(c=>!known.has(c)))node(el,'span',t('Aucun prélèvement enregistré')).className='note'
+ const known=first(book.fees),used=first(trades),sold=new Set(trades.filter(r=>!r.buy).map(r=>r.character))
+ const late=[...used].filter(([c,d])=>known.has(c)&&Date.parse(known.get(c))-Date.parse(d)>86400000).map(([c])=>c)
+ // A sale carries a tax, so a seller without any fee is a gap. Immediate purchases carry none.
+ const absent=[...sold].filter(c=>!known.has(c)),names=l=>l.map(c=>people.get(c).name).join(', '),note=x=>{node(el,'span',x).className='note'}
+ if(absent.length)note(t('Frais absents pour')+' '+names(absent))
+ if(late.length)note(t('Frais disponibles depuis le')+' '+new Date(late.map(c=>known.get(c)).sort().at(-1)).toLocaleDateString(lang,{timeZone:'UTC'})+(late.length<people.size?' · '+names(late):''))
+ if(!fees&&!absent.length&&!late.length)note(t('Aucun prélèvement enregistré'))
  const link=node(el,'button',t('Voir les prélèvements')+' →');link.className='link';link.id='showFees'
  link.onclick=()=>{feesPage=0;feesPushed=true;location.hash=screen+'/fees'}
  const net=card('net','Gain net','±',partial?null:sell-buy-fees,partial?'Non calculable avec ce filtre : les frais ne sont pas liés à un objet.':'Ventes − achats − frais et taxes')
  if(!partial&&sell-buy-fees<0)net.classList.add('loss')
  net.title=t('Un stock acheté et pas encore vendu compte comme une dépense.')
+}
+// Counters of the orders listed, all pages included.
+function renderCounters(rows,all){
+ const box=$('counters');box.replaceChildren();box.hidden=!['open','all'].includes(screen)
+ if(box.hidden)return
+ const tile=(cls,name,value,title)=>{const el=node(box,'div','');el.className=cls;node(el,'span',t(name));node(el,'b',value);if(title)el.title=title}
+ const some=test=>count(rows.filter(test).length),places=[...new Set(rows.map(r=>r.location))].map(x=>book.places[x]||'#'+x),names=[...new Map(rows.map(r=>[r.character,r.person])).values()]
+ tile('','Ordres',count(rows.length)+(rows.length<all?' / '+count(all):''))
+ tile('buy','Achats',some(r=>r.buy));tile('sell','Ventes',some(r=>!r.buy))
+ tile('','dont exécutions partielles',some(r=>r.left>0&&r.left<r.total))
+ tile('','Personnages',count(names.length),names.join('\n'));tile('','Hubs',count(places.length),places.sort(textSort).slice(0,40).join('\n')+(places.length>40?'\n…':''))
+}
+// Multiple selection: a button and a panel of check boxes. lists holds what each panel can show now.
+const lists={category:[],itemType:[]},words={category:['Toutes les catégories','Catégories','Aucune catégorie sélectionnée'],itemType:['Tous les objets','Objets','Aucun objet sélectionné']}
+let everything={category:[],itemType:[]}
+function choices(id,all,visible){
+ everything[id]=all.map(i=>i.id)
+ lists[id]=visible.map(i=>({...i,on:!picked[id]||picked[id].has(i.id)}))
+ const on=lists[id].filter(i=>i.on),[every,some,none]=words[id]
+ $(id).textContent=on.length===lists[id].length?t(every):!on.length?t(none):on.length===1?on[0].name:t(some)+' : '+count(on.length)
+}
+function closePanel(id,focus){
+ if($(id+'Panel').hidden)return
+ $(id+'Panel').hidden=true;$(id).setAttribute('aria-expanded','false');if(focus)$(id).focus()
+}
+function pick(id,ids,on){
+ const now=picked[id]||new Set(everything[id])
+ for(const x of ids)if(on)now.add(x);else now.delete(x)
+ picked[id]=everything[id].every(x=>now.has(x))?null:now
+ page=0;renderBook()
+ for(const box of $(id+'Panel').querySelectorAll('input[type=checkbox]'))box.checked=!picked[id]||picked[id].has(+box.value)
+}
+function openPanel(id){
+ const panel=$(id+'Panel');panel.replaceChildren()
+ const top=node(panel,'div','');top.className='row'
+ const shown=()=>{const x=plain(find.value.trim());return lists[id].filter(i=>!x||plain(i.name).includes(x))}
+ node(top,'button',t('Tout sélectionner'),()=>pick(id,shown().map(i=>i.id),true))
+ node(top,'button',t('Tout désélectionner'),()=>pick(id,shown().map(i=>i.id),false))
+ const find=node(panel,'input','');find.type='search';find.autocomplete='off';find.placeholder=t('Rechercher');find.setAttribute('aria-label',t('Rechercher'))
+ const box=node(panel,'div','');box.className='ticks'
+ const fill=()=>{
+  box.replaceChildren()
+  for(const i of shown()){
+   const line=node(box,'label',''),tick=node(line,'input','');tick.type='checkbox';tick.value=i.id;tick.checked=i.on
+   tick.onchange=()=>pick(id,[i.id],tick.checked);line.append(i.name)
+  }
+  if(!box.childElementCount)node(box,'p',t('Aucun résultat'))
+ }
+ find.oninput=fill;fill()
+ panel.hidden=false;$(id).setAttribute('aria-expanded','true')
+ // Opens towards the inside of the window.
+ panel.classList.toggle('left',$(id).getBoundingClientRect().left+panel.offsetWidth>innerWidth-12)
+ find.focus()
+}
+for(const id in picked){
+ $(id).onclick=()=>{if($(id+'Panel').hidden)openPanel(id);else closePanel(id)}
+ $(id).parentNode.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$(id+'Panel').hidden){e.preventDefault();closePanel(id,true)}})
+ document.addEventListener('pointerdown',e=>{if(!$(id).parentNode.contains(e.target))closePanel(id)})
+ $(id).parentNode.addEventListener('focusout',e=>{if(e.relatedTarget&&!$(id).parentNode.contains(e.relatedTarget))closePanel(id)})
 }
 const feeNames={brokers_fee:'Courtage et modifications d’ordres',transaction_tax:'Taxes de vente',market_provider_tax:'Taxe du fournisseur de marché',market_security_tax:'Taxe de sécurité du marché (SCC)'}
 function table(id,columns){
@@ -199,25 +296,27 @@ function renderBook(){
  const people=chosenPeople(),trade=screen==='trades',stock=screen==='stock',every=screen==='all'
  const types=new Map(),cats=new Map()
  for(const [id,[name,cat,category]] of Object.entries(book.types)){
-  types.set(+id,{id,name,cat,category})
-  if(cat!=null)cats.set(cat,{id:cat,name:category||'#'+cat})
+  types.set(+id,{id:+id,name,cat:cat??0,category})
+  cats.set(cat??0,{id:cat??0,name:cat==null?t('Sans catégorie'):category||'#'+cat})
  }
- for(const r of book.rows)if(!types.has(r.type))types.set(r.type,{id:r.type,name:'#'+r.type,category:''})
+ for(const r of book.rows)if(!types.has(r.type))types.set(r.type,{id:r.type,name:'#'+r.type,cat:0,category:''})
  const byName=(a,b)=>textSort(a.name,b.name)
- options('category','Toutes les catégories',[...cats.values()].sort(byName))
- options('itemType','Tous les objets',[...types.values()].filter(i=>!$('category').value||i.cat==$('category').value).sort(byName))
+ const allTypes=[...types.values()].sort(byName),allCats=[...cats.values()].sort(byName)
+ choices('category',allCats,allCats)
+ choices('itemType',allTypes,allTypes.filter(i=>!picked.category||picked.category.has(i.cat)))
+ const wanted=new Set(lists.itemType.filter(i=>i.on).map(i=>i.id))
  const start=fromUTC($('period').value),side=$('side').value,search=plain($('find').value.trim()),state=$('state').value
  function select(list,mode){
   const out=[]
   for(const r of list){
    const person=people.get(r.character),item=types.get(r.type)
    if(!person||mode!=='stock'&&(Date.parse(r.date)<start||(side&&r.buy!==(side==='buy'))))continue
-   if($('category').value&&item.cat!=$('category').value)continue
-   if($('itemType').value&&r.type!=$('itemType').value)continue
+   if(!wanted.has(r.type))continue
    const place=book.places[r.location]||'#'+r.location
-   if(search&&!plain([item.name,r.type,item.category,place,r.location,person.name,person.account,r.ref].join(' ')).includes(search))continue
+   const clients=mode==='stock'?null:clientsOf(r)
+   if(search&&!plain([item.name,r.type,item.category,place,r.location,person.name,person.account,r.ref,...(clients?clients.people.flatMap(x=>[x.name,x.corporation]):[])].join(' ')).includes(search))continue
    const quantity=mode==='open'?r.left:r.total-r.left
-   out.push({...r,person:person.name,account:person.account,item:item.name,category:item.category,place,quantity,value:quantity*r.price})
+   out.push({...r,person:person.name,account:person.account,item:item.name,category:item.category,place,quantity,value:quantity*r.price,clients,client:clients?.people[0]?.name||''})
   }
   return out
  }
@@ -229,14 +328,20 @@ function renderBook(){
  $('side').disabled=$('period').disabled=stock
  $('basis').textContent=stock?'':t(trade?'Date et prix de chaque transaction':'Date d’émission et prix de l’ordre')+' · EVE Time'
  const rest=side=>amount(rows.reduce((v,r)=>v+(r.buy===side?r.value:0),0))
- $('remaining').textContent=screen==='open'?t('Valeur restante')+' · ISK : '+t('Achats')+' '+rest(true)+' · '+t('Ventes')+' '+rest(false):''
- $('matches').textContent=count(rows.length)+' / '+count(source.length)
+ $('remaining').textContent=''
+ if(screen==='open'){
+  $('remaining').append(t('Valeur restante')+' · ISK : ');node($('remaining'),'span',t('Achats')+' '+rest(true)).className='buy'
+  $('remaining').append(' · ');node($('remaining'),'span',t('Ventes')+' '+rest(false)).className='sell'
+ }
+ const own=source.filter(r=>people.has(r.character))
+ renderCounters(rows,own.length)
+ $('matches').hidden=!$('counters').hidden;$('matches').textContent=count(rows.length)+' / '+count(own.length)
  const warnings=[]
  if(!book.ready)warnings.push(t('Catalogue indisponible'))
  for(const person of people.values())if(person.status==='partial')warnings.push(partialMessage(person));if([...people.values()].some(p=>p.status&&p.status!=='partial'))warnings.push(t('Données à vérifier dans Comptes EVE'))
  $('orderWarning').hidden=!warnings.length;$('orderWarning').textContent=warnings.join(' · ')
  const columns=stock?[['item','Type d’objet'],['person','Personnage'],['place','Lieu'],['quantity','Quantité']]:[['date',trade?'Date':'Émission'],['buy','Sens'],['item','Type d’objet'],['person','Personnage'],['place','Lieu'],
-  ...(every?[['stateName','État']]:[]),['quantity',trade?'Quantité':every?'Exécuté / initial':'Restant / initial'],['price','Prix unitaire'],['value',screen==='open'?'Valeur restante':'Montant']]
+  ...(every?[['stateName','État']]:[]),['quantity',trade?'Quantité':every?'Exécuté / initial':'Restant / initial'],['price','Prix unitaire'],['value',screen==='open'?'Valeur restante':'Montant'],['client','Client']]
  if(every)for(const r of rows)r.stateName=t(stateNames[r.state])
  if(!columns.some(([key])=>key===sortBy)){sortBy=stock?'item':'date';direction=stock?1:-1}
  $('columns').replaceChildren()
@@ -274,8 +379,15 @@ function renderBook(){
   cell(count(r.quantity)+(trade?'':' / '+count(r.total)),'','num')
   cell(amount(r.price,true),'','num').title=exact(r.price)
   cell(amount(r.value),'','num').title=exact(r.value)
+  clientCell(cell('','','client'),r)
  }
- $('empty').hidden=rows.length>0
+ $('empty').hidden=rows.length>0;$('empty').replaceChildren()
+ if(!rows.length){
+  const none=Object.keys(lists).find(id=>lists[id].length&&!lists[id].some(i=>i.on)),chosen=['characters','accounts'].find(id=>$(id).value)
+  node($('empty'),'p',none?t(words[none][2]):own.length?t('Aucun résultat avec ces filtres'):t({open:'Aucun ordre en cours',all:'Aucun ordre enregistré',trades:'Aucune exécution enregistrée',stock:'Aucun stock enregistré'}[screen])+(chosen?' · '+$(chosen).selectedOptions[0].textContent:''))
+  if(none||own.length)node($('empty'),'button',t('Réinitialiser'),()=>$('reset').click())
+  else if(screen==='open'&&book.trades.some(r=>people.has(r.character)))node($('empty'),'button',t('Voir les exécutions'),()=>{location.hash='trades'})
+ }
  $('pager').hidden=pages===1
  $('pageNo').textContent=(page+1)+' / '+pages
  $('prev').disabled=!page;$('next').disabled=page===pages-1
@@ -299,7 +411,6 @@ $('prev').onclick=()=>{page--;renderBook()}
 $('next').onclick=()=>{page++;renderBook()}
 let typing
 for(const key of filters)$(key).addEventListener(key==='find'?'input':'change',()=>{
- if(key==='category')$('itemType').value=''
  clearTimeout(typing)
  typing=setTimeout(()=>{page=0;renderBook()},key==='find'?180:0)
 })
@@ -340,7 +451,8 @@ function draw(){
    const el=node(block,'div','');el.className='pilot'
    node(el,'b',(c.current?'● ':'')+c.name+' · '+c.cid)
    if(c.synced||c.counts){
-    node(el,'p',[['Stocks','assets'],['Achats','buy'],['Ventes','sell']].map(([k,v])=>t(k)+' '+(c.counts?.[v]??'—')).join('  ·  '))
+    const line=node(el,'p','')
+    for(const [k,v] of [['Stocks','assets'],['Achats','buy'],['Ventes','sell']]){if(line.childNodes.length)line.append('  ·  ');node(line,'span',t(k)+' '+(c.counts?.[v]==null?'—':count(c.counts[v]))).className=v}
     node(el,'p',t('Portefeuille')+' '+(c.balance==null?'—':amount(c.balance))+' ISK').title=c.balance==null?'':exact(c.balance)
     if(c.synced)node(el,'p',t('Dernier import')+' · '+new Date(c.synced*1000).toLocaleString(lang,{timeZone:'UTC'})+' EVE Time')
    }
@@ -355,7 +467,7 @@ function clearSession(){
  book=null;resetFilters();delete sessionStorage.screen
  if($('fees').open)$('fees').close()
  history.replaceState(null,'','/');readAddress()
- for(const key of ['lines','itemType','category','columns','matches','basis','remaining','wallet','orderWarning'])$(key).replaceChildren()
+ for(const key of ['lines','itemType','category','itemTypePanel','categoryPanel','counters','columns','matches','basis','remaining','wallet','orderWarning'])$(key).replaceChildren()
  profile=null;$('totals').replaceChildren();$('accounts').replaceChildren();$('characters').replaceChildren()}
 const invalid='Réponse CCP non reconnue'
 const reasons={account_name:'Nom de compte déjà utilisé.',link_changed:'Le rattachement a changé. Relancez l’ajout.',
@@ -441,17 +553,19 @@ $('remove').onclick=async()=>{
  if(await ask(t('Supprimer définitivement le profil et tout son historique ? Exportez d’abord vos données si vous souhaitez les garder.'),{danger:true}))run(async()=>{await api('delete',{confirm:true});clearSession();return t('Terminé.')})
 }
 $('privacy').onclick=()=>ask(['EMA enregistre le nom, l’identifiant et l’autorisation de lecture de vos personnages, leurs soldes, ordres, transactions, frais de marché et stocks. Aucun mot de passe n’est demandé ni conservé.',
+ 'Pour chaque transaction, EMA conserve aussi le nom public et la corporation du client ou du vendeur, chiffrés. Vous seul les voyez dans EMA.',
  'Ces données servent uniquement à afficher votre suivi commercial. Elles ne sont ni vendues, ni montrées aux autres joueurs.',
  'L’administrateur du site voit le nom des comptes et des personnages, les connexions et la date des mises à jour. Il peut effacer un historique. Ses écrans n’affichent ni ordres, ni prix, ni soldes.',
  'Elles sont stockées à Francfort, en Allemagne. L’hébergeur, Vercel, est une société américaine.',
  'Un seul cookie, indispensable à la connexion, est utilisé. Il expire après huit heures.',
  'Un import automatique régulier peut lire vos personnages si vous avez utilisé EMA au cours des 60 derniers jours.',
  'Vous pouvez exporter vos données, retirer un personnage ou supprimer votre compte à tout moment depuis « Comptes EVE ». La suppression retire aussi l’autorisation chez CCP.'].map(t).join('\n\n'),{notice:true})
+const whoIs=(r,n)=>n==null?null:book.clients[r.character]?.[n]||null
 $('export').onclick=()=>run(async()=>{
  await loadBook()
  const characters=all().map(({id,cid,name,balance,synced})=>({id,cid,name,balance,synced}))
  const file={format:'ema-export-1',date:new Date().toISOString(),accounts:profile.accounts.map(a=>({label:a.label,characters:a.characters.map(c=>c.cid)})),characters,
-  rows:book.rows.filter(r=>r.mode!=='stock').map(r=>({...r,item:book.types[r.type]?.[0],place:book.places[r.location]})),fees:book.fees,stock:book.rows.filter(r=>r.mode==='stock').map(r=>({character:r.character,type:r.type,item:book.types[r.type]?.[0],location:r.location,quantity:r.total}))}
+  rows:book.rows.filter(r=>r.mode!=='stock').map(({client,clients,...r})=>({...r,...(client!=null&&whoIs(r,client)?{who:whoIs(r,client)}:{}),...(clients?{clients:clients.map(([n,quantity,guess])=>({who:whoIs(r,n),quantity,estimated:!!guess}))}:{}),item:book.types[r.type]?.[0],place:book.places[r.location]})),fees:book.fees,stock:book.rows.filter(r=>r.mode==='stock').map(r=>({character:r.character,type:r.type,item:book.types[r.type]?.[0],location:r.location,quantity:r.total}))}
  save('ema-export-'+file.date.slice(0,10)+'.json',JSON.stringify(file))
 })
 function save(name,text){
@@ -468,8 +582,8 @@ $('restoreFile').onchange=e=>{
   let total=0
   for(const old of data.characters){
    const c=all().find(c=>c.cid===old.cid);if(!c)continue // only characters authorised in this profile
-   const rows=data.rows.filter(r=>r.character===old.id&&['trades','closed'].includes(r.mode)).map(({mode,ref,date,buy,type,location,total,left,price,state})=>({mode,ref,date,buy,type,location,total,left,price,state}))
-   for(let n=0;n<rows.length;n+=3000)total+=(await api('restore',{id:c.id,rows:rows.slice(n,n+3000)})).restored
+   const rows=data.rows.filter(r=>r.character===old.id&&['trades','closed'].includes(r.mode)).map(({mode,ref,date,buy,type,location,total,left,price,state,was,range,who})=>({mode,ref,date,buy,type,location,total,left,price,state,was,range,who:who?.[1]&&who[3]?who:undefined}))
+   for(let n=0;n<rows.length;n+=2000)total+=(await api('restore',{id:c.id,rows:rows.slice(n,n+2000)})).restored
   }
   await loadBook()
   return t('Lignes restaurées')+' : '+count(total)

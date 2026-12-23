@@ -40,6 +40,7 @@ $('go').onclick=async()=>{
     const rows=c.packed?await unzip(c.packed):c.rows||[],tr=body.insertRow()
     if(c.packedFees)await unzip(c.packedFees)
     if(c.packedStock)await unzip(c.packedStock)
+    if(c.packedClients)await unzip(c.packedClients)
     for(const v of [c.name,...['open','closed','trades'].map(m=>rows.filter(r=>r.mode===m).length)])tr.insertCell().textContent=v
    }
   }

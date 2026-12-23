@@ -3,7 +3,8 @@ import assert from 'node:assert/strict'
 import {createHash,randomBytes} from 'node:crypto'
 import {files,faults,ops} from './blob.mjs'
 import {world,resetWorld,reply} from './world.mjs'
-import {resetPause,stock} from '../web/lib/esi.js'
+import {resetPause,stock,whois} from '../web/lib/esi.js'
+import {carry,link,number} from '../web/lib/clients.js'
 import {allow,limits} from '../web/lib/limit.js'
 import {seal,open,openWith,hash} from '../web/lib/util.js'
 import {keys,keyState} from '../web/lib/config.js'
@@ -304,6 +305,101 @@ test('fees: security tax and description; an older reading is completed once',as
  await dispatch('sync',{id},token);assert.equal(world.calls.length,n+2)
  const d=await store.load(uid),a=await store.extras(uid,d,null,1),b=await store.extras(uid,d,a.next,1)
  assert.equal(a.fees.length+b.fees.length,2);assert.notEqual(a.fees[0].ref,b.fees[0].ref);assert.equal(b.stock.length,0)
+})
+// CCP public services: people 700xxx, corporations 800xxx, people 700003 is unknown to CCP.
+const publicNames=()=>Object.assign(world.routes,{
+ 'universe/names/':({options})=>{const ids=JSON.parse(options.body);return ids.includes(700003)?reply({},{status:404}):reply(ids.map(id=>({id,name:(id>=800000?'Corp ':'Client ')+id,category:id>=800000?'corporation':'character'})))},
+ 'characters/affiliation/':({options})=>reply(JSON.parse(options.body).map(id=>({character_id:id,corporation_id:id+100000})))})
+const later=async(ms,work)=>{const now=Date.now;try{Date.now=()=>now()+ms;return await work()}finally{Date.now=now}}
+test('clients: name and corporation at import, on the transaction and on the order',async()=>{
+ fresh();market();publicNames()
+ const fill=(n,who,x={})=>trade(n,{type_id:34,unit_price:2.5,is_buy:true,client_id:who,...x})
+ world.routes['orders/history']=()=>reply([order(3,{state:'expired',volume_remain:0,price:3})],{expires:3600})
+ world.routes['wallet/transactions']=()=>reply([fill(5,700001),fill(6,700002,{quantity:2}),fill(7,700001,{quantity:1}),trade(8,{client_id:800009}),trade(9,{client_id:700003})],{expires:3600})
+ const {token,...p}=await login(),id=cid(p,'Ana').id,uid=open('session',token).uid
+ await dispatch('sync',{id},token)
+ const read=async()=>{const {rows}=await dispatch('orders',{},token),{clients}=await dispatch('clients',{},token);return {rows,clients,name:n=>clients.find(c=>c[0]===id&&c[1]===n)?.slice(2),row:ref=>rows.find(r=>r.ref===ref)}}
+ let x=await read()
+ assert.deepEqual(x.name(x.row('5').client),[700001,'Client 700001',800001,'Corp 800001'])
+ assert.deepEqual(x.name(x.row('8').client),[800009,'Corp 800009',800009,'Corp 800009'])
+ assert.deepEqual(x.name(x.row('9').client),[700003,null,null,null])
+ // Order 1: 6 of 10 bought, by two people. Order 2 is a sale without any matching transaction.
+ assert.deepEqual(x.row('1').clients.map(([n,q,g])=>[x.name(n)[0],q,g]),[[700001,4,0],[700002,2,0]])
+ assert.equal(x.row('2').clients,undefined);assert(!JSON.stringify(x.rows).includes('Client 7'))
+ // Later the client has another corporation: the earlier transaction keeps the first one.
+ world.routes['characters/affiliation/']=({options})=>reply(JSON.parse(options.body).map(id=>({character_id:id,corporation_id:800500})))
+ world.routes['wallet/transactions']=()=>reply([fill(5,700001),fill(10,700001,{date:'2026-12-03T10:00:00Z',quantity:1})],{expires:3600})
+ await later(4000000,()=>dispatch('sync',{id},token))
+ x=await read();assert.equal(x.name(x.row('5').client)[2],800001);assert.equal(x.name(x.row('10').client)[2],800500)
+ // The administration never shows them, an unlinked player never reads them.
+ for(const a of ['admin-status','admin-players','admin-backup'])assert(!/Client 7|Corp 8|70000[123]/.test(JSON.stringify(await dispatch(a,{},token))),a)
+ const y=await login('b');assert.deepEqual((await dispatch('clients',{},y.token)).clients,[])
+ // Export then restoration in another profile keeps the clients.
+ const who=x.name(x.row('5').client)
+ const row={mode:'trades',ref:'5',date:'2026-12-02T10:00:00Z',buy:true,type:34,location:60003760,total:3,left:0,price:2.5,who},old={mode:'closed',ref:'1',date:'2026-12-01T10:00:00Z',buy:true,type:34,location:60003760,total:3,left:0,price:2.5}
+ const idb=cid(y,'Bo').id
+ assert.equal((await dispatch('restore',{id:idb,rows:[row,old]},y.token)).restored,2)
+ const back=await dispatch('orders',{},y.token);assert.deepEqual(back.rows.find(r=>r.ref==='1').clients,[[0,3,0]])
+ assert.deepEqual((await dispatch('clients',{},y.token)).clients,[[idb,0,...who]])
+ for(const bad of [{who:['x','a',1,'b']},{who:[1,'a']},{who:[1,'',1,'b']}])await assert.rejects(dispatch('restore',{id:idb,rows:[{...row,...bad}]},y.token))
+ // A history reset erases them, and the next import reads them again.
+ let ref,cursor=null
+ do{const r=await dispatch('admin-players',{cursor},token);for(const q of r.players)if(open('admin-player',q.ref).ref===(isPg?hash(uid):uid))ref=q.ref;cursor=r.next}while(cursor)
+ await dispatch('admin-reset',{ref,confirm:true},token)
+ x=await read();assert.deepEqual(x.clients,[]);assert(x.rows.every(r=>!r.clients))
+ await dispatch('sync',{id},token);x=await read();assert.equal(x.row('1').clients.length,1)
+})
+test('clients: a failed lookup never fails the import and is asked again; older transactions are completed once',async()=>{
+ fresh();market();publicNames()
+ const names=world.routes['universe/names/']
+ world.routes['universe/names/']=()=>reply({},{status:503})
+ world.routes['wallet/transactions']=()=>reply([trade(5),trade(6)],{expires:3600,etag:'"t"'})
+ const {token,...p}=await login(),id=cid(p,'Ana').id,uid=open('session',token).uid
+ await dispatch('sync',{id},token)
+ assert.deepEqual((await dispatch('clients',{},token)).clients,[])
+ // Read by the previous version: everything is asked again, without ETag.
+ await store.update(uid,d=>{delete d.accounts[0].characters[0].esi['wallet/transactions'].v})
+ world.routes['wallet/transactions']=({options})=>options.headers['If-None-Match']?assert.fail('ETag of the older format'):reply([trade(5,{client_id:700001}),trade(6,{client_id:700001})],{expires:3600,etag:'"t"'})
+ assert.equal(cid(await dispatch('sync',{id},token),'Ana').status,'')
+ assert.deepEqual((await dispatch('clients',{},token)).clients,[[id,0,700001,null,null,null]])
+ world.routes['universe/names/']=names
+ world.routes['wallet/transactions']=()=>reply(null,{status:304,expires:3600})
+ await later(4000000,()=>dispatch('sync',{id},token))
+ assert.deepEqual((await dispatch('clients',{},token)).clients,[[id,0,700001,'Client 700001',800001,'Corp 800001']])
+ const n=world.calls.length;await later(4200000,()=>dispatch('sync',{id},token))
+ assert(world.calls.slice(n).every(c=>!/names|affiliation/.test(c.route)),'known clients are not asked again')
+ assert.deepEqual(await whois([700001,700003]),{700001:['Client 700001',800001,'Corp 800001'],700003:null})
+ if(isPg){
+  const pg=(await import('pg')).default,db=new pg.Client({connectionString:process.env.DATABASE_URL});await db.connect()
+  const raw=JSON.stringify([(await db.query('select * from ema_clients where k=$1',[hash(uid)])).rows,(await db.query('select * from ema_rows where k=$1',[hash(uid)])).rows]);await db.end()
+  assert(raw.includes('"client":0')&&!/700001|Corp|Client/.test(raw),'encrypted in the database')
+  await store.reseal();assert.equal((await dispatch('clients',{},token)).clients.length,1)
+ }
+})
+test('link between orders and transactions: certain, estimated, unknown',()=>{
+ const o=(ref,x={})=>({mode:'closed',ref,date:'2026-12-01T10:00:00Z',buy:false,type:34,location:1,total:10,left:0,price:5,...x})
+ const s=(ref,total,client,x={})=>({mode:'trades',ref,date:'2026-12-02T10:00:00Z',buy:false,type:34,location:1,total,left:0,price:5,client,...x})
+ const of=(...rows)=>Object.fromEntries(link(rows).map(r=>[r.ref,r.clients]))
+ assert.deepEqual(of(o('1'),s('a',4,0),s('b',6,1)),{1:[[1,6,0],[0,4,0]]})
+ assert.deepEqual(of(o('1'),s('a',4)),{1:[[null,4,0]]},'transaction without client')
+ // Nothing fits: other side, place, price, item, or before the issue date.
+ for(const x of [{buy:true},{location:2},{price:6},{type:35},{date:'2025-11-30T10:00:00Z'}])assert.deepEqual(of(o('1'),s('a',4,0,x)),{},JSON.stringify(x))
+ // Two identical orders: estimated. One finished before the other starts: certain.
+ assert.deepEqual(of(o('1'),o('2'),s('a',10,0),s('b',10,1)),{1:[[0,10,1]],2:[[1,10,1]]})
+ assert.deepEqual(of(o('1'),o('2',{date:'2026-12-03T10:00:00Z'}),s('a',10,0),s('b',10,1,{date:'2026-12-04T10:00:00Z'})),{1:[[0,10,0]],2:[[1,10,0]]})
+ // Price changed: certain when an import saw the earlier price, estimated otherwise.
+ const moved={date:'2026-12-05T10:00:00Z',price:4.9}
+ const [after]=carry([o('1',{mode:'open',left:10})],[o('1',moved)])
+ assert.deepEqual(after.was,[['2026-12-01T10:00:00Z',5]]);assert.deepEqual(carry([after],[o('1',moved)])[0].was,after.was)
+ assert.deepEqual(of(after,s('a',10,0)),{1:[[0,10,0]]});assert.deepEqual(of(o('1',moved),s('a',10,0)),{1:[[0,10,1]]})
+ assert.deepEqual(of(o('1',moved),s('a',10,0,{price:9})),{},'too far')
+ // A buy order with a range is filled elsewhere.
+ assert.deepEqual(of(o('1',{buy:true,range:'region'}),s('a',10,0,{buy:true,location:2})),{1:[[0,10,1]]})
+ // Same order in both lists of CCP, unchanged result, and a client that no longer applies.
+ assert.equal(link([o('1',{mode:'open',left:4}),o('1'),s('a',10,0)]).length,2)
+ assert.deepEqual(link([o('1',{clients:[[0,10,0]]}),s('a',10,0)]),[]);assert.deepEqual(of(o('1',{clients:[[0,10,0]]})),{1:undefined})
+ const before=[[1,null,null,null,1]],trades=[{ref:'a',who:1}];number(before,trades,{1:['A',2,'B']})
+ assert.deepEqual([before,trades],[[[1,null,null,null,1]],[{ref:'a',who:1}]],'arguments unchanged')
 })
 test('administration: figures only, no trading data',async()=>{
  fresh();market()

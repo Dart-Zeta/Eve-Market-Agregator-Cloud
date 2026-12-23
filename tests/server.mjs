@@ -12,11 +12,12 @@ const many=Number(process.env.ROWS||60)
 Object.assign(world.routes,{
  wallet:({cid})=>reply(1234567.5+cid%10),
  orders:({cid})=>reply(Array.from({length:4},(_,i)=>({order_id:cid*10+i,type_id:34+i%3,location_id:60003760,volume_total:1000,volume_remain:400,issued:new Date().toISOString(),price:4.5+i,is_buy_order:i%2===0,duration:90}))),
- 'orders/history':({cid})=>reply(['cancelled','expired','expired'].map((state,i)=>({order_id:cid*100+i,type_id:35,location_id:1035466617946,volume_total:10,volume_remain:[4,0,10][i],issued:new Date().toISOString(),price:9,is_buy_order:false,state}))),
- 'wallet/transactions':({cid,url})=>reply(url.searchParams.has('from_id')?[]:Array.from({length:Math.min(many,2499)},(_,i)=>({transaction_id:cid*10000+i,type_id:34+i%3,location_id:60003760,quantity:1+i,date:new Date(Date.now()-i*3600000).toISOString(),unit_price:5.25,is_buy:i%3===0}))),
+ 'orders/history':({cid})=>reply(['cancelled','expired','expired'].map((state,i)=>({order_id:cid*100+i,type_id:35,location_id:i===1?60003760:1035466617946,volume_total:10,volume_remain:[4,0,10][i],issued:new Date(Date.now()-(i===1?3*86400000:0)).toISOString(),price:i===1?5.25:9,is_buy_order:false,state}))),
+ 'wallet/transactions':({cid,url})=>reply(url.searchParams.has('from_id')?[]:Array.from({length:Math.min(many,2499)},(_,i)=>({transaction_id:cid*10000+i,type_id:34+i%3,location_id:60003760,quantity:1+i,date:new Date(Date.now()-i*3600000).toISOString(),unit_price:5.25,is_buy:i%3===0,client_id:700000+i%7}))),
  'wallet/journal':({cid})=>reply([{id:cid,date:new Date().toISOString(),ref_type:'transaction_tax',amount:-321.5,description:'Sales tax'},{id:cid+1e9,date:new Date().toISOString(),ref_type:'brokers_fee',amount:-100},{id:cid+2e9,date:new Date().toISOString(),ref_type:'brokers_fee',amount:50}]),
  assets:()=>reply([{item_id:1,type_id:36,location_id:60003760,quantity:77}]),
- 'universe/names/':({options})=>reply(JSON.parse(options.body).map(id=>({id,name:({34:'Tritanium',35:'Pyerite',36:'Mexallon',60003760:'Jita IV - Moon 4'})[id]||'Nom '+id})))
+ 'characters/affiliation/':({options})=>reply(JSON.parse(options.body).map(id=>({character_id:id,corporation_id:800000+id%3}))),
+ 'universe/names/':({options})=>reply(JSON.parse(options.body).map(id=>({id,category:id>=800000&&id<900000?'corporation':'character',name:({34:'Tritanium',35:'Pyerite',36:'Mexallon',60003760:'Jita IV - Moon 4'})[id]||'Nom '+id})))
 })
 const types={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.json':'application/json','.csv':'text/csv'}
 http.createServer(async(req,res)=>{

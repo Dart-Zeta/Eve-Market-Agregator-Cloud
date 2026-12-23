@@ -5,7 +5,7 @@ const agent={'User-Agent':'EMA-Cloud/1.0 ('+origin+')','X-Compatibility-Date':'2
 const routes=['wallet','orders','orders/history','wallet/transactions','wallet/journal','assets']
 const taxes=new Set(['brokers_fee','transaction_tax','market_provider_tax','market_security_tax'])
 // These routes keep more than before: a character read by an older version is read again once.
-const format={'orders/history':2,'wallet/journal':2}
+const format={orders:2,'orders/history':3,'wallet/transactions':2,'wallet/journal':2}
 const knownOf=(c,route)=>{const k=c.esi?.[route];return format[route]&&k?.v!==format[route]?undefined:k}
 // CCP blocks the whole application, so every request of this instance waits.
 let pausedUntil=0
@@ -87,11 +87,11 @@ export async function download(c,access){
  if(pausedUntil>Date.now())snap.pause=pausedUntil
  const personal=x=>!x.is_corporation&&!x.is_corp&&x.is_personal!==false
  const order=mode=>x=>({mode,ref:String(x.order_id),date:x.issued,buy:!!x.is_buy_order,type:x.type_id,location:x.location_id,total:x.volume_total,left:x.volume_remain,price:x.price,
-  ...(x.state?{state:x.state}:{}),...(x.duration!=null?{days:x.duration}:{}),...(x.escrow?{escrow:x.escrow}:{})})
+  ...(x.state?{state:x.state}:{}),...(x.duration!=null?{days:x.duration}:{}),...(x.escrow?{escrow:x.escrow}:{}),...(x.is_buy_order&&x.range&&x.range!=='station'?{range:String(x.range)}:{})})
  if('wallet' in got)snap.balance=got.wallet
  if(got.orders)snap.open=got.orders.filter(personal).map(order('open'))
  if(got['orders/history'])snap.closed=got['orders/history'].filter(personal).map(order('closed'))
- if(got['wallet/transactions'])snap.trades=got['wallet/transactions'].filter(personal).map(x=>({mode:'trades',ref:String(x.transaction_id),date:x.date,buy:!!x.is_buy,type:x.type_id,location:x.location_id,total:x.quantity,left:0,price:x.unit_price}))
+ if(got['wallet/transactions'])snap.trades=got['wallet/transactions'].filter(personal).map(x=>({mode:'trades',ref:String(x.transaction_id),date:x.date,buy:!!x.is_buy,type:x.type_id,location:x.location_id,total:x.quantity,left:0,price:x.unit_price,...(x.client_id?{who:x.client_id}:{})}))
  if(got['wallet/journal'])snap.fees=got['wallet/journal'].filter(x=>taxes.has(x.ref_type)&&Number.isFinite(x.amount)).map(x=>({ref:String(x.id),date:x.date,kind:x.ref_type,amount:x.amount,...(typeof x.description==='string'&&x.description?{note:x.description.slice(0,300)}:{})}))
  if(got.assets){snap.stock=stock(got.assets);snap.assets=got.assets.length}
  return snap
@@ -126,4 +126,32 @@ export async function resolve(ids){
  if(names.size>60000)names.clear()
  await ask(ids.filter(x=>!names.has(x)))
  return Object.fromEntries(ids.filter(x=>names.has(x)).map(x=>[x,names.get(x)]))
+}
+// Public name and corporation of clients: {id: [name, corporation, corporation name]}, null when CCP does not know the id.
+// An id left out was not read (pause, failure, lack of time): it is asked again at the next import.
+const corporations=new Map()
+export async function whois(ids){
+ const until=Date.now()+15000,out={}
+ let calls=0
+ async function ask(path,part,take){
+  if(!part.length||calls++>=60||pausedUntil>Date.now()||Date.now()>until)return
+  try{
+   const r=await fetch(base+path,{method:'POST',headers:{...agent,'Content-Type':'application/json'},body:JSON.stringify(part),signal:AbortSignal.timeout(6000)})
+   limits(r)
+   if(r.ok){const got=await r.json();for(const x of got)take(x);return}
+   await r.body?.cancel()
+   if(![400,404].includes(r.status))return
+   if(part.length===1){out[part[0]]??=null;return}
+  }catch{return}
+  const half=part.length>>1
+  await ask(path,part.slice(0,half),take);await ask(path,part.slice(half),take)
+ }
+ const each=async(path,all,take)=>{for(let n=0;n<all.length;n+=1000)await ask(path,all.slice(n,n+1000),take)}
+ const people=new Map(),member=new Map()
+ await each('universe/names/',ids,x=>{if(x.category==='character')people.set(x.id,x.name);else out[x.id]=[x.name,x.id,x.name]})
+ await each('characters/affiliation/',[...people.keys()],x=>member.set(x.character_id,x.corporation_id))
+ if(corporations.size>60000)corporations.clear()
+ await each('universe/names/',[...new Set(member.values())].filter(x=>!corporations.has(x)),x=>corporations.set(x.id,x.name))
+ for(const [id,corp] of member)if(people.has(id)&&corporations.has(corp))out[id]=[people.get(id),corp,corporations.get(corp)]
+ return out
 }

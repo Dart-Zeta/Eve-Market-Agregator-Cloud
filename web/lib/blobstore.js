@@ -3,12 +3,13 @@ import {gzipSync,gunzipSync} from 'node:zlib'
 import {get,put,head,del,list} from '@vercel/blob'
 import {keys} from './config.js'
 import {open,openWith,seal,hash,requireOk,fail,wait,chars,identityOf} from './util.js'
-import {mergeMeta,mergeRows,past,forgetHistory} from './rows.js'
+import {mergeMeta,mergeRows,past,forgetHistory,clientOf,numbered,relink} from './rows.js'
+import {pendingOf} from './clients.js'
 
 const profilePath=uid=>'v2/'+hash(uid)+'.bin'
 const legacyPath=uid=>'profiles/'+uid
 const identityPath=c=>'identity/'+identityOf(c)
-const heavy=[['rows','packed'],['fees','packedFees'],['stock','packedStock']]
+const heavy=[['rows','packed'],['fees','packedFees'],['stock','packedStock'],['clients','packedClients']]
 export async function raw(path){
  const r=await get(path,{access:'private',useCache:false})
  if(!r)return null
@@ -109,10 +110,18 @@ export const blobStore={
    guard(d);const c=chars(d).find(x=>x.id===cid);requireOk(c,403)
    const known=new Set((c.rows||[]).map(r=>r.mode+r.ref)),extra=rows.filter(r=>!known.has(r.mode+r.ref))
    if(!extra.length)return false
-   c.rows=[...(c.rows||[]),...extra.map(r=>({...r,character:cid}))]
+   const added=[...extra.filter(r=>r.mode!=='trades'),...numbered(c,extra.filter(r=>r.mode==='trades'))].map(r=>({...r,character:cid}))
+   const all=new Map([...(c.rows||[]),...added].map(r=>[r.mode+r.ref,r]))
+   relink(all,added);c.rows=[...all.values()]
    return extra.length
   })
  },
+ // CCP ids whose name and corporation are to be read: new transactions and earlier failures.
+ async unnamed(uid,cid,trades){
+  const c=chars(await load(uid)).find(x=>x.id===cid),known=clientOf(c?.rows||[])
+  return [...new Set([...pendingOf(c?.clients||[]),...trades.filter(t=>t.who!=null&&!known.has(t.ref)).map(t=>t.who)])]
+ },
+ async clients(uid,d){return Object.fromEntries(chars(d).filter(c=>c.clients).map(c=>[c.id,c.clients]))},
  async page(uid,d,from,limit){
   const all=chars(d).flatMap(c=>c.rows||[]),start=from?Number(from):0
   requireOk(Number.isSafeInteger(start)&&start>=0)

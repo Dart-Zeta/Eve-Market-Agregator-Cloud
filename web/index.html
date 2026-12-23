@@ -26,6 +26,7 @@
 </div>
 <div id="book">
  <div id="totals"></div>
+ <div id="counters" aria-live="polite"></div>
  <div id="filters">
   <label><span data-i="Sens"></span><select id="side">
    <option value="" data-i="Achats et ventes"></option><option value="buy" data-i="Achats"></option><option value="sell" data-i="Ventes"></option>
@@ -38,8 +39,8 @@
    <option value="" data-i="Tous les états"></option><option value="open" data-i="En cours"></option><option value="done" data-i="Entièrement exécuté"></option>
    <option value="cancelled" data-i="Annulé"></option><option value="expired" data-i="Expiré"></option><option value="unknown" data-i="Clôturé, issue inconnue"></option>
   </select></label>
-  <label><span data-i="Catégorie"></span><select id="category"></select></label>
-  <label><span data-i="Type d’objet"></span><select id="itemType"></select></label>
+  <div class="field"><span data-i="Catégorie" id="categoryName"></span><button type="button" class="choice" id="category" aria-expanded="false" aria-labelledby="categoryName category"></button><div class="panel" id="categoryPanel" role="group" aria-labelledby="categoryName" hidden></div></div>
+  <div class="field"><span data-i="Type d’objet" id="itemTypeName"></span><button type="button" class="choice" id="itemType" aria-expanded="false" aria-labelledby="itemTypeName itemType"></button><div class="panel" id="itemTypePanel" role="group" aria-labelledby="itemTypeName" hidden></div></div>
   <label><span data-i="Rechercher"></span><input id="find" type="search" autocomplete="off"></label>
  </div>
  <div class="row sub"><p id="basis"></p><p id="remaining"></p><b id="matches" aria-live="polite"></b><button class="secondary" id="reset" data-i="Réinitialiser"></button></div>
@@ -49,7 +50,7 @@
    <thead><tr id="columns"></tr></thead>
    <tbody id="lines"></tbody>
   </table>
-  <p id="empty" data-i="Aucun résultat" hidden></p>
+  <div id="empty" hidden></div>
  </div>
  <div class="row" id="pager">
   <button class="secondary" id="prev" data-i="Précédent"></button>

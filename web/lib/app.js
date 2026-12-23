@@ -3,9 +3,9 @@ import {store} from './store.js'
 import {resealPage} from './blobstore.js'
 import {id,hash,requireOk,fail,chars,seal,open} from './util.js'
 import {login,scopes,exchange,revoke} from './sso.js'
-import {download,due,pauseOf,resolve} from './esi.js'
+import {download,due,pauseOf,resolve,whois} from './esi.js'
 import {plan,shown,readAuto,saveAuto,maxDays,again} from './auto.js'
-const session=28800000,pageSize=12000,feePage=10000
+const session=28800000,pageSize=12000,feePage=10000,clientPage=20000
 const label=x=>{requireOk(typeof x==='string'&&x.trim()&&x.trim().length<=40);return x.trim()}
 const language=x=>{requireOk(['en','fr','it','de','es','ru','pt','zh-CN'].includes(x));return x}
 const same=(a,b)=>a.cid===b.cid&&a.owner===b.owner
@@ -57,6 +57,9 @@ export async function syncCharacter(uid,cid,guard=()=>{}){
  }
  const snap=await download(c,auth.access)
  if(snap.failures.length){console.warn('EMA partial',snap.failures.join(','));for(const f of snap.failures)await store.event(f)}
+ const unnamed=await store.unnamed(uid,cid,snap.trades||[])
+ // Without an answer the import continues: the client is kept and its name is asked again next time.
+ if(unnamed.length)snap.people=await whois(unnamed)
  await store.saveSync(uid,cid,snap,guard)
  return {state:snap.failures.length?'partial':'updated'}
 }
@@ -157,6 +160,11 @@ export async function dispatch(action,p,token){
   return {rows,next,version}
  }
  if(action==='extras')return store.extras(uid,d,p.from??null,feePage)
+ if(action==='clients'){
+  const all=Object.entries(await store.clients(uid,d)).flatMap(([c,list])=>list.map((x,n)=>[Number(c),n,...x.slice(0,4)])),start=p.from??0
+  requireOk(Number.isSafeInteger(start)&&start>=0)
+  return {clients:all.slice(start,start+clientPage),next:start+clientPage<all.length?start+clientPage:null}
+ }
  if(action==='sync'){
   const {error}=await syncCharacter(uid,p.id,guard)
   if(error)return {error}
@@ -186,8 +194,13 @@ export async function dispatch(action,p,token){
   const text=(x,re)=>{requireOk(typeof x==='string'&&re.test(x));return x}
   const number=(x,max=1e15)=>{requireOk(typeof x==='number'&&Number.isFinite(x)&&x>=0&&x<=max);return x}
   const whole=(x,max)=>{requireOk(Number.isSafeInteger(number(x,max)));return x}
+  const day=x=>{requireOk(!Number.isNaN(Date.parse(x)));return text(x,/^\d{4}-\d\d-\d\d(T[\d:.]+Z)?$/)}
+  const name=x=>{requireOk(typeof x==='string'&&x.length>0&&x.length<=100);return x}
+  const who=x=>{requireOk(Array.isArray(x)&&x.length===4);return [whole(x[0]),name(x[1]),whole(x[2]),name(x[3])]}
+  const was=x=>{requireOk(Array.isArray(x)&&x.length<=100);return x.map(v=>{requireOk(Array.isArray(v)&&v.length===2);return [day(v[0]),number(v[1])]})}
   requireOk(Array.isArray(p.rows)&&p.rows.length<=3000)
-  const rows=p.rows.map(r=>{requireOk(r&&typeof r==='object'&&!Number.isNaN(Date.parse(r.date)));return {mode:text(r.mode,/^(trades|closed)$/),ref:text(r.ref,/^\d{1,20}$/),date:text(r.date,/^\d{4}-\d\d-\d\d(T[\d:.]+Z)?$/),buy:r.buy===true,type:whole(r.type,2147483647),location:whole(r.location),total:whole(r.total),left:whole(r.left),price:number(r.price),...(r.mode==='closed'&&r.state!=null?{state:text(r.state,/^(cancelled|expired|unknown)$/)}:{})}})
+  const rows=p.rows.map(r=>{requireOk(r&&typeof r==='object');return {mode:text(r.mode,/^(trades|closed)$/),ref:text(r.ref,/^\d{1,20}$/),date:day(r.date),buy:r.buy===true,type:whole(r.type,2147483647),location:whole(r.location),total:whole(r.total),left:whole(r.left),price:number(r.price),...(r.mode==='closed'&&r.state!=null?{state:text(r.state,/^(cancelled|expired|unknown)$/)}:{}),
+   ...(r.mode==='closed'&&r.was!=null?{was:was(r.was)}:{}),...(r.mode==='closed'&&r.range!=null?{range:text(r.range,/^[a-z0-9]{1,12}$/)}:{}),...(r.mode==='trades'&&r.who!=null?{who:who(r.who)}:{})}})
   return {restored:(await store.addRows(uid,p.id,rows,guard)).out||0}
  }
  if(action.startsWith('admin-')){

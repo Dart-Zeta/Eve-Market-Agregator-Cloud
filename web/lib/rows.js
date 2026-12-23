@@ -1,10 +1,11 @@
+import {number,carry,link} from './clients.js'
 // What an administrator can erase: executions, closed orders and fees. Open orders, assets and balances stay.
 export const past=['closed','trades']
 export function forgetHistory(d){
  const at=Date.now()
  for(const a of d.accounts)for(const c of a.characters){
-  if(c.rows)c.rows=c.rows.filter(r=>!past.includes(r.mode))
-  delete c.fees
+  if(c.rows)c.rows=c.rows.filter(r=>!past.includes(r.mode)).map(({clients,...r})=>r)
+  delete c.fees;delete c.clients
   // No ETag or expiry: the next update asks CCP for everything it still holds.
   // The date stops a request already running from bringing the old ETag back.
   c.esi={...c.esi}
@@ -13,7 +14,7 @@ export function forgetHistory(d){
  d.reset=at
 }
 // Merge rules shared by both storage engines.
-// c.rows: open, closed and trades. c.fees: market fees and taxes. c.stock: [type, location, quantity].
+// c.rows: open, closed and trades. c.fees: market fees and taxes. c.stock: [type, location, quantity]. c.clients: see clients.js.
 export function mergeMeta(c,snap){
  // A slower request never replaces a more recent reading of the same route.
  const newer=route=>(c.esi?.[route]?.at||0)<=snap.started
@@ -36,7 +37,9 @@ export function mergeRows(c,snap,accepted){
  const rows=new Map(before.filter(r=>!replaceOpen||r.mode!=='open'&&!(r.state==='unknown'&&still.has(r.ref))).map(r=>[r.mode+r.ref,r]))
  // An order that left the market stays in the history, even if CCP never gives its outcome.
  if(replaceOpen)for(const r of before)if(r.mode==='open'&&!still.has(r.ref)&&!rows.has('closed'+r.ref))rows.set('closed'+r.ref,{...r,mode:'closed',state:'unknown'})
- for(const r of [...(replaceOpen?snap.open:[]),...(snap.closed||[]),...(snap.trades||[])])rows.set(r.mode+r.ref,{...r,character:c.id})
+ const incoming=[...carry(before,[...(replaceOpen?snap.open:[]),...(snap.closed||[])]),...numbered(c,snap.trades||[],snap.people)]
+ for(const r of incoming)rows.set(r.mode+r.ref,{...r,character:c.id})
+ relink(rows,incoming)
  c.rows=[...rows.values()]
  if(snap.fees?.length){
   const fees=new Map((c.fees||[]).map(f=>[f.ref,f]))
@@ -44,4 +47,15 @@ export function mergeRows(c,snap,accepted){
   c.fees=[...fees.values()]
  }
  if(accepted.has('assets')&&snap.stock)c.stock=snap.stock
+}
+export const clientOf=rows=>new Map(rows.filter(r=>r.mode==='trades'&&r.client!=null).map(r=>[r.ref,r.client]))
+export function numbered(c,trades,people){
+ const {list,trades:out}=number(c.clients||[],trades,people,clientOf(c.rows||[]))
+ if(list.length)c.clients=list
+ return out
+}
+// Only the items of the lines just received can change.
+export function relink(rows,incoming){
+ const types=new Set(incoming.map(r=>r.type))
+ for(const r of link([...rows.values()].filter(r=>types.has(r.type))))rows.set(r.mode+r.ref,r)
 }

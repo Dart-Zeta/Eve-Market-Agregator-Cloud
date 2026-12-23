@@ -47,3 +47,4 @@ Naviguer par une barre latérale à gauche, côté administration et côté joue
 ## Lots · 23 décembre 2026
 Analyser chaque demande une par une et la mettre en attente. Développer, tester et publier le lot en une fois, seulement quand Patrick le demande.
 Afficher tout l’historique importé par compte, sans limite d’âge : les limites de CCP ne concernent que ce qu’un import peut récupérer. Heures en EVE Time. Noms d’objets et catégories en anglais. Montants ISK sans décimales, sauf prix unitaires sous 10 ISK. Achats en bleu, ventes en vert.
+Couleurs identiques sur tout le site : achats en bleu, ventes et crédits en vert, frais et débits en orange. Garder le nom du menu « Exécutions ».
