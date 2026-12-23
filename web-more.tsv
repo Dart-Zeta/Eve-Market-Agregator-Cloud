@@ -399,3 +399,16 @@ Pour contacter l’administrateur, écrivez à {nom} dans EVE Online.|Til að ha
 Sauts depuis (trajet le plus sûr)|Stökk frá (öruggasta leið)|Sprongen vanaf (veiligste route)|출발지별 점프 수(가장 안전한 경로)|出発地別ジャンプ数（最も安全なルート）
 dont sous 0,5 de sécurité|þar af undir öryggi 0,5|waarvan onder veiligheid 0,5|그중 보안 등급 0.5 미만|うちセキュリティ0.5未満
 Portails seulement, trajet « plus sûr » du jeu avec ses réglages d’origine. Ponts de saut, trous de ver et systèmes à éviter ne sont pas comptés.|Aðeins stjörnuhlið, „öruggari“ leið leiksins með sjálfgefnum stillingum. Stökkbrýr, ormagöng og sólkerfi sem á að forðast eru ekki talin með.|Alleen sterrenpoorten, ‘veiligere’ route van het spel met standaardinstellingen. Sprongbruggen, wormgaten en vermeden systemen tellen niet mee.|스타게이트만 계산하며, 게임 기본 설정의 ‘더 안전한’ 경로입니다. 점프 브리지, 웜홀, 회피 항성계는 포함되지 않습니다.|スターゲートのみ、ゲーム初期設定の「より安全な」ルートです。ジャンプブリッジ、ワームホール、回避する星系は含まれません。
+Fréquentation|Notkun|Gebruik|이용 현황|利用状況
+Utilisateurs|Notendur|Gebruikers|사용자|ユーザー
+Joueurs inscrits|Skráðir leikmenn|Geregistreerde spelers|등록된 플레이어|登録プレイヤー
+Actifs sur 30 jours|Virkir á 30 dögum|Actief in 30 dagen|30일간 활성|30日間のアクティブ
+Connectés dans la journée|Innskráðir þann dag|Die dag ingelogd|당일 로그인|当日のログイン
+Connectés par jour|Innskráðir á dag|Ingelogd per dag|일별 로그인|1日ごとのログイン
+Connectés aujourd’hui|Innskráðir í dag|Vandaag ingelogd|오늘 로그인|本日のログイン
+Comptes et personnages|Reikningar og persónur|Accounts en personages|계정 및 캐릭터|アカウントとキャラクター
+Mesuré depuis le|Mælt frá|Gemeten sinds|측정 시작일|計測開始日
+Aucune mesure ce jour|Engin mæling þann dag|Geen meting op die dag|해당 날짜 측정값 없음|この日の計測なし
+Disponible seulement avec PostgreSQL.|Aðeins í boði með PostgreSQL.|Alleen beschikbaar met PostgreSQL.|PostgreSQL에서만 사용할 수 있습니다.|PostgreSQL でのみ利用できます。
+Actif : connecté au moins une fois sur 30 jours. Chaque joueur compte une fois par jour. Un jour sans mesure reste vide.|Virkur: skráði sig inn a.m.k. einu sinni á 30 dögum. Hver leikmaður telst einu sinni á dag. Dagur án mælingar er auður.|Actief: minstens één keer ingelogd in 30 dagen. Elke speler telt één keer per dag. Een dag zonder meting blijft leeg.|활성: 30일 동안 한 번 이상 로그인. 플레이어는 하루에 한 번만 집계됩니다. 측정값이 없는 날은 비워 둡니다.|アクティブ：30日間に1回以上ログイン。各プレイヤーは1日1回だけ数えます。計測のない日は空白です。
+EMA compte chaque jour les joueurs, les comptes et les personnages, sans aucun nom.|EMA telur leikmenn, reikninga og persónur daglega, án nokkurra nafna.|EMA telt elke dag spelers, accounts en personages, zonder enige naam.|EMA는 이름 없이 플레이어, 계정, 캐릭터 수를 매일 집계합니다.|EMA は名前を含めずに、プレイヤー、アカウント、キャラクターの数を毎日集計します。

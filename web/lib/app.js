@@ -238,6 +238,11 @@ export async function dispatch(action,p,token){
     sessions:Object.values(d.sessions).filter(v=>v>Date.now()).length,
     accounts:d.accounts.map(a=>({label:a.label,characters:a.characters.map(({id,cid,name,synced,status})=>({cid,name,synced:synced||null,status:status||'',auto:results[ref]?.[id]||null}))}))}))}
   }
+  if(action==='admin-usage'){
+   if(!store.usage)return {now:Date.now(),days:null}
+   await store.measure()
+   return {now:Date.now(),...await store.usage()}
+  }
   if(action==='admin-auto'){
    requireOk(store.setting&&typeof p.on==='boolean'&&Number.isInteger(p.days)&&p.days>=1&&p.days<=maxDays)
    await saveAuto({on:p.on,days:p.days})
@@ -263,6 +268,8 @@ export async function dispatch(action,p,token){
 }
 // Automatic import: accounts used in the last 60 days, characters not read for 20 hours.
 export async function daily(budget=240000){
+ // Measured even when the automatic import is off. A failure never stops the import.
+ await store.measure?.().catch(e=>console.warn('EMA usage',e.reason||'failed'))
  const {on,run:last,due:now,retry,cycle}=await plan()
  if(!now)return {skipped:on?'not_due':'off'}
  const stop=Date.now()+budget,done={updated:0,partial:0,current:0,failed:0,revoked:0,transfer:0,inactive:0,off:0,left:0,unreadable:0}

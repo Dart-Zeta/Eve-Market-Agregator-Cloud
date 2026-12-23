@@ -20,11 +20,14 @@ create table if not exists ema_stock(k text not null references ema_profiles on 
 create table if not exists ema_clients(k text not null references ema_profiles on delete cascade,c int not null,value text not null,primary key(k,c));
 create table if not exists ema_events(day date not null default current_date,code text not null,n int not null default 1,primary key(day,code));
 create table if not exists ema_settings(name text primary key,value text not null);
+create table if not exists ema_usage(day date primary key,registered int,active int,accounts int,characters int,signed int not null default 0);
 do $$ begin
  if not exists(select from information_schema.columns where table_schema=current_schema() and table_name='ema_fees' and column_name='note') then alter table ema_fees add column note text; end if;
  if not exists(select from information_schema.columns where table_schema=current_schema() and table_name='ema_stock' and column_name='copies') then alter table ema_stock add column copies bigint; end if;
 end $$;
 `
+// The EVE day is the UTC day.
+const dayOf=t=>new Date(t).toISOString().slice(0,10)
 const stockOf=s=>[s.type,Number(s.location),Number(s.quantity),...(Number(s.copies)?[Number(s.copies)]:[])]
 const rowOf=x=>({mode:x.mode,ref:x.ref,character:x.c,date:x.date,buy:x.buy,type:x.type,location:Number(x.location),total:Number(x.total),left:Number(x.remaining),price:x.price,...x.extra})
 export function pgStore(connectionString){
@@ -148,7 +151,9 @@ export function pgStore(connectionString){
    return r.rowCount?open(purpose(k),r.rows[0].doc):(await locked(q,uid)).d
   }),
   update:(uid,change,fresh)=>tx(async q=>{
-   const {k,d}=await locked(q,uid,fresh),out=change(d)
+   const {k,d}=await locked(q,uid,fresh),before=d.seen,out=change(d)
+   // First sign-in of the day: one more in the daily count, which holds no player reference.
+   if(d.seen!==before&&dayOf(d.seen)!==dayOf(before||0))await q('insert into ema_usage(day,signed) values($1,1) on conflict(day) do update set signed=ema_usage.signed+1',[dayOf(d.seen)])
    if(out!==false)await save(q,k,d)
    // Rows of an unlinked character leave with it.
    await q('delete from ema_rows where k=$1 and not c=any($2::int[])',[k,chars(d).map(c=>c.id)])
@@ -268,6 +273,31 @@ export function pgStore(connectionString){
    const one=async s=>(await q(s)).rows[0]
    return {...await one('select count(*)::int players from ema_profiles'),...await one('select count(*)::int characters from ema_identities'),...await one('select count(*)::int lines from ema_rows'),
     ...await one('select pg_database_size(current_database())::float8 bytes'),events:(await q('select day::text,code,n from ema_events where day>current_date-14 order by day desc,n desc limit 100')).rows}
+  }),
+  // Figures of the day for the administrator. Kept for 400 days.
+  measure:()=>tx(async q=>{
+   const now=Date.now(),today=dayOf(now),n={registered:0,active:0,accounts:0,characters:0,signed:0}
+   for(let from='';;){
+    const {rows}=await q('select k,doc from ema_profiles where k>$1 order by k limit 200',[from])
+    for(const x of rows){
+     n.registered++
+     let d;try{d=open(purpose(x.k),x.doc)}catch{continue}
+     n.accounts+=d.accounts.length;n.characters+=chars(d).length
+     if(d.seen>now-30*86400000)n.active++
+     if(d.seen&&dayOf(d.seen)===today)n.signed++
+    }
+    if(rows.length<200)break
+    from=rows.at(-1).k
+   }
+   // The sign-ins made before the first measure of the day are not lost, and a removed profile does not lower the count.
+   await q(`insert into ema_usage(day,registered,active,accounts,characters,signed) values($1,$2,$3,$4,$5,$6) on conflict(day) do update
+    set registered=excluded.registered,active=excluded.active,accounts=excluded.accounts,characters=excluded.characters,signed=greatest(ema_usage.signed,excluded.signed)`,[today,n.registered,n.active,n.accounts,n.characters,n.signed])
+   await q('delete from ema_usage where day<$1::date-400',[today])
+  }),
+  usage:()=>tx(async q=>{
+   const today=dayOf(Date.now())
+   return {since:(await q('select min(day)::text since from ema_usage')).rows[0].since,
+    days:(await q('select day::text,registered,active,accounts,characters,signed from ema_usage where day>$1::date-92 and day<=$1::date order by day',[today])).rows}
   }),
   event:code=>tx(q=>q('insert into ema_events(code) values($1) on conflict(day,code) do update set n=ema_events.n+1',[String(code).slice(0,60)])).catch(()=>{}),
   // Copies every profile of the previous storage. Safe to repeat.

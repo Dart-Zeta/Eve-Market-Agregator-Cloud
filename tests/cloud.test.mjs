@@ -612,6 +612,28 @@ test('administration: accounts, sign-ins and history reset',async()=>{
  assert.deepEqual(again.map(c=>c.route).sort(),['orders/history','wallet/journal','wallet/transactions']);assert(again.every(c=>!c.etag))
  assert.equal((await dispatch('orders',{},b.token)).rows.length,6)
 })
+test('administration: daily use, figures only',async()=>{
+ fresh();market()
+ const x=await login(),y=await login('c')
+ await assert.rejects(dispatch('admin-usage',{},y.token),{status:403})
+ if(!isPg)return assert.equal((await dispatch('admin-usage',{},x.token)).days,null)
+ const last=async()=>{const r=await dispatch('admin-usage',{},x.token);assert(!/Ana|Cy|9000000|uid/.test(JSON.stringify(r)));return r.days.at(-1)}
+ const real=Date.now,start=Math.floor(real()/86400000)*86400000+400*86400000
+ const first=await last();assert(first.registered>=2&&first.active>=2&&first.accounts>=2&&first.characters>=first.accounts&&first.signed>=2)
+ await login();assert.deepEqual(await last(),first,'a second sign-in the same day is not counted')
+ try{
+  // Just before and just after midnight, EVE time.
+  Date.now=()=>start-1000;let z=await login();x.token=z.token;assert.equal((await last()).signed,1);assert.equal((await last()).active,1)
+  Date.now=()=>start+1000;await login('c');await login('c');let d=await last();assert.equal(d.signed,1);assert.equal(d.active,2)
+  await login();assert.equal((await last()).signed,2)
+  // A removed player lowers the totals, not the sign-ins already counted.
+  const gone=await login('c');await dispatch('delete',{confirm:true},gone.token);const after=await last()
+  assert.equal(after.registered,d.registered-1);assert.equal(after.signed,2)
+  // Measured by the daily run even when the import is off. A day without a measure is absent.
+  Date.now=()=>start+3*86400000;await store.saveSetting('auto',{on:false,days:1});assert.deepEqual(await daily(),{skipped:'off'})
+  const {days,since}=await store.usage();assert.deepEqual(days.map(v=>v.day),[-1,0,3].map(n=>new Date(start+n*86400000).toISOString().slice(0,10)));assert(since<days[0].day||since===days[0].day);assert.equal(days.at(-1).signed,0)
+ }finally{Date.now=real;await store.saveSetting('auto',{});await dispatch('delete',{confirm:true},(await login()).token)}
+})
 if(isPg)test('automatic import: switch, interval, report and retry',async()=>{
  fresh();market()
  let x=await login();const mark='M'+randomBytes(4).toString('hex'),y=await login('c');await add(x.token,'b',mark)

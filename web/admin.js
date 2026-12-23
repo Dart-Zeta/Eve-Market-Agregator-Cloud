@@ -31,44 +31,53 @@ async function readPlayers(){
  do{const part=await api('admin-players',{cursor});all.push(...part.players);unreadable+=part.unreadable;cursor=part.next}while(cursor)
  return {all,unreadable}
 }
+// Lines left open, kept when the list is read again.
+const opened=new Set()
 async function showPlayers(){
  const {all,unreadable}=await readPlayers()
  const title=p=>p.accounts.map(a=>a.label).join(' · ')||'—',number=v=>v.toLocaleString(localeOf(lang))
  all.sort((a,b)=>(b.seen||0)-(a.seen||0)||title(a).localeCompare(title(b),lang))
  $('playersCount').textContent=t('Joueurs')+' : '+number(all.length)+' · '+t('Personnages')+' : '+number(all.reduce((n,p)=>n+p.accounts.reduce((m,a)=>m+a.characters.length,0),0))+(unreadable?' · '+t('Non valide')+' : '+unreadable:'')
- $('players').replaceChildren()
+ const names=['Compte','Personnages','Dernière connexion','Connexions','Sessions ouvertes','Lignes d’historique','Dernier import'],head=$('playerRows').tHead.rows[0],body=$('playerRows').tBodies[0]
+ const states={transfer:'Personnage transféré. Accès suspendu.',revoked:'Autorisation à renouveler',partial:'Import incomplet'}
+ head.replaceChildren();body.replaceChildren()
+ names.forEach((k,i)=>{node(head,'th',t(k)).className=i===1||i>2&&i<6?'num':''});node(head,'th','')
  for(const p of all){
-  const block=node($('players'),'article',''),head=node(block,'div','');head.className='row'
-  node(head,'h3',title(p))
-  const b=node(head,'button',t('Réinitialiser l’historique'));b.className='danger'
-  b.onclick=async()=>{
-   const names=p.accounts.flatMap(a=>a.characters.map(c=>c.name)).join(', ')
-   if(await confirmReset(title(p)+'\n'+names+'\n'+t('Lignes d’historique')+' : '+number(p.lines)+'\n\n'+t('Effacer les exécutions, les ordres clôturés et les frais enregistrés pour ce joueur ? Cette action est irréversible. Ses personnages, ordres en cours, stocks et soldes sont conservés. Le prochain import ne récupérera que les données récentes encore fournies par CCP.')))
-    run(async()=>{await api('admin-reset',{ref:p.ref,confirm:true});await showPlayers();return t('Historique réinitialisé.')})
-  }
-  const facts=node(block,'p','');facts.className='facts'
-  for(const [name,value] of [['Connexions',number(p.signins)+(p.signinsFrom?' ('+t('depuis le')+' '+new Date(p.signinsFrom).toLocaleDateString(localeOf(lang),{timeZone:'UTC'})+')':'')],['Dernière connexion',day(p.seen)],['Sessions ouvertes',number(p.sessions)],['Lignes d’historique',number(p.lines)],...(p.reset?[['Dernière réinitialisation',day(p.reset)]]:[])]){
-   const s=node(facts,'span',t(name)+' : ');node(s,'b',value)
-  }
+  const tr=node(body,'tr',''),people=p.accounts.flatMap(a=>a.characters),more=node(body,'tr','');more.hidden=!opened.has(title(p));more.className='more'
+  const cells=[title(p),number(people.length),day(p.seen),number(p.signins),number(p.sessions),number(p.lines),day(Math.max(0,...people.map(c=>c.synced||0))*1000)]
+  cells.forEach((v,i)=>{const td=node(tr,'td',v);td.dataset.label=t(names[i]);td.className=head.cells[i].className})
+  // The worst state of the characters stays visible when the line is closed.
+  const state=Object.keys(states).find(k=>people.some(c=>c.status===k));if(state)node(tr.lastChild,'span',t(states[state])).className='warn'
+  const last=node(tr,'td',''),open=node(last,'button',t('Détail'));open.className='secondary';open.setAttribute('aria-expanded',String(!more.hidden));open.setAttribute('aria-label',t('Détail')+' : '+title(p))
+  open.onclick=()=>{more.hidden=!more.hidden;open.setAttribute('aria-expanded',String(!more.hidden));if(more.hidden)opened.delete(title(p));else opened.add(title(p))}
+  const box=node(more,'td','');box.colSpan=names.length+1
   for(const a of p.accounts){
-   const box=node(block,'div','');box.className='pilot';node(box,'b',a.label)
-   for(const c of a.characters)node(box,'p',c.name+' · '+c.cid+' · '+t('Dernier import')+' : '+day(c.synced&&c.synced*1000)+(c.status?' · '+t({transfer:'Personnage transféré. Accès suspendu.',revoked:'Autorisation à renouveler',partial:'Import incomplet'}[c.status]||c.status):''))
+   node(box,'b',a.label)
+   for(const c of a.characters)node(box,'p',c.name+' · '+c.cid+' · '+t('Dernier import')+' : '+day(c.synced&&c.synced*1000)+(c.status?' · '+t(states[c.status]||c.status):''))
+  }
+  const row=node(box,'div','');row.className='row'
+  node(row,'p',[p.signinsFrom&&t('Connexions')+' '+t('depuis le')+' '+new Date(p.signinsFrom).toLocaleDateString(localeOf(lang),{timeZone:'UTC'}),p.reset&&t('Dernière réinitialisation')+' : '+day(p.reset)].filter(Boolean).join(' · '))
+  const b=node(row,'button',t('Réinitialiser l’historique'));b.className='danger'
+  b.onclick=async()=>{
+   if(await confirmReset(title(p)+'\n'+people.map(c=>c.name).join(', ')+'\n'+t('Lignes d’historique')+' : '+number(p.lines)+'\n\n'+t('Effacer les exécutions, les ordres clôturés et les frais enregistrés pour ce joueur ? Cette action est irréversible. Ses personnages, ordres en cours, stocks et soldes sont conservés. Le prochain import ne récupérera que les données récentes encore fournies par CCP.')))
+    run(async()=>{await api('admin-reset',{ref:p.ref,confirm:true});await showPlayers();return t('Historique réinitialisé.')})
   }
  }
 }
 // The address keeps the open menu after a reload.
 async function show(){
- const p=await api('profile'),system=location.hash==='#system'
+ const p=await api('profile'),view={'#system':'system','#usage':'usage'}[location.hash]||'players'
  if(p.lang)lang=p.lang
  document.documentElement.lang=lang
  document.querySelectorAll('[data-i]').forEach(n=>n.textContent=t(n.dataset.i))
  $('menu').setAttribute('aria-label',t('Menu'))
- for(const [id,on] of [['goPlayers',!system],['goSystem',system]])if(on)$(id).setAttribute('aria-current','page');else $(id).removeAttribute('aria-current')
- $('screenTitle').textContent=t(system?'Système':'Comptes connectés')
- await(system?showSystem():showPlayers())
- $('playersView').hidden=system;$('systemView').hidden=!system
+ for(const [id,on] of [['goPlayers',view==='players'],['goUsage',view==='usage'],['goSystem',view==='system']])if(on)$(id).setAttribute('aria-current','page');else $(id).removeAttribute('aria-current')
+ $('screenTitle').textContent=t({system:'Système',usage:'Fréquentation',players:'Comptes connectés'}[view])
+ for(const v of ['players','usage','system'])$(v+'View').hidden=v!==view
+ await({system:showSystem,usage:usage.show,players:showPlayers}[view])()
 }
 $('goPlayers').onclick=()=>{location.hash='#accounts'}
+$('goUsage').onclick=()=>{location.hash='#usage'}
 $('goSystem').onclick=()=>{location.hash='#system'}
 window.onhashchange=()=>run(show)
 async function showSystem(){

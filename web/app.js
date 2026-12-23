@@ -978,6 +978,7 @@ $('privacy').onclick=()=>ask(['EMA enregistre le nom, l’identifiant et l’aut
  'Pour chaque transaction, EMA conserve aussi le nom public et la corporation du client ou du vendeur, chiffrés. Vous seul les voyez dans EMA.',
  'Ces données servent uniquement à afficher votre suivi commercial. Elles ne sont ni vendues, ni montrées aux autres joueurs.',
  'L’administrateur du site voit le nom des comptes et des personnages, les connexions et la date des mises à jour. Il peut effacer un historique. Ses écrans n’affichent ni ordres, ni prix, ni soldes.',
+ 'EMA compte chaque jour les joueurs, les comptes et les personnages, sans aucun nom.',
  'Vous pouvez aussi effacer les données d’un seul compte EVE. Une sauvegarde faite auparavant par l’administrateur les contient encore.',
  'Elles sont stockées à Francfort, en Allemagne. L’hébergeur, Vercel, est une société américaine.',
  'Un seul cookie, indispensable à la connexion, est utilisé. Il expire après huit heures.',

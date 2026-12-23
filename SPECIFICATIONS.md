@@ -172,5 +172,13 @@ Ce lot remplace, dans le lot 6, le pas de temps par défaut d’Analyse et les c
 - `format` des ordres augmenté : chaque personnage relit une fois ses ordres au premier import.
 - Bas de page : contact de l’administrateur par son personnage EVE, Dart Ofrez, nom public à la demande de Patrick.
 
+### Lot 8 du 23 décembre 2026
+- Administration, Fréquentation (`web/usage.js`, `#usage`, action `admin-usage`, PostgreSQL seulement) : joueurs inscrits, actifs sur 30 jours, connectés par jour, comptes EVE et personnages, sur 92 jours. Réservé aux administrateurs.
+- Table `ema_usage` : une ligne par jour EVE, chiffres seulement, aucune référence à un joueur, 400 jours au plus. Mesure à l’appel quotidien de Vercel, même quand l’import automatique est désactivé, et à chaque ouverture de l’écran.
+- Connecté : première connexion du joueur dans le jour EVE, comptée dans la même transaction que la connexion. Actif : dernière connexion depuis moins de 30 jours.
+- Le passé d’avant ce lot n’existe pas et n’est pas reconstitué. Un jour sans mesure coupe la courbe, il ne vaut pas zéro. La table ne figure pas dans la sauvegarde.
+- Comptes connectés : un tableau, une ligne par joueur. « Détail » ouvre les personnages, leur dernier import et la réinitialisation de l’historique. Un problème d’autorisation ou d’import reste visible sur la ligne fermée.
+- Confidentialité : le texte mentionne ce comptage quotidien sans nom.
+
 ### Limites
 Les transactions que CCP ne fournit plus restent sans client. Le gain net est un flux de trésorerie : un stock acheté et non vendu compte comme une dépense. Le réglage de l’import automatique ne figure pas dans la sauvegarde : une restauration revient à un import quotidien. Les connexions sont comptées à partir de la mise en ligne de ce menu : les précédentes n’étaient pas enregistrées. Une réinitialisation ne modifie ni les sauvegardes déjà téléchargées ni les anciennes copies Blob. La limitation des requêtes est propre à chaque instance du serveur. Les structures de joueurs gardent leur numéro : leur nom exige un droit CCP supplémentaire. Le journal CCP couvre 30 jours. Après passage à PostgreSQL, un retour à Blob perdrait les nouveautés. Les anciennes copies Blob sont conservées jusqu’à la suppression du compte ou une décision de Patrick. Les traductions n’ont pas été relues par des natifs.

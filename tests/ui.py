@@ -211,11 +211,26 @@ try:
         go('goAll');ok('autre compte intact',set(x.split('\n')[0] for x in g.locator('#lines td:nth-child(5)').all_inner_texts())=={'Cy'});go('goAccounts')
         g.set_input_files('#restoreFile',files=[{'name':'e.json','mimeType':'application/json','buffer':copy}]);settle();ok('export restaure apres effacement',not g.inner_text('#status').endswith(': 0'))
         g.locator('.pilot').first.get_by_text('Importer').click();g.wait_for_timeout(300);settle();ok('import apres effacement',g.locator('.pilot').first.locator('td').nth(4).inner_text()=='5');g.click('#jobsClose')
-        g.click('#admin');g.wait_for_selector('#players article');settle()
-        text=g.inner_text('#players');ok('comptes connectes','Ana' in text and 'Cy' in text and 'Connexions : 1' in text and '1 234' not in text and g.locator('#menu>*').all_inner_texts()==['Comptes connectés','Système']);shot('admin-comptes')
-        lines=lambda:g.locator('#players .facts b').nth(3).inner_text()
-        before=lines();g.click('#players button');shot('admin-confirmation');g.click('#dialogCancel');ok('reset annule',lines()==before!='0')
-        g.click('#players button');g.click('#dialogOk');g.wait_for_function("()=>document.querySelector('#status').textContent.length>8");settle();ok('reset confirme',lines()=='0' and 'réinitialisé' in g.inner_text('#status'))
+        g.click('#admin');g.wait_for_selector('#playerRows tbody tr');settle()
+        text=g.inner_text('#players');ok('comptes connectes','Ana' in text and 'Cy' in text and g.locator('#playerRows tbody tr:not(.more) td:nth-child(4)').first.inner_text()=='1' and '1 234' not in text and g.locator('#menu>*').all_inner_texts()==['Comptes connectés','Fréquentation','Système']);shot('admin-comptes')
+        g.locator('#playerRows button[aria-expanded]').first.click();ok('comptes connectes : detail','Dernier import :' in g.locator('#playerRows .more').first.inner_text() and g.locator('#playerRows .more:visible').count()==1);shot('admin-detail')
+        lines=lambda:g.locator('#playerRows tbody tr:not(.more) td:nth-child(6)').first.inner_text()
+        before=lines();g.locator('#playerRows .danger:visible').first.click();shot('admin-confirmation');g.click('#dialogCancel');ok('reset annule',lines()==before!='0')
+        g.locator('#playerRows .danger:visible').first.click();g.click('#dialogOk');g.wait_for_function("()=>document.querySelector('#status').textContent.length>8");settle();ok('reset confirme',lines()=='0' and 'réinitialisé' in g.inner_text('#status'))
+        go('goUsage');settle();real=g.is_visible('#usageBody');ok('frequentation : stockage',real!=g.is_visible('#usageNone'))
+        if real:
+            ok('frequentation : aujourd’hui',g.locator('#usageTotals b').all_inner_texts()[0]>='1' and g.locator('#usageCharts svg').count()==3 and 'Mesuré depuis le' in g.inner_text('#usageSince'))
+            g.click('#usageShow');ok('frequentation : valeurs',g.locator('#usageRows tbody tr').count()==1);g.click('#usageShow')
+            g.locator('#usageCharts svg').first.focus();g.keyboard.press('End');ok('frequentation : clavier','Joueurs inscrits' in g.inner_text('#usageTip'));g.keyboard.press('ArrowLeft');ok('frequentation : jour vide','Aucune mesure' in g.inner_text('#usageTip'));g.keyboard.press('Escape')
+            # Three months of fictitious figures, with days without a measure.
+            def fake(r):
+                now=int(time.time()*1000);day=lambda n:time.strftime('%Y-%m-%d',time.gmtime(now/1000-n*86400))
+                r.fulfill(json={'now':now,'since':day(91),'days':[{'day':day(n),'registered':140-n,'active':90-n//2,'accounts':410-3*n,'characters':1130-8*n,'signed':20+n*7%13} for n in range(91,-1,-1) if n not in(40,41,42)]})
+            c.route('**/api/ema?action=admin-usage',fake)
+            for width in (1366,390):
+                g.set_viewport_size({'width':width,'height':900});g.reload();g.wait_for_selector('#usageCharts svg');settle();ok(f'frequentation : 3 mois {width}',g.locator('#usageCharts rect.mark').count()==89 and g.evaluate("document.documentElement.scrollWidth<=innerWidth"));shot(f'frequentation-{width}')
+                go('goPlayers');g.wait_for_selector('#playerRows tbody tr');settle();ok(f'comptes connectes : largeur {width}',g.evaluate("document.documentElement.scrollWidth<=innerWidth"));shot(f'admin-comptes-{width}');go('goUsage')
+            c.unroute('**/api/ema?action=admin-usage');g.set_viewport_size({'width':1366,'height':900})
         go('goSystem');g.wait_for_selector('#tools:visible');settle();g.reload();g.wait_for_selector('#tools:visible');settle();ok('administration','Joueurs' in g.inner_text('#totals'))
         if g.is_visible('#auto'):
             g.select_option('#autoDays','3');g.click('#autoSave');settle();ok('import automatique','enregistrés' in g.inner_text('#status') and g.input_value('#autoDays')=='3' and 'Jamais' in g.inner_text('#autoLast') and g.locator('#autoAccounts tbody tr').count()>0)
@@ -234,7 +249,7 @@ try:
         def calm(name):
             g.wait_for_selector('#profile:not([hidden])');settle();ok('sans ecran de connexion : '+name,not g.evaluate('window.sawLogin'))
         g.click('#back');calm('retour');ok('retour au dernier ecran',g.get_attribute('#goAccounts','aria-current')=='page')
-        g.reload();calm('actualiser');g.click('#admin');g.wait_for_selector('#players article');g.go_back();calm('precedent')
+        g.reload();calm('actualiser');g.click('#admin');g.wait_for_selector('#playerRows tbody tr');g.go_back();calm('precedent')
         g.evaluate("fetch('/test?slow=0&broken=1')");g.wait_for_timeout(600);g.reload();g.wait_for_selector('#retry:visible');ok('panne reseau',not g.is_visible('#sso') and g.inner_text('#status')!='')
         g.evaluate("fetch('/test?broken=0')");g.wait_for_timeout(200);g.click('#retry');g.wait_for_selector('#profile:not([hidden])');settle();ok('reessayer',g.is_visible('#profile'))
         for width in (1024,1920,2560):
