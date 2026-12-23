@@ -40,9 +40,37 @@ window.emaDemo=(()=>{
    rows.push(row);charge(row,1000+i)
   }
   data={accounts:profileOf(people),rows,fees,clients:people.flatMap(p=>buyers.map((x,n)=>[p[2],n,...x])),stock:people.flatMap((p,i)=>items.map(([type,,total],n)=>[p[2],type,places[(i+n)%4],Math.ceil(total*(i+1)/5)]).filter((x,n)=>(n+i)%3).concat([[p[2],995,places[i],2+i,1+i],[p[2],[519,2048,3057,17887][i],places[i],3],[p[2],626,[60012526,60005686,60011893,1035466617946][i],2],...(i?[]:[[p[2],12005,1036000009314,1]])]))}
+  books(rows,fees)
   // A player structure whose system was found.
   data.accounts[0].characters[0].areas=[[1036000009314,10000002,30000144]]
   example=true
+ }
+ // Finances: values of the last 120 days, worked out backwards from today's balance so that every table is exact.
+ function books(rows,fees){
+  const day=86400000,today=Math.floor(Date.now()/day)*day,first=today-119*day,price=Object.fromEntries([...items,[519,1150000],[2048,620000]].map(([type,p])=>[type,p])),moves=[],days=[]
+  const key=x=>new Date(x).toISOString().slice(0,10),others=[['bounty_prizes',18400000],['agent_mission_reward',9200000],['repair_bill',-3100000],['insurance',-6400000]]
+  for(const c of data.accounts.flatMap(a=>a.characters)){
+   const id=c.id,list=[],value=(type,quantity)=>(price[type]||0)*quantity,mine=rows.filter(r=>r.character===id),open=mine.filter(r=>r.mode==='open')
+   for(const r of mine)if(r.mode==='trades')list.push([Date.parse(r.date),r.price*r.total*(r.buy?-1:1),r])
+   for(const f of fees)if(f.character===id)list.push([Date.parse(f.date),f.amount])
+   for(let n=0;n<26;n++){const [kind,amount]=others[(n+id)%4],at=today-(n*4.6+id/2)*day,v=Math.round(amount*(1+n%5/4));moves.push([id,new Date(at).toISOString(),kind,v]);list.push([at,v])}
+   list.sort((x,y)=>y[0]-x[0])
+   const held=data.stock.filter(s=>s[0]===id).reduce((v,[,type,,n,copies=0])=>v+value(type,n-copies),0),offers=open.filter(r=>!r.buy).reduce((v,r)=>v+value(r.type,r.left),0),blocked=open.filter(r=>r.buy).reduce((v,r)=>v+r.left*r.price,0)
+   let wallet=c.balance,stock=held,n=0;const floor=c.balance*.3
+   for(let x=today;x>=first;x-=day){
+    const end=wallet
+    days.push([id,key(x),{b:end,a:0,i:0,o:0,m:{at:x===today?Date.now():x+day-1,w:end,e:blocked,o:offers,s:stock,p:0,u:1}}])
+    for(;n<list.length&&list[n][0]>=x;n++){
+     const [at,v,r]=list[n];wallet-=v;if(r)days.at(-1)[2][r.buy?'o':'i']+=v
+     if(r&&r.type!==44992)stock+=r.buy?-value(r.type,r.total)*.97:value(r.type,r.total)*.93
+     // What a sale brought above the usual balance bought new stock by contract, and a part was given to the corporation.
+     if(wallet<floor){const given=Math.ceil(floor-wallet),spent=Math.round(given*.25);wallet+=given;stock-=spent*1.05;moves.push([id,new Date(at+1000).toISOString(),'player_donation',spent-given],[id,new Date(at+1000).toISOString(),'contract_price',-spent])}
+    }
+    days.at(-1)[2].a=wallet
+   }
+   c.known=[[first,Date.now()]]
+  }
+  data.ledger={moves,days,next:null}
  }
  function ingest(entries){
   const known=new Map(),people=new Map(),spots=new Map(),types=new Map()
@@ -58,7 +86,7 @@ window.emaDemo=(()=>{
    return {character:people.get(key)[2],mode,ref:String(n+1),date:new Date(date).toISOString(),buy:side==='buy',type:known.get(item.toLowerCase())||own(types,item,80000000),location:own(spots,location,90000000),total,left,price,...(mode==='closed'?{state:'expired'}:{})}
   })
   if(!rows.length)throw Error()
-  data={accounts:profileOf(people.values()),rows,fees:[],stock:[],clients:[]}
+  data={accounts:profileOf(people.values()),rows,fees:[],stock:[],clients:[],ledger:{moves:[],days:[],next:null}}
   example=false
  }
  function show(){
@@ -87,6 +115,7 @@ window.emaDemo=(()=>{
   if(['profile','language'].includes(action))return {lang,admin:false,accounts:data.accounts}
   if(action==='orders')return {rows:data.rows.map(r=>({...r})),next:null,version:''}
   if(action==='extras')return {fees:data.fees,stock:data.stock,next:null}
+  if(action==='ledger')return data.ledger
   if(action==='clients')return {clients:data.clients,next:null}
   if(action==='prefs')return {prefs:params}
   if(action==='prices')return {prices:Object.fromEntries([...items,[519,1150000],[2048,620000]].map(([type,price])=>[type,price]))}

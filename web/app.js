@@ -27,9 +27,9 @@ let book=null,page=0,sortBy='date',direction=-1,feesPage=0,feesPushed=false
 // Name of the administrator's character in the game, public at their request.
 const administrator='Dart Ofrez'
 // One address per screen, so the browser's back button and the administration return to it.
-const screens={summary:['goSummary','Synthèse'],open:['goOpen','Ordres en cours'],all:['goAll','Tous les ordres'],analysis:['goAnalysis','Analyse'],stock:['goStock','Stock'],map:['goMap','Carte des stocks'],accounts:['goAccounts','Comptes EVE']}
+const screens={summary:['goSummary','Synthèse'],open:['goOpen','Ordres en cours'],all:['goAll','Tous les ordres'],analysis:['goAnalysis','Analyse'],stock:['goStock','Stock'],map:['goMap','Carte'],balance:['goBalance','Bilan'],treasury:['goTreasury','Trésorerie'],accounts:['goAccounts','Comptes EVE']}
 let screen='summary',feesOpen=false
-const isBrief=name=>name==='summary',onBook=['summary','open','all','analysis']
+const isBrief=name=>name==='summary',onBook=['summary','open','all','analysis'],onFinance=['balance','treasury']
 // Today's sales first on the summary, everything elsewhere: each keeps its own choice of side and period.
 const firstChoice=brief=>brief?{side:'sell',period:'day'}:{side:'',period:''}
 let otherChoice=firstChoice(false)
@@ -88,6 +88,8 @@ function switchScreen(){
  document.body.classList.toggle('manage',manage)
  document.body.classList.toggle('connected',!!profile||loading||failed)
  $('book').hidden=!book||!onBook.includes(screen);$('summary').hidden=!isBrief(screen);$('ordersPart').hidden=!['open','all'].includes(screen);$('analysis').hidden=$('metaField').hidden=screen!=='analysis';$('counters').hidden=$('itemTypeField').hidden=$('findField').hidden=screen==='analysis';$('assets').hidden=$('blocksField').hidden=!book||screen!=='stock';$('mapView').hidden=!book||screen!=='map'
+ $('finance').hidden=!book||!onFinance.includes(screen);for(const id of ['balanceMonth','cashStep'])if($('finance').hidden)$(id).hidden=true
+ for(const el of document.querySelectorAll('.mapField'))el.hidden=$('mapView').hidden
  $('management').hidden=!manage
  $('screenTitle').textContent=t(screens[screen][1])
  if(profile)sessionStorage.screen=screen
@@ -451,6 +453,7 @@ function renderBook(){
  if(!profile||screen==='accounts'||!book)return
  if(screen==='stock'){renderAssets();return}
  if(screen==='map'){renderMap();return}
+ if(onFinance.includes(screen)){finance.show(chosenPeople());return}
  const people=chosenPeople(),every=screen==='all',brief=isBrief(screen),charts=screen==='analysis'
  const types=new Map(),cats=new Map(),metas=new Map()
  // Items only held in stock have their own screen.
@@ -760,7 +763,7 @@ function renderAssets(){
 $('assetPrev').onclick=()=>{assetPage--;renderAssets()}
 $('assetNext').onclick=()=>{assetPage++;renderAssets()}
 for(const [name,[id]] of Object.entries(screens))$(id).onclick=()=>{location.hash=name}
-window.onhashchange=()=>{const before=screen;readAddress();if(before!==screen){page=tradesPage=0;for(const id in picked)closePanel(id)}draw()}
+window.onhashchange=()=>{const before=screen;readAddress();if(before!==screen){finance.entered();page=tradesPage=0;for(const id in picked)closePanel(id)}draw()}
 $('retry').onclick=()=>location.reload()
 function closeFees(){
  if(!feesOpen)return
@@ -860,7 +863,7 @@ function eraseAccount(a){
 $('eraseSure').onchange=()=>{$('eraseOk').disabled=!$('eraseSure').checked}
 $('eraseExport').onclick=async()=>{$('eraseExport').disabled=true;await run(exportData);$('eraseExport').disabled=false}
 function clearSession(){
- book=null;jobs=null;clearTimeout(saving);saving=0;prefs={rows:10,blocks:null};picked.blocks=new Set(firstBlocks);stockMap.clear();analysis.clear();feesSize=10;$('jobs').hidden=true;resetFilters();delete sessionStorage.screen
+ book=null;jobs=null;clearTimeout(saving);saving=0;prefs={rows:10,blocks:null};picked.blocks=new Set(firstBlocks);stockMap.clear();analysis.clear();finance.clear();feesSize=10;$('jobs').hidden=true;resetFilters();delete sessionStorage.screen
  history.replaceState(null,'','/');readAddress()
  for(const key of ['lines','itemType','category','itemTypePanel','categoryPanel','counters','tradesDate','tradesEmpty','bars','cash','worth','nextRead','assetBlocks','assetDate','oldest','lastImport','columns','basis','mapBasis','mapDate','mapWarning','assetWarning','placePanel','assetPlacePanel','blocksPanel','place','assetPlace','blocks','remaining','orderWarning'])$(key).replaceChildren()
  for(const id of ['assetCategory','assetGroup','assetMeta','meta','mapCategory','mapItem'])for(const x of [id,id+'Panel'])$(x).replaceChildren()
@@ -1010,6 +1013,7 @@ $('remove').onclick=async()=>{
 }
 $('privacy').onclick=()=>ask(['EMA enregistre le nom, l’identifiant et l’autorisation de lecture de vos personnages, leurs soldes, ordres, transactions, frais de marché et stocks. Aucun mot de passe n’est demandé ni conservé.',
  'Pour chaque transaction, EMA conserve aussi le nom public et la corporation du client ou du vendeur, chiffrés. Vous seul les voyez dans EMA.',
+ 'Pour les finances, EMA conserve aussi la date, la nature et le montant de vos autres mouvements d’ISK, ainsi que la valeur de vos avoirs à chaque import. Les textes et les noms du journal ne sont pas conservés.',
  'Ces données servent uniquement à afficher votre suivi commercial. Elles ne sont ni vendues, ni montrées aux autres joueurs.',
  'L’administrateur du site voit le nom des comptes et des personnages, les connexions et la date des mises à jour. Il peut effacer un historique. Ses écrans n’affichent ni ordres, ni prix, ni soldes.',
  'EMA compte chaque jour les joueurs, les comptes et les personnages, sans aucun nom.',
@@ -1020,10 +1024,10 @@ $('privacy').onclick=()=>ask(['EMA enregistre le nom, l’identifiant et l’aut
  'Vous pouvez exporter vos données, retirer un personnage ou supprimer votre compte à tout moment depuis « Comptes EVE ». La suppression retire aussi l’autorisation chez CCP.'].map(t).join('\n\n'),{notice:true})
 const whoIs=(r,n)=>n==null?null:book.clients[r.character]?.[n]||null
 async function exportData(){
- await loadBook()
+ await loadBook();await finance.load()
  const characters=all().map(({id,cid,name,balance,synced})=>({id,cid,name,balance,synced}))
  const file={format:'ema-export-1',date:new Date().toISOString(),accounts:profile.accounts.map(a=>({label:a.label,characters:a.characters.map(c=>c.cid)})),prefs,characters,
-  rows:book.rows.filter(r=>r.mode!=='stock').map(({client,clients,...r})=>({...r,...(client!=null&&whoIs(r,client)?{who:whoIs(r,client)}:{}),...(clients?{clients:clients.map(([n,quantity,guess])=>({who:whoIs(r,n),quantity,estimated:!!guess}))}:{}),item:book.types[r.type]?.[0],place:placeName(r.location)})),fees:book.fees,stock:book.rows.filter(r=>r.mode==='stock').map(r=>({character:r.character,type:r.type,item:book.types[r.type]?.[0],location:r.location,quantity:r.total,...(r.copy?{copy:true}:{})}))}
+  rows:book.rows.filter(r=>r.mode!=='stock').map(({client,clients,...r})=>({...r,...(client!=null&&whoIs(r,client)?{who:whoIs(r,client)}:{}),...(clients?{clients:clients.map(([n,quantity,guess])=>({who:whoIs(r,n),quantity,estimated:!!guess}))}:{}),item:book.types[r.type]?.[0],place:placeName(r.location)})),fees:book.fees,...(book.ledger?{movements:book.ledger.moves.map(([character,date,kind,amount])=>({character,date,kind,amount})),values:book.ledger.days.map(([character,day,v])=>({character,day,...v}))}:{}),stock:book.rows.filter(r=>r.mode==='stock').map(r=>({character:r.character,type:r.type,item:book.types[r.type]?.[0],location:r.location,quantity:r.total,...(r.copy?{copy:true}:{})}))}
  save('ema-export-'+file.date.slice(0,10)+'.json',JSON.stringify(file))
 }
 $('export').onclick=()=>run(exportData)

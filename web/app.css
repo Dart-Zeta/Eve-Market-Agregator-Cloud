@@ -138,7 +138,7 @@ body.connected footer{max-width:none;padding:10px clamp(8px,1.6vw,32px) 30px}
 .notes{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 26px}.notes p{margin:0}.notes p:empty{display:none}.notes .link,#profile td .link{min-height:0;font-size:inherit}
 #profile .link.quiet{color:#a8bed6!important;text-decoration-style:dotted}
 /* Multiple selection */
-#profile :is(.filters,#blocksField) .choice{padding:6px 30px 6px 12px;background:#0e1726;color:#eff8ff;font-weight:400;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#profile :is(.filters,#blocksField,.mapField) .choice{padding:6px 30px 6px 12px;background:#0e1726;color:#eff8ff;font-weight:400;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .field:after{content:"";position:absolute;right:13px;top:38px;width:7px;height:7px;border:solid #adbed4;border-width:0 2px 2px 0;transform:rotate(45deg);pointer-events:none}
 #blocksField{position:relative;flex:none}#blocksField:after{top:12px}#profile #blocks{width:auto}
 .panel{position:absolute;z-index:6;top:calc(100% + 6px);left:0;width:min(340px,92vw);padding:12px;border:1px solid #42758e;border-radius:10px;background:#101b2c;box-shadow:0 14px 34px #04080fcc}
@@ -231,3 +231,14 @@ body:lang(ko){word-break:keep-all}
 #usageRows th{padding:9px 10px;font-size:12px}#usageRows td{padding:7px 10px;white-space:nowrap}
 @media(max-width:560px){#playerRows .more td:before{content:none}#playerRows .more td{display:block}#playerRows td:last-child{display:block}#playerRows td:last-child:before{content:none}}
 #mapView .filters{grid-template-columns:repeat(2,minmax(0,300px))}#mapSide .much{color:#edf6ff;font-weight:600}
+/* Finances, and the filters of the map beside the choice of accounts */
+.hush{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+#profile .mapField{position:relative;flex:0 1 190px;min-width:130px;margin:0}.mapField:after{top:14px}#profile .mapField .choice{width:100%;margin:0;min-height:40px;border:1px solid #42556e;font-size:15px}
+#profile #finance:not([hidden]){display:grid;gap:12px;grid-template-columns:minmax(0,1fr)}#financeWait{margin:0}:is(#balance,#treasury,#balanceBody,#cashBody):not([hidden]){display:grid;gap:12px;grid-template-columns:minmax(0,1fr)}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px}.cards:empty,.say:empty{display:none}.cards div{padding:8px 14px;border:1px solid #2e435e;border-radius:12px;background:#121b2a;min-width:0}.cards p{margin:0;font-size:14px;color:#dbe7f5}.cards b{display:block;font-size:clamp(18px,1.4vw,28px);line-height:1.35;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}.cards b small{margin-left:6px;text-transform:none;font:12px "Segoe UI",Arial,sans-serif;letter-spacing:0;color:#8da6c1}.cards span{font-size:12px;color:#8da6c1}.cards .gain{background:#142b2a;border-color:#3b6b5c}.cards .gain b{color:var(--sell)}.cards .loss b{color:#ffb6a7}
+.say p{margin:0;font-size:13px;color:#a8bed6}.say p+p{margin-top:4px}.say .warn{color:#ffd696}
+.sides{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,430px),1fr));gap:12px}#finance .gridWrap{max-height:none}
+.ledger{width:100%;border-collapse:collapse;font-size:14px}.ledger :is(th,td){padding:7px 14px;border-top:1px solid #1d3049;text-align:right;white-space:nowrap;font-weight:400;background:none;position:static}.ledger thead :is(th,td){border:0;color:#8da6c1;font-size:12px}.sides .part{display:flex;flex-direction:column}.sides .gridWrap{flex:1}.sides .ledger{height:100%}.ledger td{font-variant-numeric:tabular-nums}
+.ledger tbody th{text-align:left;white-space:normal;min-width:190px;position:sticky;left:0;background:#0b1524;color:#edf6ff}.ledger tbody th b{display:block;font-weight:600}.ledger tbody th small{display:block;text-transform:none;margin:0;font:12px "Segoe UI",Arial,sans-serif;letter-spacing:0;color:#8da6c1}.ledger .sum :is(th,td){background:#14243a;font-weight:700}.ledger .neg{color:#ffb6a7}
+.key{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;margin:0}.key>span{display:inline-flex;align-items:center;gap:8px;white-space:nowrap}.key i{width:12px;height:12px;border-radius:3px;margin-left:8px;background:#64e3bb}.key .out{background:#7db0ff}.key .end{height:2px;width:18px;background:#fff}#cashChart{padding:8px;min-height:250px}#cashChart svg{display:block}#cashChart text{fill:#a8bed6;font-size:12px}
+@media(max-width:560px){.cards{grid-template-columns:1fr 1fr;gap:8px}.cards div{padding:8px 10px}.cards b{font-size:15px;white-space:normal}.cards b small{white-space:nowrap}.ledger{font-size:12px}.ledger :is(th,td){padding:6px 8px}.ledger tbody th{min-width:104px;max-width:128px}#profile .mapField{flex:1 1 130px}}

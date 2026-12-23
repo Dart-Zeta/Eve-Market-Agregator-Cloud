@@ -192,6 +192,8 @@ const analysis=(()=>{
   new ResizeObserver(([e])=>{const now=Math.round(e.contentRect.width);if(now&&now!==widths){widths=now;draw()}}).observe($('charts'))
  })
  return {
+  // Shared with the Finances screens.
+  tools:{floor,after,full,mark,short,scale,put},
   show(data){given=data;draw(true)},
   clear(){given=null;steps=[];series=[];for(const id of ['chart1','chart2','chart3','chartKey','chartTip','chartNote','chartEmpty'])$(id).replaceChildren();$('chartTip').hidden=true;$('figureRows').tHead.rows[0].replaceChildren();$('figureRows').tBodies[0].replaceChildren()},
   // For the checks: what is drawn.

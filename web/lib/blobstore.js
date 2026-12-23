@@ -9,7 +9,7 @@ import {pendingOf} from './clients.js'
 const profilePath=uid=>'v2/'+hash(uid)+'.bin'
 const legacyPath=uid=>'profiles/'+uid
 const identityPath=c=>'identity/'+identityOf(c)
-const heavy=[['rows','packed'],['fees','packedFees'],['stock','packedStock'],['clients','packedClients']]
+const heavy=[['rows','packed'],['fees','packedFees'],['stock','packedStock'],['clients','packedClients'],['moves','packedMoves'],['days','packedDays']]
 export async function raw(path){
  const r=await get(path,{access:'private',useCache:false})
  if(!r)return null
@@ -103,7 +103,7 @@ const load=async uid=>{const r=await readProfile(uid);requireOk(r,403);return r.
 export const blobStore={
  kind:'blob',identity,claim,load,update,
  async saveSync(uid,cid,snap,guard){
-  return update(uid,d=>{guard(d);const c=chars(d).find(x=>x.id===cid);requireOk(c,403);if(outdated(c,snap))return false;mergeRows(c,snap,mergeMeta(c,snap))})
+  return update(uid,d=>{guard(d);const c=chars(d).find(x=>x.id===cid);requireOk(c,403);if(outdated(c,snap))return false;mergeRows(c,snap,mergeMeta(c,snap),chars(d).map(x=>x.cid))})
  },
  async addRows(uid,cid,rows,guard){
   return update(uid,d=>{
@@ -132,6 +132,11 @@ export const blobStore={
   const all=chars(d).flatMap(c=>(c.fees||[]).map(f=>({...f,character:c.id}))),start=from?Number(from):0
   requireOk(Number.isSafeInteger(start)&&start>=0)
   return {fees:all.slice(start,start+limit),next:start+limit<all.length?String(start+limit):null,stock:start?[]:chars(d).flatMap(c=>(c.stock||[]).map(s=>[c.id,...s]))}
+ },
+ async ledger(uid,d,from,limit){
+  const all=chars(d).flatMap(c=>(c.moves||[]).map(m=>[c.id,m.date,m.kind,m.amount])),start=from?Number(from):0
+  requireOk(Number.isSafeInteger(start)&&start>=0)
+  return {moves:all.slice(start,start+limit),next:start+limit<all.length?String(start+limit):null,days:start?[]:chars(d).flatMap(c=>(c.days||[]).map(x=>[c.id,...x]))}
  },
  async forget(uid,c){if(await identity(c)===uid)await del(identityPath(c))},
  async remove(uid,people){

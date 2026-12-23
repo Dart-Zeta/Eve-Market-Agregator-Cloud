@@ -197,5 +197,20 @@ Ce lot remplace, dans le lot 6, la case « Gain net » de l’Analyse quand les 
 - Synthèse, « Valeur totale » à droite du portefeuille : soldes + stock au prix moyen de CCP, calculés par EMA car l’API ne donne aucun total. Suit le compte et le personnage. Sans les objets en vente ni l’ISK bloqué dans les achats, choix de Patrick. Pas de montant si les prix ou tous les soldes manquent.
 - La route `/api/usage` écrit une ligne à chaque mesure, pour contrôler le passage horaire.
 
+### Lot 11 du 23 décembre 2026
+- Carte : « Catégorie » et « Nom de l’objet » à droite du choix des comptes, sans libellé visible. Titre « Carte ». Écran étroit : ligne suivante.
+- Menu « Finances » : Bilan et Trésorerie (`web/finance.js`). Les deux suivent le compte et le personnage. Aucune nouvelle autorisation EVE.
+- Mouvements d’ISK : le journal, déjà lu, est gardé hors taxes de marché et hors exécutions, qui ont leurs propres tables. Table `ema_moves` : date, nature, montant. Ni texte, ni nom, ni identifiant d’un autre joueur. Entre deux personnages du profil, la nature est `own_transfer`.
+- Valeurs : à chaque import réussi, `ema_days` garde pour le jour EVE la dernière valeur du portefeuille, de l’ISK bloqué, des objets en vente et du stock, au prix moyen de CCP. S’y ajoutent les soldes du journal en début et en fin de jour. Valeurs chiffrées. Sans prix CCP ou si une lecture échoue, rien n’est écrit. Un personnage non importé garde sa dernière valeur.
+- `known`, dans le profil : périodes du journal lues sans trou. Le jour le plus ancien, peut-être coupé, n’est pas compté.
+- Bilan, par mois : actif = stock + objets en vente + ISK bloqué + portefeuille. Passif = capital de départ (première mesure de chaque personnage) + résultats + apports et retraits. Résultat = ventes − achats + variation du stock − frais + autres revenus − autres dépenses. Les flux sont comptés entre les heures exactes des deux mesures.
+- « Écart non expliqué » : affiché dès 1 ISK, pour que les totaux restent exacts. Causes : lectures à des heures différentes, mouvements absents.
+- PLEX : hors commerce, dans « Apports et retraits », car CCP ne montre pas le coffre PLEX.
+- Trésorerie, par jour, semaine, mois ou année, 12 colonnes au plus. Solde de fin = solde de départ + encaissé − dépensé + autres mouvements. Avant la première lecture complète du journal, la période est « incomplet », sans solde de départ ni écart.
+- ISK bloqué : entrées `market_escrow`, plus les achats absents du journal parce que payés par l’ISK déjà bloqué. À vérifier sur un compte réel.
+- Un frais remboursé compte dans « Autres revenus » : la ligne des frais reste égale à celle des autres écrans.
+- Effacement d’un compte, retrait, suppression et remise à zéro par l’administrateur : mouvements et valeurs partent aussi. Export : `movements` et `values`. La restauration ne les reprend pas.
+- Retour à une version antérieure : possible, elle ignore les deux tables. Un personnage retiré sous cette version y laisserait ses lignes jusqu’à la prochaine modification du profil.
+
 ### Limites
 Les transactions que CCP ne fournit plus restent sans client. Le gain net est un flux de trésorerie : un stock acheté et non vendu compte comme une dépense. Le réglage de l’import automatique ne figure pas dans la sauvegarde : une restauration revient à un import quotidien. Les connexions sont comptées à partir de la mise en ligne de ce menu : les précédentes n’étaient pas enregistrées. Une réinitialisation ne modifie ni les sauvegardes déjà téléchargées ni les anciennes copies Blob. La limitation des requêtes est propre à chaque instance du serveur. Les structures de joueurs gardent leur numéro : leur nom exige un droit CCP supplémentaire. Le journal CCP couvre 30 jours. Après passage à PostgreSQL, un retour à Blob perdrait les nouveautés. Les anciennes copies Blob sont conservées jusqu’à la suppression du compte ou une décision de Patrick. Les traductions n’ont pas été relues par des natifs.

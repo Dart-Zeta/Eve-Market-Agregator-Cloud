@@ -12,7 +12,7 @@ const recent=['is','nl','ko','ja'],language=x=>{requireOk(['en','fr','it','de','
 const speak=(d,x)=>{delete d.tongue;d.lang=x;if(recent.includes(x)){d.lang='en';d.tongue=x};return d}
 const same=(a,b)=>a.cid===b.cid&&a.owner===b.owner
 function profile(d,current){
- return {lang:d.tongue||d.lang,prefs:d.prefs||{},admin:admins.has(chars(d).find(c=>c.id===current)?.cid),accounts:d.accounts.map(a=>({id:a.id,label:a.label,characters:a.characters.map(({id,cid,name,balance,counts,synced,failures,status,esi,looks,off,areas})=>({id,cid,name,balance,counts,synced,failures,status,off:!!off,areas:Object.entries(areas||{}).map(([place,[region,system]])=>[Number(place),region,system]),fresh:looks?.[0]||0,stocked:esi?.assets?.v?esi.assets.at:null,ordered:esi?.orders?.expires?[esi.orders.at,esi.orders.expires]:null,current:id===current}))}))}
+ return {lang:d.tongue||d.lang,prefs:d.prefs||{},admin:admins.has(chars(d).find(c=>c.id===current)?.cid),accounts:d.accounts.map(a=>({id:a.id,label:a.label,characters:a.characters.map(({id,cid,name,balance,counts,synced,failures,status,esi,looks,off,areas,known})=>({id,cid,name,balance,counts,synced,failures,status,off:!!off,known:known||[],areas:Object.entries(areas||{}).map(([place,[region,system]])=>[Number(place),region,system]),fresh:looks?.[0]||0,stocked:esi?.assets?.v?esi.assets.at:null,ordered:esi?.orders?.expires?[esi.orders.at,esi.orders.expires]:null,current:id===current}))}))}
 }
 // Add the character to the profile. Pure, so it can run again after a conflict.
 function attach(d,info){
@@ -63,6 +63,7 @@ export async function syncCharacter(uid,cid,guard=()=>{},manual=false){
  const unnamed=await store.unnamed(uid,cid,snap.trades||[])
  // Without an answer the import continues: the client is kept and its name is asked again next time.
  if(unnamed.length)snap.people=await whois(unnamed)
+ snap.prices=await averages()
  await store.saveSync(uid,cid,snap,guard)
  return {state:snap.failures.length?'partial':'updated'}
 }
@@ -180,6 +181,7 @@ export async function dispatch(action,p,token){
  }
  if(action==='prices')return {prices:await averages()}
  if(action==='extras')return store.extras(uid,d,p.from??null,feePage)
+ if(action==='ledger')return store.ledger(uid,d,p.from??null,feePage)
  if(action==='clients'){
   const all=Object.entries(await store.clients(uid,d)).flatMap(([c,list])=>list.map((x,n)=>[Number(c),n,...x.slice(0,4)])),start=p.from??0
   requireOk(Number.isSafeInteger(start)&&start>=0)

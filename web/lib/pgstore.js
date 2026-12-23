@@ -1,6 +1,7 @@
 import pg from 'pg'
 import {open,seal,hash,requireOk,fail,chars,identityOf} from './util.js'
 import {mergeMeta,past,forgetHistory,forgetCharacters,outdated} from './rows.js'
+import {readJournal,valuation,joinDay,dayOf} from './ledger.js'
 import {pendingOf,number,carry,link,linkVersion} from './clients.js'
 import {blobStore,backupPage,pack} from './blobstore.js'
 
@@ -18,6 +19,8 @@ create table if not exists ema_rows(k text not null references ema_profiles on d
 create table if not exists ema_fees(k text not null references ema_profiles on delete cascade,c int not null,ref text not null,date text not null,kind text not null,amount double precision not null,primary key(k,c,ref));
 create table if not exists ema_stock(k text not null references ema_profiles on delete cascade,c int not null,type int not null,location bigint not null,quantity bigint not null,primary key(k,c,type,location));
 create table if not exists ema_clients(k text not null references ema_profiles on delete cascade,c int not null,value text not null,primary key(k,c));
+create table if not exists ema_moves(k text not null references ema_profiles on delete cascade,c int not null,ref text not null,date text not null,kind text not null,amount double precision not null,primary key(k,c,ref));
+create table if not exists ema_days(k text not null references ema_profiles on delete cascade,c int not null,day date not null,value text not null,primary key(k,c,day));
 create table if not exists ema_events(day date not null default current_date,code text not null,n int not null default 1,primary key(day,code));
 create table if not exists ema_settings(name text primary key,value text not null);
 create table if not exists ema_usage(day date primary key,registered int,active int,accounts int,characters int,signed int not null default 0);
@@ -27,8 +30,8 @@ do $$ begin
  if not exists(select from information_schema.columns where table_schema=current_schema() and table_name='ema_usage' and column_name='measured') then alter table ema_usage add column measured timestamptz; end if;
 end $$;
 `
-// The EVE day is the UTC day.
-const dayOf=t=>new Date(t).toISOString().slice(0,10)
+// Tables holding lines of a character: they leave with it.
+const own=['ema_rows','ema_fees','ema_stock','ema_clients','ema_moves','ema_days']
 const stockOf=s=>[s.type,Number(s.location),Number(s.quantity),...(Number(s.copies)?[Number(s.copies)]:[])]
 const rowOf=x=>({mode:x.mode,ref:x.ref,character:x.c,date:x.date,buy:x.buy,type:x.type,location:Number(x.location),total:Number(x.total),left:Number(x.remaining),price:x.price,...x.extra})
 export function pgStore(connectionString){
@@ -53,7 +56,7 @@ export function pgStore(connectionString){
   }finally{db.release()}
  }
  const keyOf=uid=>hash(uid),purpose=k=>'pg/'+k
- const light=d=>({...d,accounts:d.accounts.map(a=>({...a,characters:a.characters.map(({rows,fees,stock,clients,...c})=>c)}))})
+ const light=d=>({...d,accounts:d.accounts.map(a=>({...a,characters:a.characters.map(({rows,fees,stock,clients,moves,days,...c})=>c)}))})
  const save=(q,k,d)=>q('update ema_profiles set doc=$2,seen=now() where k=$1',[k,seal(purpose(k),light(d))])
  async function insertRows(q,k,c,rows,replace){
   // Large first synchronisations go in slices to bound memory.
@@ -88,6 +91,19 @@ export function pgStore(connectionString){
   if(JSON.stringify(before)!==JSON.stringify(list))await saveClients(q,k,c,list)
   return out
  }
+ // Movements: the kind can change when a character joins the profile. Daily values hold balances, so they are encrypted.
+ async function insertMoves(q,k,c,moves){
+  for(let n=0;n<moves.length;n+=5000)await q(`insert into ema_moves select $1,$2,x.* from jsonb_to_recordset($3::jsonb) as x(ref text,date text,kind text,amount double precision)
+   on conflict(k,c,ref) do update set kind=excluded.kind where ema_moves.kind<>excluded.kind`,[k,c,JSON.stringify([...new Map(moves.slice(n,n+5000).map(m=>[m.ref,m])).values()])])
+ }
+ const openDay=(k,v)=>open('day/'+k,v)
+ const saveDays=(q,k,c,days)=>q('insert into ema_days select $1,$2,x.* from jsonb_to_recordset($3::jsonb) as x(day date,value text) on conflict(k,c,day) do update set value=excluded.value',[k,c,JSON.stringify(days.map(([day,v])=>({day,value:seal('day/'+k,v)})))])
+ async function mergeDays(q,k,c,days){
+  if(!days.length)return
+  const old=new Map((await q('select day::text,value from ema_days where k=$1 and c=$2 and day=any($3::date[])',[k,c,days.map(d=>d[0])])).rows.map(r=>[r.day,openDay(k,r.value)]))
+  for(const [day,v] of days)old.set(day,joinDay(old.get(day),v))
+  await saveDays(q,k,c,[...old])
+ }
  // Only the items of the lines just received can change. Without them, every order is linked again.
  async function relink(q,k,c,incoming){
   if(incoming&&!incoming.length)return
@@ -110,6 +126,8 @@ export function pgStore(connectionString){
    if(c.fees?.length)await insertFees(q,k,c.id,c.fees)
    if(c.stock?.length)await insertStock(q,k,c.id,c.stock)
    if(c.clients?.length)await saveClients(q,k,c.id,c.clients)
+   if(c.moves?.length)await insertMoves(q,k,c.id,c.moves)
+   if(c.days?.length)await saveDays(q,k,c.id,c.days)
    const {rows:[got]}=await q('select count(*)::int n,coalesce(sum(total),0)::text t,coalesce(sum(remaining),0)::text r from ema_rows where k=$1 and c=$2',[k,c.id])
    const sum=f=>rows.reduce((v,r)=>v+BigInt(r[f]),0n).toString()
    if(got.n!==rows.length||got.t!==sum('total')||got.r!==sum('left'))throw fail('storage_import')
@@ -157,10 +175,7 @@ export function pgStore(connectionString){
    if(d.seen!==before&&dayOf(d.seen)!==dayOf(before||0))await q('insert into ema_usage(day,signed) values($1,1) on conflict(day) do update set signed=ema_usage.signed+1',[dayOf(d.seen)])
    if(out!==false)await save(q,k,d)
    // Rows of an unlinked character leave with it.
-   await q('delete from ema_rows where k=$1 and not c=any($2::int[])',[k,chars(d).map(c=>c.id)])
-   await q('delete from ema_fees where k=$1 and not c=any($2::int[])',[k,chars(d).map(c=>c.id)])
-   await q('delete from ema_stock where k=$1 and not c=any($2::int[])',[k,chars(d).map(c=>c.id)])
-   await q('delete from ema_clients where k=$1 and not c=any($2::int[])',[k,chars(d).map(c=>c.id)])
+   for(const table of own)await q('delete from '+table+' where k=$1 and not c=any($2::int[])',[k,chars(d).map(c=>c.id)])
    return {d,out}
   }),
   saveSync:(uid,cid,snap,guard)=>tx(async q=>{
@@ -185,6 +200,11 @@ export function pgStore(connectionString){
    c.linked=linkVersion
    if(snap.fees?.length)await insertFees(q,k,cid,snap.fees)
    if(accepted.has('assets')&&snap.stock)await insertStock(q,k,cid,snap.stock)
+   const {moves,days}=readJournal(c,snap,accepted,chars(d).map(x=>x.cid)),m=snap.prices&&valuation(c,snap,
+    (await q("select * from ema_rows where k=$1 and c=$2 and mode='open'",[k,cid])).rows.map(rowOf),(await q('select * from ema_stock where k=$1 and c=$2',[k,cid])).rows.map(stockOf))
+   await insertMoves(q,k,cid,moves)
+   await mergeDays(q,k,cid,days)
+   if(m)await mergeDays(q,k,cid,[[dayOf(m.at),{m}]])
    await save(q,k,d)
    return {d}
   }),
@@ -218,6 +238,13 @@ export function pgStore(connectionString){
    const stock=from?{rows:[]}:await q('select * from ema_stock where k=$1',[k])
    return {fees:fees.rows.map(f=>({character:f.c,...feeOf(f)})),next:fees.rowCount===limit?last.c+'|'+last.ref:null,stock:stock.rows.map(s=>[s.c,...stockOf(s)])}
   }),
+  ledger:(uid,d,from,limit)=>tx(async q=>{
+   const at=from?String(from).split('|'):[-1,'']
+   requireOk(at.length===2&&Number.isSafeInteger(Number(at[0])))
+   const k=keyOf(uid),r=await q('select c,ref,date,kind,amount from ema_moves where k=$1 and (c,ref)>($2,$3) order by c,ref limit $4',[k,Number(at[0]),at[1],limit]),last=r.rows.at(-1)
+   const days=from?[]:(await q('select c,day::text,value from ema_days where k=$1 order by c,day',[k])).rows
+   return {moves:r.rows.map(m=>[m.c,m.date,m.kind,m.amount]),next:r.rowCount===limit?last.c+'|'+last.ref:null,days:days.map(x=>[x.c,x.day,openDay(k,x.value)])}
+  }),
   async forget(uid,c){
    // The previous copy goes first: a failure keeps the link and can be repeated.
    await blobStore.forget(uid,c)
@@ -247,7 +274,7 @@ export function pgStore(connectionString){
     const {k,d}=await locked(q,uid);guard(d)
     const a=d.accounts.find(a=>a.id===account);requireOk(a,403)
     const ids=forgetCharacters(a.characters)
-    for(const table of ['ema_rows','ema_fees','ema_stock','ema_clients'])await q('delete from '+table+' where k=$1 and c=any($2::int[])',[k,ids])
+    for(const table of own)await q('delete from '+table+' where k=$1 and c=any($2::int[])',[k,ids])
     await save(q,k,d)
     return {d}
    })
@@ -266,7 +293,7 @@ export function pgStore(connectionString){
    forgetHistory(d)
    await q('delete from ema_rows where k=$1 and mode=any($2)',[k,past])
    await q('delete from ema_fees where k=$1',[k])
-   await q('delete from ema_clients where k=$1',[k])
+   for(const table of ['ema_clients','ema_moves','ema_days'])await q('delete from '+table+' where k=$1',[k])
    await q("update ema_rows set extra=extra-'clients'-'exec' where k=$1 and extra ? 'clients'",[k])
    await save(q,k,d)
   }),
@@ -320,6 +347,8 @@ export function pgStore(connectionString){
     const r=await q('select doc from ema_profiles where k=$1 for update',[k])
     if(r.rowCount){await save(q,k,open(purpose(k),r.rows[0].doc));changed++}
     for(const x of (await q('select c,value from ema_clients where k=$1 for update',[k])).rows)await saveClients(q,k,x.c,open('clients/'+k,x.value).list)
+    const days=(await q('select c,day::text,value from ema_days where k=$1 for update',[k])).rows
+    for(const c of new Set(days.map(x=>x.c)))await saveDays(q,k,c,days.filter(x=>x.c===c).map(x=>[x.day,openDay(k,x.value)]))
     const notes=(await q('select k,c,ref,note from ema_fees where k=$1 and note is not null',[k])).rows.map(f=>({c:f.c,ref:f.ref,note:sealNote(k,openNote(k,f.note).note)})).filter(f=>f.note)
     for(let n=0;n<notes.length;n+=5000)await q('update ema_fees f set note=x.note from jsonb_to_recordset($2::jsonb) as x(c int,ref text,note text) where f.k=$1 and f.c=x.c and f.ref=x.ref',[k,JSON.stringify(notes.slice(n,n+5000))])
    })
@@ -342,12 +371,14 @@ export function pgStore(connectionString){
      const k=r.rows[0].k;let d
      // One damaged profile never blocks the others, but it is reported.
      try{d=open(purpose(k),r.rows[0].doc)}catch{unreadable++;last=k;continue}
-     const lines=await q('select * from ema_rows where k=$1 order by c,mode,ref',[k]),fees=await q('select * from ema_fees where k=$1',[k]),stock=await q('select * from ema_stock where k=$1',[k]),clients=await q('select c,value from ema_clients where k=$1',[k])
+     const lines=await q('select * from ema_rows where k=$1 order by c,mode,ref',[k]),fees=await q('select * from ema_fees where k=$1',[k]),stock=await q('select * from ema_stock where k=$1',[k]),clients=await q('select c,value from ema_clients where k=$1',[k]),moves=await q('select * from ema_moves where k=$1',[k]),days=await q('select c,day::text,value from ema_days where k=$1 order by day',[k])
      for(const c of chars(d)){
       c.rows=lines.rows.filter(x=>x.c===c.id).map(rowOf)
       c.fees=fees.rows.filter(f=>f.c===c.id).map(feeOf)
       const own=clients.rows.find(x=>x.c===c.id);if(own)c.clients=open('clients/'+k,own.value).list
       c.stock=stock.rows.filter(x=>x.c===c.id).map(stockOf)
+      c.moves=moves.rows.filter(x=>x.c===c.id).map(({ref,date,kind,amount})=>({ref,date,kind,amount}))
+      c.days=days.rows.filter(x=>x.c===c.id).map(x=>[x.day,openDay(k,x.value)])
      }
      const path='v2/'+k+'.bin',value=seal(path,pack(d))
      if(items.length&&size+value.length>2500000)break

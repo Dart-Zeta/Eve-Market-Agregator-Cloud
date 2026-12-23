@@ -4,6 +4,7 @@ import {createHash,randomBytes} from 'node:crypto'
 import {files,faults,ops} from './blob.mjs'
 import {world,resetWorld,reply} from './world.mjs'
 import {resetPause,stock,whois} from '../web/lib/esi.js'
+import {readJournal,valuation,joinDay,dayOf} from '../web/lib/ledger.js'
 import {carry,link,number} from '../web/lib/clients.js'
 import {allow,limits} from '../web/lib/limit.js'
 import {seal,open,openWith,hash} from '../web/lib/util.js'
@@ -90,7 +91,7 @@ test('CCP cache: no request before expiry, then If-None-Match',async()=>{
   Date.now=()=>now()+1300000
   world.routes.orders=({options})=>options.headers['If-None-Match']==='"o1"'?reply(null,{status:304,expires:1200}):assert.fail('no ETag')
   await dispatch('sync',{id},token)
-  assert.deepEqual(world.calls.slice(n).map(c=>c.route).sort(),['orders','wallet'])
+  assert.deepEqual(world.calls.slice(n).map(c=>c.route).filter(r=>r!=='markets/prices/').sort(),['orders','wallet'])
   assert.equal((await dispatch('orders',{},token)).rows.filter(r=>r.mode==='open').length,2)
  }finally{Date.now=now}
 })
@@ -657,7 +658,7 @@ if(isPg)test('automatic import: switch, interval, report and retry',async()=>{
   // Only what failed is read again the next day, then the interval counts from the first day.
   delete world.routes.wallet;await at(4)
   const n=world.calls.length;await daily()
-  assert.equal((await report()).Ana,'updated');assert(world.calls.slice(n).every(c=>c.cid===90000001))
+  assert.equal((await report()).Ana,'updated');assert(world.calls.slice(n).every(c=>!c.cid||c.cid===90000001))
   await at(5);assert.deepEqual(await daily(),{skipped:'not_due'});await at(6);assert(!(await daily()).skipped)
   // An interrupted run is visible and done again.
   await store.saveSetting('run',{started:Date.now()-3600000,finished:null,cycle:Math.floor(Date.now()/86400000),results:{}})
@@ -668,8 +669,65 @@ if(isPg)test('automatic import: switch, interval, report and retry',async()=>{
   await at(10);await daily();assert.equal((await report()).Ana,'updated')
   // Turned off by the player: said in the report, not a failure, so not asked again the next day.
   await at(20);await dispatch('auto-character',{id:cid(x,'Ana').id,on:false},x.token);const m=world.calls.length
-  assert((await daily()).off>=1);assert.equal((await report()).Ana,'off');assert(world.calls.slice(m).every(c=>c.cid!==90000001))
+  assert((await daily()).off>=1);assert.equal((await report()).Ana,'off');assert(world.calls.slice(m).every(c=>!c.cid||c.cid!==90000001))
  }finally{Date.now=real;await forgetRun();await store.saveSetting('auto',{})}
+})
+const DAY=86400000
+test('finances: movements, daily values and transfers inside the profile',async()=>{
+ fresh();market();publicNames()
+ const now=Date.now(),at=d=>new Date(now-d*DAY).toISOString()
+ const entries=[
+  {id:11,date:at(2),ref_type:'player_donation',amount:-100,balance:900,first_party_id:90000001,second_party_id:90000002,description:'Ana to Bo',reason:'secret'},
+  {id:12,date:at(2),ref_type:'market_transaction',amount:50,balance:950},{id:13,date:at(1),ref_type:'market_transaction',amount:-20,balance:930},
+  {id:14,date:at(1),ref_type:'market_escrow',amount:-30,balance:900},{id:15,date:at(1),ref_type:'transaction_tax',amount:-2,balance:898},{id:16,date:at(1),ref_type:'player_donation',amount:7,balance:905,first_party_id:5,second_party_id:90000001}]
+ world.routes['wallet/journal']=()=>reply(entries,{expires:3600})
+ world.routes.orders=()=>reply([order(1,{escrow:25}),order(2,{is_buy_order:false}),order(3,{is_buy_order:false,type_id:44992,volume_remain:2})],{expires:1200})
+ world.routes['markets/prices/']=()=>reply([{type_id:34,average_price:10},{type_id:44992,average_price:1000}],{expires:3600})
+ const {token,...p}=await login(),id=cid(p,'Ana').id
+ await dispatch('sync',{id},token)
+ let l=await dispatch('ledger',{},token)
+ assert(!JSON.stringify(l).includes('Ana')&&!JSON.stringify(l).includes('secret'))
+ assert.deepEqual(l.moves.map(m=>m.slice(2)).sort(),[['market_escrow',-30],['player_donation',-100],['player_donation',7]].sort())
+ const day=n=>l.days.find(d=>d[1]===dayOf(now-n*DAY))[2]
+ assert.deepEqual([day(2).a,day(2).b,day(2).i,day(2).o],[1000,950,50,0]);assert.deepEqual([day(1).a,day(1).b,day(1).i,day(1).o],[950,905,0,-20])
+ const {at:when,...m}=day(0).m;assert.deepEqual(m,{w:1000,e:25,o:2040,s:50,p:2000,u:1});assert(when>=now)
+ // Market fees stay where they were, and nowhere else.
+ assert.deepEqual((await dispatch('extras',{},token)).fees.map(f=>f.kind),['transaction_tax'])
+ const known=cid(await dispatch('profile',{},token),'Ana').known;assert.equal(known.length,1);assert.equal(new Date(known[0][0]).getUTCHours(),0)
+ // The other character joins: the same entry becomes a transfer at the next reading. An earlier day keeps its valuation.
+ const bo=(await add(token,'b','Second')).result
+ await later(2*3600000,async()=>{await dispatch('sync',{id},token);l=await dispatch('ledger',{},token)})
+ assert.deepEqual(l.moves.map(m=>m[2]).sort(),['market_escrow','own_transfer','player_donation'])
+ // Without prices no value is written.
+ resetPause();world.routes['markets/prices/']=()=>reply({},{status:503})
+ await dispatch('sync',{id:cid(bo,'Bo').id},token)
+ l=await dispatch('ledger',{},token);assert(l.days.filter(d=>d[0]===cid(bo,'Bo').id).every(d=>!d[2].m))
+ // Another player sees nothing of it.
+ const other=await login('c');assert.deepEqual(await dispatch('ledger',{},other.token),{moves:[],days:[],next:null})
+ // Pages, copy of the database, then erasure.
+ const parts=[];for(let from=null,n=0;n<9;n++){const x=await store.ledger(open('session',token).uid,await store.load(open('session',token).uid),from,2);parts.push(...x.moves);if(x.next==null)break;from=x.next}
+ assert.equal(parts.length,l.moves.length)
+ await dispatch('erase',{account:bo.accounts.find(a=>a.characters.some(c=>c.name==='Ana')).id,confirm:true},token)
+ l=await dispatch('ledger',{},token);assert(!l.moves.some(m=>m[0]===id)&&!l.days.some(d=>d[0]===id))
+ assert.deepEqual(cid(await dispatch('profile',{},token),'Ana').known,[])
+})
+test('finances: gaps of the journal, cut day, failed reading',()=>{
+ const now=Date.UTC(2026,11,23,12),ok=new Set(['wallet/journal']),c={}
+ const read=(started,journal)=>readJournal(c,{started,journal},ok,[])
+ read(now,[]);assert.deepEqual(c.known,[[Date.UTC(2026,10,24),now]])
+ read(now+5*DAY,[]);assert.equal(c.known.length,1);assert.equal(c.known[0][1],now+5*DAY)
+ // Unchanged at CCP: still complete.
+ readJournal(c,{started:now+6*DAY},ok,[]);assert.equal(c.known[0][1],now+6*DAY)
+ readJournal(c,{started:now+7*DAY},new Set(),[]);assert.equal(c.known[0][1],now+6*DAY)
+ read(now+60*DAY,[]);assert.equal(c.known.length,2)
+ const old={ref:'1',date:new Date(now-30*DAY).toISOString(),kind:'bounty',amount:1,balance:5,sides:[]}
+ const cut=readJournal({},{started:now,journal:[old]},ok,[]);assert.equal(cut.days.length,0);assert.equal(cut.moves.length,1)
+ const seen={expires:1},full={balance:5,esi:{wallet:seen,orders:seen,assets:seen}},snap={started:now,prices:{34:2},failures:[]}
+ assert.equal(valuation(full,snap,[],[[34,1,3]]).s,6)
+ assert.equal(valuation(full,{...snap,failures:['esi_assets_504']},[],[]),null)
+ assert.equal(valuation(full,{...snap,failures:['esi_orders_history_504']},[],[]).w,5)
+ assert.equal(valuation({...full,esi:{wallet:seen}},snap,[],[]),null)
+ assert.deepEqual(joinDay({m:{at:2},b:1},{m:{at:1}}),{m:{at:2},b:1})
 })
 test('request limits',()=>{
  for(let n=0;n<limits.delete;n++)assert(allow('1.1.1.1','delete',1000))

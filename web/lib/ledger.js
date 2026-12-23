@@ -1,0 +1,52 @@
+import {taxes} from './esi.js'
+// Values and ISK movements kept for the Finances screens.
+// c.moves: journal entries other than market fees and executions, {ref,date,kind,amount}. No text and no party: they can name other players.
+// c.days: [[day,{m,a,b,i,o}]]. m: last valuation of the day. a, b: wallet before the first and after the last journal entry of the day.
+// i, o: executions received and paid according to the journal.
+// c.known: [[from,to]] periods, in milliseconds, whose journal was read without a gap.
+const day=86400000,plex=44992
+export const dayOf=t=>new Date(t).toISOString().slice(0,10)
+export function forgetLedger(c){delete c.moves;delete c.days;delete c.known}
+// CCP gives 30 days. The oldest one can be cut, so it is left out.
+const firstFull=at=>Date.parse(dayOf(at-30*day))+day
+export function readJournal(c,snap,accepted,own){
+ if(!accepted.has('wallet/journal'))return {moves:[],days:[]}
+ const from=firstFull(snap.started),known=c.known||[],last=known.at(-1)
+ // Without new data the previous reading is still complete.
+ if(snap.journal||last)c.known=last&&last[1]>=from?[...known.slice(0,-1),[last[0],Math.max(last[1],snap.started)]]:snap.journal?[...known,[from,snap.started]]:known
+ const list=(snap.journal||[]).map(x=>({...x,at:Date.parse(x.date)})).sort((x,y)=>x.at-y.at||Number(x.ref)-Number(y.ref)),days=new Map(),mine=new Set(own)
+ for(const x of list){
+  if(x.at<from)continue
+  const k=dayOf(x.at);let d=days.get(k)
+  if(!d)days.set(k,d={i:0,o:0})
+  if(x.balance!=null){d.a??=x.balance-x.amount;d.b=x.balance}
+  if(x.kind==='market_transaction'){if(x.amount>0)d.i+=x.amount;else d.o+=x.amount}
+ }
+ // Between two characters of the profile: a transfer, neither income nor expense.
+ const inside=([x,y])=>x!==y&&mine.has(x)&&mine.has(y)
+ const moves=list.filter(x=>!taxes.has(x.kind)&&x.kind!=='market_transaction').map(({ref,date,kind,amount,sides})=>({ref,date,kind:inside(sides)?'own_transfer':kind,amount}))
+ return {moves,days:[...days]}
+}
+// Wallet, ISK held by buy orders, items on sale and stock, at CCP's average price. Null when one of them was never read or just failed.
+export function valuation(c,snap,open,stock){
+ const p=snap.prices,read=['wallet','orders','assets']
+ if(!p||!Object.keys(p).length||c.balance==null||!read.every(r=>c.esi?.[r]?.expires)||snap.failures.some(f=>/^esi_(wallet|orders|assets)_[^_]+$/.test(f)))return null
+ const m={at:snap.started,w:c.balance,e:0,o:0,s:0,p:0,u:0}
+ const add=(key,type,quantity)=>{if(!quantity)return;const price=p[type];if(price==null){m.u++;return}m[key]+=price*quantity;if(type===plex)m.p+=price*quantity}
+ for(const r of open)if(r.buy)m.e+=r.escrow||0;else add('o',r.type,r.left)
+ for(const [type,,quantity,copies=0] of stock){add('s',type,quantity-copies);if(copies)m.u++}
+ for(const k of ['e','o','s','p'])m[k]=Math.round(m[k]*100)/100
+ return m
+}
+export function joinDay(old,add){
+ const out={...old,...add}
+ if(old?.m&&add.m&&old.m.at>add.m.at)out.m=old.m
+ return out
+}
+export function mergeLedger(c,snap,accepted,own){
+ const {moves,days}=readJournal(c,snap,accepted,own)
+ if(moves.length)c.moves=[...new Map([...(c.moves||[]),...moves].map(m=>[m.ref,m])).values()]
+ const m=valuation(c,snap,(c.rows||[]).filter(r=>r.mode==='open'),c.stock||[]),all=new Map(c.days||[])
+ for(const [k,v] of m?[...days,[dayOf(m.at),{m}]]:days)all.set(k,joinDay(all.get(k),v))
+ if(all.size)c.days=[...all].sort((x,y)=>x[0]<y[0]?-1:1)
+}

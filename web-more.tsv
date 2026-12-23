@@ -269,7 +269,6 @@ Compte|Reikningur|Account|계정|アカウント
 Stock|Birgðir|Voorraad|재고|在庫
 Liste|Listi|Lijst|목록|一覧
 Carte|Kort|Kaart|지도|マップ
-Carte des stocks|Birgðakort|Voorraadkaart|재고 지도|在庫マップ
 Nom|Heiti|Naam|이름|名前
 Nouveau|Nýtt|Nieuw|신규|新規
 Vu pour la première fois le|Fyrst séð|Voor het eerst gezien op|처음 확인한 날짜|初回確認日時
@@ -422,3 +421,75 @@ Seules les ventes sont comptées.|Aðeins sala er talin.|Alleen verkopen tellen 
 Seuls les achats sont comptés.|Aðeins kaup eru talin.|Alleen aankopen tellen mee.|구매만 계산됩니다.|購入のみを計算しています。
 Valeur totale|Heildarvirði|Totale waarde|총 가치|総資産額
 Sans les objets en vente ni l’ISK bloqué dans les achats.|Án hluta í sölu og ISK sem er bundið í kauppöntunum.|Zonder items te koop en ISK vastgezet in kooporders.|판매 중인 아이템과 구매 주문에 묶인 ISK는 제외됩니다.|販売中のアイテムと買い注文で拘束中の ISK は含みません。
+Finances|Fjármál|Financiën|재무|財務
+Bilan|Efnahagsreikningur|Balans|재무상태표|貸借対照表
+Trésorerie|Sjóðstreymi|Kasstroom|현금 흐름|資金繰り
+Par mois|Eftir mánuðum|Per maand|월별|月別
+Par semaine|Eftir vikum|Per week|주별|週別
+Par jour|Eftir dögum|Per dag|일별|日別
+Par année|Eftir árum|Per jaar|연도별|年別
+Actif : ce que vous possédez|Eignir: það sem þú átt|Activa: wat je bezit|자산: 보유한 것|資産：保有しているもの
+Passif : d’où vient cette valeur|Eigið fé: hvaðan virðið kemur|Passiva: waar deze waarde vandaan komt|자본: 가치의 출처|純資産：価値の源泉
+Compte de résultat|Rekstrarreikningur|Winst-en-verliesrekening|손익계산서|損益計算書
+Entrées, sorties et solde|Inn, út og staða|Inkomsten, uitgaven en saldo|수입, 지출 및 잔액|入金・出金・残高
+Tableau de trésorerie|Sjóðstreymistafla|Kasstroomtabel|현금 흐름표|資金繰り表
+Encaissé|Móttekið|Ontvangen|수입|入金
+Dépensé|Eytt|Uitgegeven|지출|出金
+Solde de départ|Upphafsstaða|Beginsaldo|기초 잔액|期首残高
+Solde de départ inconnu|Upphafsstaða óþekkt|Beginsaldo onbekend|기초 잔액 알 수 없음|期首残高は不明
+Solde de fin|Lokastaða|Eindsaldo|기말 잔액|期末残高
+Solde actuel|Núverandi staða|Huidig saldo|현재 잔액|現在の残高
+Évolution du solde|Breyting á stöðu|Verandering van het saldo|잔액 변화|残高の増減
+Portefeuille réel au dernier import|Raunveruleg staða veskis við síðasta innflutning|Werkelijk saldo bij de laatste import|마지막 가져오기 시 실제 지갑|最終インポート時の実際の残高
+Depuis le|Frá|Sinds|시작일|開始日
+Première mesure|Fyrsta mæling|Eerste meting|첫 측정|初回の記録
+Pas encore mesuré|Ekki mælt enn|Nog niet gemeten|아직 측정되지 않음|未記録
+Le résultat apparaîtra après les prochains imports.|Niðurstaðan birtist eftir næstu innflutninga.|Het resultaat verschijnt na de volgende imports.|다음 가져오기 이후 결과가 표시됩니다.|次回以降のインポート後に結果が表示されます。
+Le bilan commence au prochain import : EMA enregistre alors la première valeur de vos avoirs.|Efnahagsreikningurinn hefst við næsta innflutning: þá skráir EMA fyrsta virði eigna þinna.|De balans begint bij de volgende import: EMA legt dan de eerste waarde van je bezit vast.|재무상태표는 다음 가져오기부터 시작됩니다. 그때 EMA가 자산의 첫 가치를 기록합니다.|貸借対照表は次回のインポートから始まります。その時に EMA が資産の最初の価値を記録します。
+Aucune valeur enregistrée pour cette période.|Ekkert virði skráð fyrir þetta tímabil.|Geen waarde vastgelegd voor deze periode.|이 기간에 기록된 가치가 없습니다.|この期間に記録された価値はありません。
+Aucun mouvement enregistré|Engin hreyfing skráð|Geen beweging vastgelegd|기록된 변동 없음|記録された入出金はありません
+Valeur nette|Hrein eign|Nettowaarde|순자산|純資産額
+Résultat de la période|Afkoma tímabilsins|Resultaat van de periode|기간 손익|当期の損益
+Commerce et autres activités|Viðskipti og önnur starfsemi|Handel en andere activiteiten|거래 및 기타 활동|取引とその他の活動
+Marge du commerce|Framlegð viðskipta|Handelsmarge|거래 마진|取引利益率
+Résultat du commerce|Afkoma viðskipta|Handelsresultaat|거래 손익|取引の損益
+Résultat du commerce ÷ ventes|Afkoma viðskipta ÷ sala|Handelsresultaat ÷ verkopen|거래 손익 ÷ 판매|取引の損益 ÷ 売却
+Disponible tout de suite|Tiltækt strax|Direct beschikbaar|즉시 사용 가능|すぐに使える割合
+Portefeuille ÷ total de l’actif|Veski ÷ heildareignir|Portemonnee ÷ totaal activa|지갑 ÷ 자산 총계|ウォレット ÷ 資産合計
+La valeur nette compte aussi les objets en vente et l’ISK bloqué dans les achats. Elle est donc plus élevée que la « Valeur totale » de la Synthèse.|Hrein eign telur einnig hluti í sölu og ISK sem er bundið í kauppöntunum. Hún er því hærri en „Heildarvirði“ í yfirlitinu.|De nettowaarde telt ook items te koop en ISK vastgezet in kooporders mee. Ze is dus hoger dan de “Totale waarde” in het overzicht.|순자산에는 판매 중인 아이템과 구매 주문에 묶인 ISK도 포함됩니다. 따라서 요약의 ‘총 가치’보다 높습니다.|純資産額には販売中のアイテムと買い注文で拘束中の ISK も含まれます。そのため概要の「総資産額」より高くなります。
+Prix moyen de CCP|Meðalverð CCP|Gemiddelde prijs van CCP|CCP 평균 가격|CCP の平均価格
+Objets en vente|Hlutir í sölu|Items te koop|판매 중인 아이템|販売中のアイテム
+Quantités restantes, prix moyen de CCP|Eftirstandandi magn, meðalverð CCP|Resterende aantallen, gemiddelde prijs van CCP|남은 수량, CCP 평균 가격|残数量、CCP の平均価格
+ISK bloqué dans les achats|ISK bundið í kauppöntunum|ISK vastgezet in kooporders|구매 주문에 묶인 ISK|買い注文で拘束中の ISK
+Garantie de vos ordres d’achat|Trygging fyrir kauppöntunum þínum|Borg voor je kooporders|구매 주문 보증금|買い注文の保証金
+ISK disponible|Tiltækt ISK|Beschikbare ISK|사용 가능한 ISK|利用可能な ISK
+Total de l’actif|Heildareignir|Totaal activa|자산 총계|資産合計
+Total du passif|Eigið fé alls|Totaal passiva|자본 총계|純資産合計
+Capital de départ|Stofnfé|Startkapitaal|시작 자본|開始時の資本
+Vos avoirs à la première mesure|Eignir þínar við fyrstu mælingu|Je bezit bij de eerste meting|첫 측정 시 보유 자산|初回記録時の資産
+Résultats précédents|Fyrri afkoma|Eerdere resultaten|이전 손익|過去の損益
+Accumulés avant la période|Safnað fyrir tímabilið|Opgebouwd vóór de periode|기간 이전 누적|期間前の累計
+Repris du compte de résultat|Úr rekstrarreikningi|Uit de winst-en-verliesrekening|손익계산서에서 가져옴|損益計算書より
+Apports et retraits|Framlög og úttektir|Stortingen en opnames|출자 및 인출|拠出と引き出し
+Dons, échanges et PLEX|Gjafir, skipti og PLEX|Giften, ruil en PLEX|기부, 직접 거래 및 PLEX|寄付・直接取引・PLEX
+Écart non expliqué|Óútskýrður munur|Onverklaard verschil|설명되지 않은 차이|原因不明の差額
+Données lues à des heures différentes ou absentes|Gögn lesin á mismunandi tímum eða vantar|Gegevens op verschillende tijden gelezen of ontbrekend|서로 다른 시각에 읽었거나 누락된 데이터|読み取り時刻の違い、またはデータの欠落
+Exécutions de la période|Framkvæmdir tímabilsins|Uitvoeringen van de periode|기간 내 체결|期間内の約定
+Variation du stock|Breyting á birgðum|Voorraadmutatie|재고 변동|在庫の増減
+Stock et objets en vente, fin moins début|Birgðir og hlutir í sölu, lok mínus upphaf|Voorraad en items te koop, eind min begin|재고 및 판매 중인 아이템, 기말 − 기초|在庫と販売中のアイテム、期末 − 期首
+Autres revenus|Aðrar tekjur|Overige inkomsten|기타 수입|その他の収入
+Missions, primes, contrats|Verkefni, verðlaunafé, samningar|Missies, premies, contracten|미션, 현상금, 계약|ミッション・賞金・契約
+Autres dépenses|Önnur útgjöld|Overige uitgaven|기타 지출|その他の支出
+Réparations, assurances, contrats|Viðgerðir, tryggingar, samningar|Reparaties, verzekeringen, contracten|수리, 보험, 계약|修理・保険・契約
+EMA ne voit pas les objets placés dans un contrat ou une production en cours, ni le coffre PLEX. Le stock est estimé au prix moyen de CCP : sa variation comprend aussi celle des prix.|EMA sér ekki hluti í samningum eða framleiðslu í gangi, né PLEX-hvelfinguna. Birgðir eru metnar á meðalverði CCP: breyting þeirra felur einnig í sér verðbreytingar.|EMA ziet geen items in een contract of lopende productie, en ook de PLEX-kluis niet. De voorraad wordt geschat op de gemiddelde prijs van CCP: de mutatie omvat ook prijsveranderingen.|EMA는 계약이나 진행 중인 생산에 있는 아이템과 PLEX 금고를 볼 수 없습니다. 재고는 CCP 평균 가격으로 추정되므로 그 변동에는 가격 변동도 포함됩니다.|EMA は契約中や製造中のアイテム、PLEX 保管庫を確認できません。在庫は CCP の平均価格で推定され、その増減には価格の変動も含まれます。
+Périodes incomplètes : EMA n’en connaît que les ventes, les achats et les frais. Les soldes et les autres mouvements sont enregistrés depuis la première lecture complète du journal.|Ófullkomin tímabil: EMA þekkir aðeins sölu, kaup og gjöld. Stöður og aðrar hreyfingar eru skráðar frá fyrsta fulla lestri dagbókarinnar.|Onvolledige perioden: EMA kent alleen de verkopen, aankopen en kosten. Saldi en andere bewegingen worden vastgelegd vanaf de eerste volledige lezing van het journaal.|불완전한 기간: EMA는 판매, 구매 및 수수료만 알고 있습니다. 잔액과 기타 변동은 저널을 처음 완전히 읽은 때부터 기록됩니다.|不完全な期間：EMA が把握しているのは売却・購入・手数料のみです。残高とその他の入出金は、ジャーナルを最初に完全に読み取った時点から記録されます。
+incomplet|ófullkomið|onvolledig|불완전|不完全
+Total encaissé|Móttekið alls|Totaal ontvangen|수입 합계|入金合計
+Total dépensé|Eytt alls|Totaal uitgegeven|지출 합계|出金合計
+Total des autres mouvements|Aðrar hreyfingar alls|Totaal overige bewegingen|기타 변동 합계|その他の入出金合計
+Bloqué (−) ou libéré (+)|Bundið (−) eða losað (+)|Vastgezet (−) of vrijgegeven (+)|묶임 (−) 또는 해제 (+)|拘束 (−) または解放 (+)
+Dons et échanges|Gjafir og skipti|Giften en ruil|기부 및 직접 거래|寄付と直接取引
+Avec d’autres joueurs ou une corporation|Við aðra leikmenn eða fyrirtæki|Met andere spelers of een corporation|다른 플레이어 또는 코퍼레이션과|他のプレイヤーまたはコーポレーションと
+Achats et ventes de PLEX|Kaup og sala á PLEX|Aan- en verkoop van PLEX|PLEX 구매 및 판매|PLEX の購入と売却
+Transferts entre vos personnages|Millifærslur milli persóna þinna|Overboekingen tussen je personages|내 캐릭터 간 이체|自分のキャラクター間の振替
+Pour les finances, EMA conserve aussi la date, la nature et le montant de vos autres mouvements d’ISK, ainsi que la valeur de vos avoirs à chaque import. Les textes et les noms du journal ne sont pas conservés.|Fyrir fjármálin geymir EMA einnig dagsetningu, tegund og upphæð annarra ISK-hreyfinga þinna og virði eigna þinna við hvern innflutning. Textar og nöfn úr dagbókinni eru ekki geymd.|Voor de financiën bewaart EMA ook de datum, de soort en het bedrag van je andere ISK-bewegingen, en de waarde van je bezit bij elke import. Teksten en namen uit het journaal worden niet bewaard.|재무 기능을 위해 EMA는 기타 ISK 변동의 날짜, 종류, 금액과 각 가져오기 시점의 자산 가치도 보관합니다. 저널의 텍스트와 이름은 보관하지 않습니다.|財務機能のため、EMA はその他の ISK の入出金の日付・種類・金額と、インポートごとの資産価値も保存します。ジャーナルの文章や名前は保存しません。

@@ -58,3 +58,5 @@ Administration : préférer des tableaux condensés aux blocs, avec le détail �
 Filtres : permettre un clic direct sur les blocs du stock, le premier clic isole la catégorie. Sur la carte, chercher un seul objet à la fois pour savoir où il se trouve.
 
 Analyse : toujours donner un gain net, quitte à compter les frais à zéro avec un message clair. Valeur totale : portefeuille et stock seulement.
+
+Finances : une présentation de bilan d’entreprise, simplifiée mais réaliste. GitHub : messages et nouveaux commentaires du code en anglais.

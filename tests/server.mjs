@@ -9,12 +9,23 @@ const handler=(await import('../web/api/ema.js')).default
 const config=JSON.parse(await readFile(new URL('../web/vercel.json',import.meta.url)))
 let slow=0,broken=false,extra=false
 const many=Number(process.env.ROWS||60)
+const purse=cid=>1234567.5+cid%10
+const sold=cid=>Array.from({length:Math.min(many,2499)},(_,i)=>({transaction_id:cid*10000+i,type_id:34+i%3,location_id:60003760,quantity:1+i,date:new Date(Date.now()-i*3600000).toISOString(),unit_price:5.25,is_buy:i%3===0,client_id:700000+i%7}))
+// Journal in agreement with the executions and the wallet: each line holds the balance after it.
+function journal(cid){
+ const now=new Date().toISOString(),old=new Date(Date.now()-7200500).toISOString()
+ const list=[{id:cid,date:now,ref_type:'transaction_tax',amount:-321.5,description:'Sales tax'},{id:cid+1e9,date:now,ref_type:'brokers_fee',amount:-100},{id:cid+2e9,date:now,ref_type:'brokers_fee',amount:50},
+  {id:cid+3e9,date:old,ref_type:'bounty_prizes',amount:1000},{id:cid+4e9,date:old,ref_type:'player_donation',amount:-500,first_party_id:cid,second_party_id:5},{id:cid+5e9,date:old,ref_type:'market_escrow',amount:-40},
+  ...sold(cid).map(x=>({id:x.transaction_id+6e12,date:x.date,ref_type:'market_transaction',amount:x.quantity*x.unit_price*(x.is_buy?-1:1)}))].sort((x,y)=>Date.parse(y.date)-Date.parse(x.date)||y.id-x.id)
+ let balance=purse(cid)
+ return list.map(x=>{const line={...x,balance};balance-=x.amount;return line})
+}
 Object.assign(world.routes,{
- wallet:({cid})=>reply(1234567.5+cid%10),
+ wallet:({cid})=>reply(purse(cid)),
  orders:({cid})=>reply(Array.from({length:extra&&cid%10===extra?6:4},(_,i)=>({order_id:cid*10+i,type_id:34+i%3,location_id:60003760,volume_total:i===1?1200:1000,volume_remain:400,issued:new Date().toISOString(),price:4.5+i,is_buy_order:i%2===0,duration:90}))),
  'orders/history':({cid})=>reply(['cancelled','expired','expired'].map((state,i)=>({order_id:cid*100+i,type_id:35,location_id:i===1?60003760:1035466617946,volume_total:10,volume_remain:[4,0,10][i],issued:new Date(Date.now()-(i===1?3*86400000:0)).toISOString(),price:i===1?5.25:9,is_buy_order:false,state}))),
- 'wallet/transactions':({cid,url})=>reply(url.searchParams.has('from_id')?[]:Array.from({length:Math.min(many,2499)},(_,i)=>({transaction_id:cid*10000+i,type_id:34+i%3,location_id:60003760,quantity:1+i,date:new Date(Date.now()-i*3600000).toISOString(),unit_price:5.25,is_buy:i%3===0,client_id:700000+i%7}))),
- 'wallet/journal':({cid})=>reply([{id:cid,date:new Date().toISOString(),ref_type:'transaction_tax',amount:-321.5,description:'Sales tax'},{id:cid+1e9,date:new Date().toISOString(),ref_type:'brokers_fee',amount:-100},{id:cid+2e9,date:new Date().toISOString(),ref_type:'brokers_fee',amount:50}]),
+ 'wallet/transactions':({cid,url})=>reply(url.searchParams.has('from_id')?[]:sold(cid)),
+ 'wallet/journal':({cid})=>reply(journal(cid)),
  assets:()=>reply([{item_id:1,type_id:36,location_id:60003760,quantity:77},{item_id:2,type_id:626,location_id:60003760,quantity:2},{item_id:3,type_id:995,location_id:60003760,quantity:1},{item_id:4,type_id:995,location_id:60003760,quantity:3,is_blueprint_copy:true},{item_id:5,type_id:519,location_id:1035466617946,quantity:4}]),
  'markets/prices/':()=>reply([{type_id:34,average_price:4},{type_id:36,average_price:70}],{expires:3600}),
  'characters/affiliation/':({options})=>reply(JSON.parse(options.body).map(id=>({character_id:id,corporation_id:800000+id%3}))),

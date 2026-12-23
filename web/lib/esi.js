@@ -3,13 +3,14 @@ import {requireOk,wait} from './util.js'
 const base='https://esi.evetech.net/'
 const agent={'User-Agent':'EMA-Cloud/1.0 ('+origin+')','X-Compatibility-Date':'2026-11-19'}
 const routes=['wallet','orders','orders/history','wallet/transactions','wallet/journal','assets']
-const taxes=new Set(['brokers_fee','transaction_tax','market_provider_tax','market_security_tax'])
+export const taxes=new Set(['brokers_fee','transaction_tax','market_provider_tax','market_security_tax'])
 // These routes keep more than before: a character read by an older version is read again once.
-const format={orders:3,'orders/history':4,'wallet/transactions':2,'wallet/journal':2,assets:2}
+const format={orders:3,'orders/history':4,'wallet/transactions':2,'wallet/journal':3,assets:2}
 const knownOf=(c,route)=>{const k=c.esi?.[route];return format[route]&&k?.v!==format[route]?undefined:k}
 // CCP blocks the whole application, so every request of this instance waits.
 let pausedUntil=0
-export const resetPause=()=>{pausedUntil=0}
+// For the checks: forget the pause and the prices kept in memory.
+export const resetPause=()=>{pausedUntil=0;market={until:0,prices:null}}
 export const due=c=>routes.some(r=>!(knownOf(c,r)?.expires>Date.now()))
 export const pauseOf=c=>Math.max(pausedUntil,c.esi?.pause||0)
 function limits(res){
@@ -97,6 +98,7 @@ export async function download(c,access){
  }
  if(got['wallet/transactions'])snap.trades=got['wallet/transactions'].filter(personal).map(x=>({mode:'trades',ref:String(x.transaction_id),date:x.date,buy:!!x.is_buy,type:x.type_id,location:x.location_id,total:x.quantity,left:0,price:x.unit_price,...(x.client_id?{who:x.client_id}:{})}))
  if(got['wallet/journal'])snap.fees=got['wallet/journal'].filter(x=>taxes.has(x.ref_type)&&Number.isFinite(x.amount)).map(x=>({ref:String(x.id),date:x.date,kind:x.ref_type,amount:x.amount,...(typeof x.description==='string'&&x.description?{note:x.description.slice(0,300)}:{})}))
+ if(got['wallet/journal'])snap.journal=got['wallet/journal'].filter(x=>Number.isFinite(x.amount)&&Number.isFinite(Date.parse(x.date))).map(x=>({ref:String(x.id),date:x.date,kind:/^[a-z0-9_]{1,60}$/.test(x.ref_type)?x.ref_type:'other',amount:x.amount,balance:Number.isFinite(x.balance)?x.balance:null,sides:[x.first_party_id,x.second_party_id]}))
  if(got.assets){snap.stock=stock(got.assets)}
  return snap
 }

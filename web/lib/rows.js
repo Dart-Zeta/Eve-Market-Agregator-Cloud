@@ -1,11 +1,12 @@
 import {number,carry,link,linkVersion} from './clients.js'
+import {mergeLedger,forgetLedger} from './ledger.js'
 // What an administrator can erase: executions, closed orders and fees. Open orders, assets and balances stay.
 export const past=['closed','trades']
 export function forgetHistory(d){
  const at=Date.now()
  for(const a of d.accounts)for(const c of a.characters){
   if(c.rows)c.rows=c.rows.filter(r=>!past.includes(r.mode)).map(({clients,exec,...r})=>r)
-  delete c.fees;delete c.clients
+  delete c.fees;delete c.clients;forgetLedger(c)
   // No ETag or expiry: the next update asks CCP for everything it still holds.
   // The date stops a request already running from bringing the old ETag back.
   c.esi={...c.esi}
@@ -19,6 +20,7 @@ export function forgetCharacters(people){
  const at=Date.now()
  for(const c of people){
   for(const k of ['rows','fees','stock','clients','balance','counts','synced','looks','linked','areas'])delete c[k]
+  forgetLedger(c)
   // As above. "erased" also refuses the lines of an import already running.
   c.esi={...(c.esi?.pause?{pause:c.esi.pause}:{}),...Object.fromEntries(routes.map(r=>[r,{at}]))}
   c.erased=at;c.failures=[]
@@ -50,7 +52,8 @@ export function mergeMeta(c,snap){
  if(!snap.failures.length)c.synced=Math.floor(Date.now()/1000)
  return accepted
 }
-export function mergeRows(c,snap,accepted){
+// own: CCP ids of the characters of the profile.
+export function mergeRows(c,snap,accepted,own){
  const replaceOpen=accepted.has('orders')&&snap.open
  const still=new Set(replaceOpen?snap.open.map(r=>r.ref):[]),before=c.rows||[]
  const rows=new Map(before.filter(r=>!replaceOpen||r.mode!=='open'&&!(r.state==='unknown'&&still.has(r.ref))).map(r=>[r.mode+r.ref,r]))
@@ -67,6 +70,7 @@ export function mergeRows(c,snap,accepted){
   c.fees=[...fees.values()]
  }
  if(accepted.has('assets')&&snap.stock)c.stock=snap.stock
+ mergeLedger(c,snap,accepted,own)
 }
 export const clientOf=rows=>new Map(rows.filter(r=>r.mode==='trades'&&r.client!=null).map(r=>[r.ref,r.client]))
 export function numbered(c,trades,people){
