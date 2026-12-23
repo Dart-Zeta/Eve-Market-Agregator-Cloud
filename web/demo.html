@@ -48,7 +48,7 @@
   </select></label>
   <label id="stateFilter"><span data-i="État"></span><select id="state">
    <option value="" data-i="Tous les états"></option><option value="open" data-i="En cours"></option><option value="done" data-i="Entièrement exécuté"></option>
-   <option value="cancelled" data-i="Annulé"></option><option value="expired" data-i="Expiré"></option><option value="unknown" data-i="Clôturé, issue inconnue"></option>
+   <option value="cancelled" data-i="Annulé"></option><option value="expired" data-i="Expiré"></option>
   </select></label>
   <div class="field"><span data-i="Catégorie" id="categoryName"></span><button type="button" class="choice" id="category" aria-expanded="false" aria-labelledby="categoryName category"></button><div class="panel" id="categoryPanel" role="group" aria-labelledby="categoryName" hidden></div></div>
   <div class="field" id="metaField"><span data-i="Méta-groupe" id="metaName"></span><button type="button" class="choice" id="meta" aria-expanded="false" aria-labelledby="metaName meta"></button><div class="panel" id="metaPanel" role="group" aria-labelledby="metaName" hidden></div></div>
@@ -76,7 +76,8 @@
   <div class="part" id="tradesPart"><div class="row title"><h3 data-i="Dernières exécutions"></h3><p id="tradesDate"></p><button class="secondary" id="tradesReset" data-i="Réinitialiser les filtres"></button></div>
    <div class="gridWrap" tabindex="0"><table id="trades"><thead><tr></tr></thead><tbody></tbody></table><div id="tradesEmpty" class="empty" hidden></div></div>
    <div class="row pager" id="tradesPager"><button class="secondary" id="tradesPrev" data-i="Précédent"></button><span id="tradesNo"></span><button class="secondary" id="tradesNext" data-i="Suivant"></button><label><span data-i="Lignes par page"></span><select id="tradesPerPage"><option>10</option><option>50</option><option>100</option></select></label></div></div>
-  <div class="parts"><div class="part"><div class="row title"><h3 data-i="Portefeuille total"></h3><span>ISK</span></div><div id="cash"></div></div>
+  <div class="parts"><div class="duo"><div class="part"><div class="row title"><h3 data-i="Portefeuille total"></h3><span>ISK</span></div><div id="cash"></div></div>
+  <div class="part"><div class="row title"><h3 data-i="Valeur totale"></h3><span>ISK</span></div><div id="worth"></div></div></div>
   <div class="part"><div class="row title"><h3 data-i="Valeur du stock par catégorie"></h3><span>ISK</span></div><div id="bars"></div></div></div>
  </div>
  <div id="analysis" hidden>

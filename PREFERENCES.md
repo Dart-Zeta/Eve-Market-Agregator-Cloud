@@ -56,3 +56,5 @@ Analyse par jour à l’ouverture. Structures de joueurs sans nouvelle autorisat
 Administration : préférer des tableaux condensés aux blocs, avec le détail à la demande. Suivre la fréquentation par des chiffres anonymes sur trois mois.
 
 Filtres : permettre un clic direct sur les blocs du stock, le premier clic isole la catégorie. Sur la carte, chercher un seul objet à la fois pour savoir où il se trouve.
+
+Analyse : toujours donner un gain net, quitte à compter les frais à zéro avec un message clair. Valeur totale : portefeuille et stock seulement.

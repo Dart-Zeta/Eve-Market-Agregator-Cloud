@@ -4,6 +4,6 @@ import {store} from '../lib/store.js'
 export default async function handler(req,res){
  res.setHeader('Cache-Control','no-store')
  if(!scheduled(req))return res.status(404).end()
- try{await store.measure?.();res.json({done:!!store.measure})}
+ try{await store.measure?.();console.log('EMA usage measured');res.json({done:!!store.measure})}
  catch(e){console.warn('EMA usage',e.reason||'failed');res.status(500).json({error:e.reason||'failed'})}
 }
