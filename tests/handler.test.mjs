@@ -4,7 +4,7 @@ import {world} from './world.mjs'
 import {randomUUID} from 'node:crypto'
 world.owner.a=randomUUID()
 import {store} from '../web/lib/store.js'
-const handler=(await import('../web/api/ema.js')).default,cron=(await import('../web/api/cron.js')).default
+const handler=(await import('../web/api/ema.js')).default,cron=(await import('../web/api/cron.js')).default,usage=(await import('../web/api/usage.js')).default
 if(store.close){test.after(()=>store.close());await store.saveSetting('run',null);await store.saveSetting('auto',{})}
 console.warn=console.log=()=>{}
 const host='eve-market-aggregator-cloud.vercel.app'
@@ -46,4 +46,7 @@ test('refused requests',async()=>{
 test('daily task needs its secret',async()=>{
  for(const authorization of [undefined,'Bearer x'])assert.equal((await call('',{},{to:cron,method:'GET',headers:{authorization}})).status,404)
  assert.equal((await call('',{},{to:cron,method:'GET',headers:{authorization:'Bearer sample-cron-secret-0123'}})).status,200)
+ // The hourly figures use the same secret and never import.
+ for(const authorization of [undefined,'Bearer x'])assert.equal((await call('',{},{to:usage,method:'GET',headers:{authorization}})).status,404)
+ const n=world.calls.length;assert.equal((await call('',{},{to:usage,method:'GET',headers:{authorization:'Bearer sample-cron-secret-0123'}})).status,200);assert.equal(world.calls.length,n)
 })

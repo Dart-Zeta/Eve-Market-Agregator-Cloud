@@ -54,3 +54,5 @@ Page d’accueil en anglais par défaut, titre fin et de taille modérée, douze
 Analyse par jour à l’ouverture. Structures de joueurs sans nouvelle autorisation CCP. Contact public de l’administrateur : Dart Ofrez, dans EVE Online.
 
 Administration : préférer des tableaux condensés aux blocs, avec le détail à la demande. Suivre la fréquentation par des chiffres anonymes sur trois mois.
+
+Filtres : permettre un clic direct sur les blocs du stock, le premier clic isole la catégorie. Sur la carte, chercher un seul objet à la fois pour savoir où il se trouve.

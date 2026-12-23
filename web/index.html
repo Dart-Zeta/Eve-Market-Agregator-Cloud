@@ -107,7 +107,11 @@
 </div>
 
 <div id="mapView" hidden>
- <div class="row sub"><div class="notes"><p id="mapBasis"></p><p id="mapDate"></p></div></div>
+ <div class="filters">
+  <div class="field"><span data-i="Catégorie" id="mapCategoryName"></span><button type="button" class="choice" id="mapCategory" aria-expanded="false" aria-labelledby="mapCategoryName mapCategory"></button><div class="panel" id="mapCategoryPanel" role="group" aria-labelledby="mapCategoryName" hidden></div></div>
+  <div class="field"><span data-i="Nom de l’objet" id="mapItemName"></span><button type="button" class="choice" id="mapItem" aria-expanded="false" aria-labelledby="mapItemName mapItem"></button><div class="panel" id="mapItemPanel" role="group" aria-labelledby="mapItemName" hidden></div></div>
+ </div>
+ <div class="row sub"><div class="notes"><p id="mapBasis"></p><p id="mapDate"></p></div><button class="secondary" id="mapReset" data-i="Réinitialiser les filtres"></button></div>
  <p id="mapWarning" class="warning" role="status" hidden></p>
  <div class="mapStage"><div class="mapFrame"><canvas id="mapCanvas" role="img" aria-labelledby="screenTitle"></canvas>
   <div class="mapZoom"><button id="mapIn" class="secondary">+</button><button id="mapOut" class="secondary">−</button><button id="mapAll" class="secondary">⤢</button></div>

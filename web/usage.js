@@ -75,7 +75,7 @@ const usage=(()=>{
   days=Array.from({length:span},(_,i)=>{const at=today-(span-1-i)*day;return {...known.get(at),at}})
   $('usageTotals').replaceChildren()
   for(const [key,name] of series){const box=node($('usageTotals'),'div','');node(box,'span',t(key==='signed'?'Connectés aujourd’hui':name));node(box,'b',count(days.at(-1)[key]))}
-  $('usageSince').textContent=t('Mesuré depuis le')+' '+date(Date.parse(r.since))+' · EVE Time'
+  $('usageSince').textContent=t('Mesuré depuis le')+' '+date(Date.parse(r.since))+(r.measured?' · '+t('Mis à jour à')+' '+new Date(r.measured).toLocaleTimeString(localeOf(lang),{timeZone:'UTC',hour:'2-digit',minute:'2-digit'}):'')+' EVE Time'
   draw();table()
  }}
 })()

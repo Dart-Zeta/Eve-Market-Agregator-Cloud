@@ -180,5 +180,14 @@ Ce lot remplace, dans le lot 6, le pas de temps par défaut d’Analyse et les c
 - Comptes connectés : un tableau, une ligne par joueur. « Détail » ouvre les personnages, leur dernier import et la réinitialisation de l’historique. Un problème d’autorisation ou d’import reste visible sur la ligne fermée.
 - Confidentialité : le texte mentionne ce comptage quotidien sans nom.
 
+### Lot 9 du 23 décembre 2026
+Ce lot remplace, dans le lot 8, le rythme de mesure de la fréquentation.
+- Stock, blocs : un clic filtre par catégorie. Premier clic : cette catégorie seule. Clics suivants : ajout ou retrait. Dernière retirée ou toutes choisies : retour à tout. « Total des assets » resélectionne tout et suit les catégories choisies. Même état que le filtre « Catégorie » (`picked.assetCategory`), non enregistré.
+- Un bloc non choisi est estompé et garde son montant, calculé avec tous les filtres sauf la catégorie. Une catégorie sans aucun stock n’est pas cliquable. « Blocs affichés » choisit toujours les blocs visibles, sans filtrer.
+- Carte : filtres « Catégorie » (plusieurs) et « Nom de l’objet » (un seul, avec recherche), propres à cet écran. Changer de catégorie retire un objet qui n’en fait pas partie.
+- Carte, un objet choisi : seuls ses lieux restent, y compris ceux non situés. La quantité passe avant la valeur dans la liste, le tri et la taille des lumières, pour qu’un objet sans prix reste visible. La vue se cadre sur les lieux trouvés.
+- Fréquentation : mesure toutes les heures par Vercel Schedules (`schedules` dans `vercel.json`, bêta, gratuit jusqu’à 5 000 passages par mois), route `/api/usage`, protégée par `CRON_SECRET`, sans aucun import. Départ entre la minute 40 et la minute 55, pour que la dernière mesure soit proche de minuit. Toujours un point par jour. Heure de la dernière mesure dans `ema_usage.measured`.
+- La tâche quotidienne et l’import automatique restent sur Vercel Cron Jobs : ils ne dépendent pas de la bêta. Si elle s’arrête, la mesure a encore lieu une fois par jour et à l’ouverture de l’écran.
+
 ### Limites
 Les transactions que CCP ne fournit plus restent sans client. Le gain net est un flux de trésorerie : un stock acheté et non vendu compte comme une dépense. Le réglage de l’import automatique ne figure pas dans la sauvegarde : une restauration revient à un import quotidien. Les connexions sont comptées à partir de la mise en ligne de ce menu : les précédentes n’étaient pas enregistrées. Une réinitialisation ne modifie ni les sauvegardes déjà téléchargées ni les anciennes copies Blob. La limitation des requêtes est propre à chaque instance du serveur. Les structures de joueurs gardent leur numéro : leur nom exige un droit CCP supplémentaire. Le journal CCP couvre 30 jours. Après passage à PostgreSQL, un retour à Blob perdrait les nouveautés. Les anciennes copies Blob sont conservées jusqu’à la suppression du compte ou une décision de Patrick. Les traductions n’ont pas été relues par des natifs.

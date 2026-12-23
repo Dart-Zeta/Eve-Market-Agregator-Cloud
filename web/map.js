@@ -4,7 +4,8 @@ const stockMap=(()=>{
  const el=id=>document.getElementById(id),canvas=el('mapCanvas'),pen=canvas.getContext('2d'),frame=canvas.parentElement
  const still=matchMedia('(prefers-reduced-motion:reduce)').matches,font='"Segoe UI",Arial,sans-serif',listed=200
  let map=null,loading=false,retryAt=0,haze=null,byColour=[],zones=[],byId=new Map()
- let places=[],lost=[],open=null,shown=[]
+ // one: name of the only item shown. Its quantity then counts more than its value. framed: the item the view was fitted to.
+ let places=[],lost=[],open=null,shown=[],one=null,filtered=false,framed=null
  let width=0,height=0,scale=1,x=0,y=0,fit=1,asked=0,flight=0
  // Security colours, from null to high.
  const stops=[[-1,[176,48,72]],[0,[214,88,56]],[.4,[226,180,76]],[.6,[88,199,143]],[1,[74,163,232]]]
@@ -72,19 +73,27 @@ const stockMap=(()=>{
   return routes.get(from).get(to).slice(1)
  }
  // rows: stock lines of the chosen characters, as in the list.
- function show(rows){
+ function show(rows,item=null,some=false){
   load()
   if(!map){el('mapSide').replaceChildren();node(el('mapSide'),'p',t(loading?'Chargement de la carte…':'La carte n’a pas pu être chargée. Rechargez la page.'));return}
+  one=item;filtered=some;if(one!==framed)open=null
   const found=new Map()
   for(const r of rows){
    const system=map.systems[map.stations[r.location]]||byId.get(r.location)||byId.get(book.areas?.get(r.location)?.[1]),key=system?'s'+system.id:'l'+r.location
-   if(!found.has(key))found.set(key,{key,system,name:system?.name||r.place,value:0,rows:[]})
-   const p=found.get(key);p.value+=r.value||0;p.rows.push(r)
+   if(!found.has(key))found.set(key,{key,system,name:system?.name||r.place,value:0,quantity:0,rows:[]})
+   const p=found.get(key);p.value+=r.value||0;p.quantity+=r.quantity;p.rows.push(r)
   }
-  const all=[...found.values()].sort((a,b)=>b.value-a.value||textSort(a.name,b.name))
+  const all=[...found.values()].sort((a,b)=>weight(b)-weight(a)||textSort(a.name,b.name))
   places=all.filter(p=>p.system);lost=all.filter(p=>!p.system)
   if(!found.has(open))open=null
-  side();size();ask()
+  side();size();if(one!==framed){framed=one;surround()}else ask()
+ }
+ const weight=p=>one?p.quantity:p.value,said=p=>one?t('Quantité')+' : '+count(p.quantity):money(p.value)+' ISK'
+ // The places found fill the view.
+ function surround(){
+  if(!one||!places.length){home();return}
+  const xs=places.map(p=>p.system.x),ys=places.map(p=>p.system.y),a=Math.min(...xs),b=Math.max(...xs),c=Math.min(...ys),d=Math.max(...ys)
+  fly((a+b)/2,(c+d)/2,Math.max(fit,Math.min(fit*7,(width-160)/(b-a||1),(height-120)/(d-c||1))))
  }
  const money=v=>prices?amount(v):'—'
  function side(){
@@ -102,6 +111,7 @@ const stockMap=(()=>{
      if(low)node(line,'span',t('dont sous 0,5 de sécurité')+' : '+count(low))
     }
    }else for(const place of new Set(p.rows.map(r=>r.location)))node(box,'p',placeTitle(place)).className='code'
+   if(one)node(box,'p',t('Quantité')+' : '+count(p.quantity)).className='much'
    node(box,'strong',money(p.value)+' ISK')
    const spots=Map.groupBy?Map.groupBy(p.rows,r=>r.place):p.rows.reduce((m,r)=>m.set(r.place,[...(m.get(r.place)||[]),r]),new Map())
    for(const [place,rows] of spots){
@@ -118,18 +128,22 @@ const stockMap=(()=>{
    box.scrollTop=0
    return
   }
-  const total=places.concat(lost).reduce((v,p)=>v+p.value,0),most=Math.max(1,...places.map(p=>p.value))
-  node(box,'p',t('Total des assets'));node(box,'strong',money(total)+' ISK')
+  const total=places.concat(lost).reduce((v,p)=>v+p.value,0),most=Math.max(1,...places.map(weight)),found=places.length+lost.length
+  if(one){
+   node(box,'h3',one).append(copyButton(one))
+   node(box,'p',t('Quantité')+' : '+count(places.concat(lost).reduce((v,p)=>v+p.quantity,0))+' · '+t('Lieux')+' : '+count(found)).className='much'
+  }else node(box,'p',t('Total des assets'))
+  node(box,'strong',money(total)+' ISK')
   const line=(parent,p)=>{
    const b=node(parent,'button','',()=>choose(p.key));b.className='mapPlace';b.dataset.key=p.key
-   node(b,'b',p.name);node(b,'em',money(p.value))
+   node(b,'b',p.name);node(b,'em',one?count(p.quantity):money(p.value))
    if(p.system){
-    const s=node(b,'span','');node(s,'b',security(p.system.sec)).style.color=colour(p.system.sec);s.append(' · '+p.system.region)
-    const bar=node(b,'progress','');bar.max=most;bar.value=p.value;bar.setAttribute('aria-hidden','true')
-   }
+    const s=node(b,'span','');node(s,'b',security(p.system.sec)).style.color=colour(p.system.sec);s.append(' · '+p.system.region+(one?' · '+money(p.value)+' ISK':''))
+    const bar=node(b,'progress','');bar.max=most;bar.value=weight(p);bar.setAttribute('aria-hidden','true')
+   }else if(one)node(b,'span',money(p.value)+' ISK')
   }
   for(const p of places)line(box,p)
-  if(!places.length&&!lost.length)node(box,'p',t('Aucun stock enregistré'))
+  if(!places.length&&!lost.length)node(box,'p',t(filtered?'Aucun résultat avec ces filtres':'Aucun stock enregistré'))
   if(lost.length){const part=node(box,'div','');part.className='mapLost';node(part,'h3',t('Non situés sur la carte'));for(const p of lost)line(part,p)}
  }
  function choose(key){
@@ -186,7 +200,8 @@ const stockMap=(()=>{
    for(const s of list)if(seen(s)){const a=s.x*scale+x,b=s.y*scale+y;pen.moveTo(a+dot,b);pen.arc(a,b,dot,0,7)}
    pen.fill()
   }
-  shown=places.map(p=>({p,a:p.system.x*scale+x,b:p.system.y*scale+y,r:(7+Math.min(24,Math.sqrt(p.value/1e9)*9))*(width<500?.6:1)})).filter(q=>seen(q.p.system))
+  const most=Math.max(1,...places.map(p=>p.quantity))
+  shown=places.map(p=>({p,a:p.system.x*scale+x,b:p.system.y*scale+y,r:(7+(one?14*Math.sqrt(p.quantity/most):Math.min(24,Math.sqrt(p.value/1e9)*9)))*(width<500?.6:1)})).filter(q=>seen(q.p.system))
   pen.globalCompositeOperation='lighter'
   for(const {a,b,r} of shown){
    const light=pen.createRadialGradient(a,b,0,a,b,r*2.6)
@@ -209,7 +224,7 @@ const stockMap=(()=>{
   }
   const middle=a=>w=>a-w/2
   for(const {p,a,b,r} of shown){
-   const text=p.name+(prices?' · '+short(p.value):''),style=['600 13px','#fff1cf']
+   const text=p.name+(one?' · '+count(p.quantity):prices?' · '+short(p.value):''),style=['600 13px','#fff1cf']
    write(text,()=>a+r+7,b,...style)||write(text,w=>a-r-7-w,b,...style)||write(text,middle(a),b+r+12,...style)||write(text,middle(a),b-r-12,...style)
   }
   if(near<9)for(const z of zones)write(z.name,middle(z.x*scale+x),z.y*scale+y,`500 ${near<2?12:15}px`,'rgba(168,195,225,.72)')
@@ -221,7 +236,7 @@ const stockMap=(()=>{
  canvas.onpointerdown=e=>{cancelAnimationFrame(flight);canvas.setPointerCapture(e.pointerId);fingers.set(e.pointerId,spot(e));if(fingers.size===1)moved=0}
  canvas.onpointermove=e=>{
   const at=spot(e),was=fingers.get(e.pointerId)
-  if(!was){const p=under(at);canvas.classList.toggle('go',!!p);canvas.title=p?p.name+' · '+p.system.region+' · '+money(p.value)+' ISK':'';return}
+  if(!was){const p=under(at);canvas.classList.toggle('go',!!p);canvas.title=p?p.name+' · '+p.system.region+' · '+said(p):'';return}
   if(fingers.size===2){
    const other=[...fingers].find(([id])=>id!==e.pointerId)[1]
    zoom(Math.hypot(at[0]-other[0],at[1]-other[1])/(Math.hypot(was[0]-other[0],was[1]-other[1])||1),(at[0]+other[0])/2,(at[1]+other[1])/2);moved=99
@@ -235,5 +250,5 @@ const stockMap=(()=>{
  canvas.addEventListener('wheel',e=>{if(!map)return;e.preventDefault();cancelAnimationFrame(flight);zoom(Math.exp(-e.deltaY*.0016),...spot(e))},{passive:false})
  el('mapIn').onclick=()=>zoom(1.7);el('mapOut').onclick=()=>zoom(1/1.7);el('mapAll').onclick=()=>{open=null;side();home()}
  new ResizeObserver(size).observe(frame)
- return {jumps:(from,to)=>route(from,byId.get(to)),show,clear(){places=lost=shown=[];open=null;el('mapSide').replaceChildren();canvas.title='';ask()},state:()=>({places:places.map(p=>p.key),lost:lost.map(p=>p.key),open,near:scale/fit,spots:shown.map(q=>[q.p.key,q.a,q.b])})}
+ return {jumps:(from,to)=>route(from,byId.get(to)),show,clear(){places=lost=shown=[];open=one=framed=null;el('mapSide').replaceChildren();canvas.title='';ask()},state:()=>({places:places.map(p=>p.key),lost:lost.map(p=>p.key),open,one,near:scale/fit,spots:shown.map(q=>[q.p.key,q.a,q.b])})}
 })()

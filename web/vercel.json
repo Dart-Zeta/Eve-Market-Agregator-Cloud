@@ -3,6 +3,7 @@
  "regions":["fra1"],
  "functions":{"api/ema.js":{"maxDuration":90},"api/cron.js":{"maxDuration":300}},
  "crons":[{"path":"/api/cron","schedule":"15 4 * * *"}],
+ "schedules":{"usage":{"path":"/api/usage","schedule":"40 * * * *","requestMethod":"GET"}},
  "rewrites":[{"source":"/callback","destination":"/index.html"}],
  "headers":[{"source":"/(.*)","headers":[
   {"key":"Referrer-Policy","value":"no-referrer"},

@@ -51,7 +51,7 @@ function savePrefs(change){
 }
 const filters=['side','period','state','find','assetFind']
 // Ticked categories and items. Null means all, including what a later import brings.
-const picked={category:null,itemType:null,meta:null,place:null,assetCategory:null,assetGroup:null,assetMeta:null,assetPlace:null,blocks:new Set(firstBlocks)}
+const picked={category:null,itemType:null,meta:null,place:null,assetCategory:null,assetGroup:null,assetMeta:null,assetPlace:null,mapCategory:null,mapItem:null,blocks:new Set(firstBlocks)}
 // CCP average prices, asked when the Stocks screen opens.
 let prices=null,pricesAt=0,asking=false,assetPage=0,assetSort='value',assetDirection=-1
 // Latest executions of the summary.
@@ -76,7 +76,7 @@ function resetFilters(){
  page=assetPage=tradesPage=0
 }
 // A reset button is grey when the screen already shows its first choices.
-const shownFilters={summary:['side','period','find','category','itemType','place'],open:['side','period','find','category','itemType','place'],all:['side','period','state','find','category','itemType','place'],analysis:['side','period','category','meta','place'],stock:['assetFind','assetCategory','assetGroup','assetMeta','assetPlace']}
+const shownFilters={summary:['side','period','find','category','itemType','place'],open:['side','period','find','category','itemType','place'],all:['side','period','state','find','category','itemType','place'],analysis:['side','period','category','meta','place'],stock:['assetFind','assetCategory','assetGroup','assetMeta','assetPlace'],map:['mapCategory','mapItem']}
 function renderResets(){
  const first=firstChoice(isBrief(screen)),changed=['accounts','characters',...(shownFilters[screen]||[])].some(id=>Object.hasOwn(picked,id)?picked[id]:$(id).value!==(first[id]||''))
  for(const id of resets)$(id).disabled=!changed
@@ -329,8 +329,10 @@ function placeChoices(id,held){
 const placeWords=['Tous les lieux','Lieux','Aucun lieu sélectionné']
 const itemWords=['Tous les objets','Objets','Aucun objet sélectionné'],categoryWords=['Toutes les catégories','Catégories','Aucune catégorie sélectionnée']
 const metaWords=['Tous les méta-groupes','Méta-groupes','Aucun méta-groupe sélectionné']
-const words={category:categoryWords,itemType:itemWords,assetCategory:categoryWords,assetGroup:['Tous les types','Types','Aucun type sélectionné'],assetMeta:metaWords,meta:metaWords,place:placeWords,assetPlace:placeWords,blocks:['Tous les blocs','Blocs affichés','Aucun bloc affiché']}
+const words={category:categoryWords,itemType:itemWords,assetCategory:categoryWords,assetGroup:['Tous les types','Types','Aucun type sélectionné'],assetMeta:metaWords,meta:metaWords,place:placeWords,assetPlace:placeWords,mapCategory:categoryWords,mapItem:itemWords,blocks:['Tous les blocs','Blocs affichés','Aucun bloc affiché']}
 const lists=Object.fromEntries(Object.keys(words).map(id=>[id,[]])),everything={...lists},most=500
+// Lists where only one line can be chosen.
+const single=new Set(['mapItem'])
 function choices(id,all,visible){
  everything[id]=all.map(i=>i.id)
  lists[id]=visible.map(i=>({...i,on:!picked[id]||picked[id].has(i.id)}))
@@ -351,16 +353,19 @@ function pick(id,ids,on){
 }
 function openPanel(id){
  const panel=$(id+'Panel');panel.replaceChildren()
- const top=node(panel,'div','');top.className='row'
+ const one=single.has(id),top=node(panel,'div','');top.className='row';top.hidden=one
  const shown=()=>{const x=plain(find.value.trim());return lists[id].filter(i=>!x||plain(i.name).includes(x))}
  node(top,'button',t('Tout sélectionner'),()=>pick(id,shown().map(i=>i.id),true))
  node(top,'button',t('Tout désélectionner'),()=>pick(id,shown().map(i=>i.id),false))
  const find=node(panel,'input','');find.type='search';find.autocomplete='off';find.placeholder=t('Rechercher');find.setAttribute('aria-label',t('Rechercher'))
  const box=node(panel,'div','');box.className='ticks'
+ const only=x=>{picked[id]=x==null?null:new Set([x]);closePanel(id,true);renderBook()}
  const fill=()=>{
   box.replaceChildren()
   const found=shown();let part
+  if(one&&picked[id])node(box,'button',t(words[id][0]),()=>only(null)).className='one'
   for(const i of found.slice(0,most)){
+   if(one){const b=node(box,'button',i.name,()=>only(i.id));b.className='one';b.setAttribute('aria-pressed',String(!!picked[id]?.has(i.id)));continue}
    if(i.part!==part)node(box,'h4',t(part=i.part))
    const line=node(box,'label',''),tick=node(line,'input','');tick.type='checkbox';tick.value=i.id;tick.checked=i.on
    tick.onchange=()=>pick(id,[i.id],tick.checked);line.append(i.name);if(i.none)line.className='none'
@@ -370,6 +375,7 @@ function openPanel(id){
   if(found.length>most)node(box,'p','+ '+count(found.length-most)+' · '+t('Rechercher'))
  }
  find.oninput=fill;fill()
+ if(one)find.onkeydown=e=>{const first=shown()[0];if(e.key==='Enter'&&find.value.trim()&&first){e.preventDefault();only(first.id)}}
  panel.hidden=false;$(id).setAttribute('aria-expanded','true')
  // Opens towards the inside of the window.
  panel.classList.toggle('left',$(id).getBoundingClientRect().left+panel.offsetWidth>innerWidth-12)
@@ -661,7 +667,21 @@ function renderMap(){
  loadPrices()
  const people=chosenPeople(),types=assetTypes()
  assetNotes(people,'mapBasis','mapDate','mapWarning')
- stockMap.show(book.rows.filter(r=>r.mode==='stock'&&people.has(r.character)).map(r=>assetLine(r,types,people)))
+ const held=[...book.held??=new Set(book.rows.filter(r=>r.mode==='stock').map(r=>r.type))].map(x=>types.get(x)),sorted=list=>list.sort((a,b)=>textSort(a.name,b.name))
+ const cats=sorted([...new Map(held.map(i=>[i.cat,{id:i.cat,name:i.category}])).values()]),items=sorted(held.filter(i=>!picked.mapCategory||picked.mapCategory.has(i.cat)))
+ // An item outside the chosen categories is no longer chosen.
+ if(picked.mapItem&&!items.some(i=>picked.mapItem.has(i.id)))picked.mapItem=null
+ choices('mapCategory',cats,cats);choices('mapItem',items,items)
+ const one=picked.mapItem&&[...picked.mapItem][0]
+ stockMap.show(book.rows.filter(r=>r.mode==='stock'&&people.has(r.character)&&(one?r.type===one:!picked.mapCategory||picked.mapCategory.has(types.get(r.type).cat))).map(r=>assetLine(r,types,people)),one?types.get(one).name:null,!!picked.mapCategory||!!one)
+ renderResets()
+}
+// Blocks of the stock: a quick way to the category filter, which they share. The first click keeps one category, the next ones add or remove.
+function pickBlock(id){
+ const held=everything.assetCategory,now=new Set(id===-1?[]:held.filter(x=>picked.assetCategory?.has(x)))
+ if(id!==-1&&!now.delete(id))now.add(id)
+ picked.assetCategory=!now.size||now.size===held.length?null:now
+ assetPage=0;renderBook()
 }
 // Stock: CCP's inventory.
 function renderAssets(){
@@ -670,23 +690,26 @@ function renderAssets(){
  const base=book.rows.filter(r=>r.mode==='stock'&&people.has(r.character)),held=book.held??=new Set(book.rows.filter(r=>r.mode==='stock').map(r=>r.type)),all=[...held].map(x=>types.get(x))
  const unique=(items,id,name)=>[...new Map(items.map(i=>[i[id],{id:i[id],name:i[name]}])).values()].sort((a,b)=>textSort(a.name,b.name))
  // Category limits the types. An item hidden this way keeps its own tick.
- const inCat=all.filter(i=>!picked.assetCategory||picked.assetCategory.has(i.cat)),inGroup=inCat.filter(i=>!picked.assetGroup||picked.assetGroup.has(i.group))
- const metas=items=>unique(items,'meta','metaName').map(m=>m.id?m:{...m,name:t('Sans méta-groupe')}),inMeta=inGroup.filter(i=>!picked.assetMeta||picked.assetMeta.has(i.meta))
+ const chosen=i=>!picked.assetCategory||picked.assetCategory.has(i.cat),ofGroup=i=>!picked.assetGroup||picked.assetGroup.has(i.group),inCat=all.filter(chosen),inGroup=inCat.filter(ofGroup)
+ const metas=items=>unique(items,'meta','metaName').map(m=>m.id?m:{...m,name:t('Sans méta-groupe')})
  choices('assetCategory',unique(all,'cat','category'),unique(all,'cat','category'))
  choices('assetGroup',unique(all,'group','groupName'),unique(inCat,'group','groupName'))
  choices('assetMeta',metas(all),metas(inGroup))
  placeChoices('assetPlace',book.stores??=new Set(book.rows.filter(r=>r.mode==='stock').map(r=>r.location)))
  // Every word typed is in the name, in any order: "burst rash" finds the right module.
- const typed=plain($('assetFind').value).split(/\s+/).filter(Boolean),wanted=new Set(inMeta.filter(i=>{const name=plain(i.name);return typed.every(x=>name.includes(x))}).map(i=>i.id))
- const rows=base.filter(r=>wanted.has(r.type)&&(!picked.assetPlace||picked.assetPlace.has(r.location))).map(r=>assetLine(r,types,people))
+ const typed=plain($('assetFind').value).split(/\s+/).filter(Boolean),wanted=new Set(all.filter(i=>{const name=plain(i.name);return ofGroup(i)&&(!picked.assetMeta||picked.assetMeta.has(i.meta))&&typed.every(x=>name.includes(x))}).map(i=>i.id))
+ // A block keeps its amount when its category is not chosen: every filter but the category.
+ const found=base.filter(r=>wanted.has(r.type)&&(!picked.assetPlace||picked.assetPlace.has(r.location))).map(r=>assetLine(r,types,people)),rows=found.filter(chosen)
  // Blocks to show: the usual ones, every category held and those already chosen.
  const cats=new Map(unique(all,'cat','category').map(c=>[c.id,c.name]))
  for(const x of [...firstBlocks,...picked.blocks])if(x!==-1&&!cats.has(x))cats.set(x,catalogue.cats[x]||'#'+x)
  const parts=[{id:-1,name:t('Total des assets')},...[...cats].map(([id,name])=>({id,name})).sort((a,b)=>textSort(a.name,b.name))]
  choices('blocks',parts,parts)
- const box=$('assetBlocks'),sum=(list,key)=>list.reduce((v,r)=>v+(r[key]||0),0);box.replaceChildren()
- function block(cls,name,list){
-  const el=node(box,'div','');el.className=cls+(list.length?'':' none')
+ const box=$('assetBlocks'),sum=(list,key)=>list.reduce((v,r)=>v+(r[key]||0),0),before=box.contains(document.activeElement)?document.activeElement.dataset.cat:null;box.replaceChildren()
+ function block(cls,name,list,id){
+  const el=node(box,'button','',()=>pickBlock(id)),on=id===-1?!picked.assetCategory:chosen({cat:id});el.type='button';el.dataset.cat=id;el.disabled=id!==-1&&!everything.assetCategory.includes(id)
+  el.className=cls+(list.length?'':' none')+(picked.assetCategory&&id!==-1?on?' on':' off':'');el.setAttribute('aria-pressed',String(on))
+  if(!el.disabled)el.title=t(id===-1?'Afficher toutes les catégories':'Cliquez pour n’afficher que cette catégorie, puis sur d’autres blocs pour les ajouter ou les retirer.')
   node(el,'span',name);// Nothing priced in a block: a dash, not a value of zero.
   const priced=prices&&(!list.length||list.some(r=>r.value!=null)),b=node(el,'b',priced?amount(sum(list,'value')):'—');b.title=priced?exact(sum(list,'value')):'';if(priced)node(b,'small','ISK')
   if(cls!=='all')node(el,'span',t('Quantité')+' : '+count(sum(list,'quantity')))
@@ -695,10 +718,11 @@ function renderAssets(){
  box.hidden=!parts.some(p=>picked.blocks.has(p.id))
  // The total counts every category, shown or not.
  for(const p of parts)if(picked.blocks.has(p.id)){
-  if(p.id!==-1){block('c'+p.id,p.name,rows.filter(r=>r.cat===p.id));continue}
-  const unpriced=prices?rows.filter(r=>r.value==null).length:0,b=block('all',p.name,rows)
+  if(p.id!==-1){block('c'+p.id,p.name,found.filter(r=>r.cat===p.id),p.id);continue}
+  const unpriced=prices?rows.filter(r=>r.value==null).length:0,b=block('all',p.name,rows,-1)
   if(unpriced)b.title+='\n'+t('Lignes sans prix')+' : '+count(unpriced)
  }
+ if(before!=null)box.querySelector('[data-cat="'+before+'"]')?.focus()
  assetNotes(people,'assetBasis','assetDate','assetWarning')
  const columns=[['item','Nom'],['meta','Méta-groupe'],['category','Catégorie'],['group','Groupe'],['person','Personnage'],['place','Lieu'],['quantity','Quantité'],['value','Valeur']],head=$('assetRows').tHead.rows[0],body=$('assetRows').tBodies[0]
  head.replaceChildren();body.replaceChildren()
@@ -741,7 +765,7 @@ $('feesNext').onclick=()=>{feesPage++;renderFees()}
 $('prev').onclick=()=>{page--;renderBook()}
 $('next').onclick=()=>{page++;renderBook()}
 function resetAll(){resetFilters();draw()}
-const resets=['reset','tradesReset','assetReset','analysisReset']
+const resets=['reset','tradesReset','assetReset','analysisReset','mapReset']
 for(const id of resets)$(id).onclick=resetAll
 for(const [id,period] of [['whenDay','day'],['whenAll','']])$(id).onclick=()=>{$('period').value=period;tradesPage=0;renderBook()}
 $('tradesPrev').onclick=()=>{tradesPage--;renderBook()}
@@ -829,7 +853,7 @@ function clearSession(){
  book=null;jobs=null;clearTimeout(saving);saving=0;prefs={rows:10,blocks:null};picked.blocks=new Set(firstBlocks);stockMap.clear();analysis.clear();feesSize=10;$('jobs').hidden=true;resetFilters();delete sessionStorage.screen
  history.replaceState(null,'','/');readAddress()
  for(const key of ['lines','itemType','category','itemTypePanel','categoryPanel','counters','tradesDate','tradesEmpty','bars','cash','nextRead','assetBlocks','assetDate','oldest','lastImport','columns','basis','mapBasis','mapDate','mapWarning','assetWarning','placePanel','assetPlacePanel','blocksPanel','place','assetPlace','blocks','remaining','orderWarning'])$(key).replaceChildren()
- for(const id of ['assetCategory','assetGroup','assetMeta','meta'])for(const x of [id,id+'Panel'])$(x).replaceChildren()
+ for(const id of ['assetCategory','assetGroup','assetMeta','meta','mapCategory','mapItem'])for(const x of [id,id+'Panel'])$(x).replaceChildren()
  for(const id of ['assetRows','trades','people']){$(id).tHead.rows[0].replaceChildren();$(id).tBodies[0].replaceChildren()}
  for(const id of ['fees','erase'])if($(id).open)$(id).close()
  profile=null;$('totals').replaceChildren();$('accounts').replaceChildren();$('characters').replaceChildren()}

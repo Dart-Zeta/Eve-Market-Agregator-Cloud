@@ -24,6 +24,7 @@ create table if not exists ema_usage(day date primary key,registered int,active 
 do $$ begin
  if not exists(select from information_schema.columns where table_schema=current_schema() and table_name='ema_fees' and column_name='note') then alter table ema_fees add column note text; end if;
  if not exists(select from information_schema.columns where table_schema=current_schema() and table_name='ema_stock' and column_name='copies') then alter table ema_stock add column copies bigint; end if;
+ if not exists(select from information_schema.columns where table_schema=current_schema() and table_name='ema_usage' and column_name='measured') then alter table ema_usage add column measured timestamptz; end if;
 end $$;
 `
 // The EVE day is the UTC day.
@@ -290,13 +291,14 @@ export function pgStore(connectionString){
     from=rows.at(-1).k
    }
    // The sign-ins made before the first measure of the day are not lost, and a removed profile does not lower the count.
-   await q(`insert into ema_usage(day,registered,active,accounts,characters,signed) values($1,$2,$3,$4,$5,$6) on conflict(day) do update
-    set registered=excluded.registered,active=excluded.active,accounts=excluded.accounts,characters=excluded.characters,signed=greatest(ema_usage.signed,excluded.signed)`,[today,n.registered,n.active,n.accounts,n.characters,n.signed])
+   await q(`insert into ema_usage(day,registered,active,accounts,characters,signed,measured) values($1,$2,$3,$4,$5,$6,$7) on conflict(day) do update
+    set registered=excluded.registered,active=excluded.active,accounts=excluded.accounts,characters=excluded.characters,signed=greatest(ema_usage.signed,excluded.signed),measured=excluded.measured`,[today,n.registered,n.active,n.accounts,n.characters,n.signed,new Date(now).toISOString()])
    await q('delete from ema_usage where day<$1::date-400',[today])
   }),
   usage:()=>tx(async q=>{
    const today=dayOf(Date.now())
-   return {since:(await q('select min(day)::text since from ema_usage')).rows[0].since,
+   const {since,measured}=(await q('select min(day)::text since,max(measured) measured from ema_usage')).rows[0]
+   return {since,measured:measured&&measured.getTime(),
     days:(await q('select day::text,registered,active,accounts,characters,signed from ema_usage where day>$1::date-92 and day<=$1::date order by day',[today])).rows}
   }),
   event:code=>tx(q=>q('insert into ema_events(code) values($1) on conflict(day,code) do update set n=ema_events.n+1',[String(code).slice(0,60)])).catch(()=>{}),
