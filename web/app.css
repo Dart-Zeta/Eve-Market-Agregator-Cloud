@@ -125,15 +125,15 @@ body.connected footer{max-width:none;padding:10px clamp(8px,1.6vw,32px) 30px}
 #counters span{font-size:12px;color:#a8bed6}#counters b{font-size:16px;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
 #counters .buy b,#remaining .buy{color:var(--buy)}#counters .sell b,#remaining .sell{color:var(--sell)}
 /* Stocks */
-#assetBlocks{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin:0}#assetBlocks b small{margin-left:4px}
-@media(max-width:600px){#assetBlocks{grid-template-columns:1fr 1fr}#assetBlocks .all{grid-column:1/-1}}
+#assetBlocks{display:grid;grid-template-columns:repeat(auto-fit,minmax(222px,1fr));gap:10px;margin:0}#assetBlocks b small{margin-left:4px}
+@media(max-width:600px){#assetBlocks{grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr))}#assetBlocks .all{grid-column:1/-1}}
 #assetBlocks div{--c:#8fa5bd;padding:7px 8px 7px 10px;border:1px solid #2e435e;border-left:4px solid var(--c);border-radius:10px;background:color-mix(in srgb,var(--c) 11%,#101a29)}
 /* One colour per EVE category, away from those of purchases, sales and fees. The others share a neutral one. */
 :is(#assetBlocks,#bars) .c6{--c:#b79bff}:is(#assetBlocks,#bars) .c7{--c:#ff9ec4}:is(#assetBlocks,#bars) .c8{--c:#f2e06b}:is(#assetBlocks,#bars) .c18{--c:#4fd0e0}:is(#assetBlocks,#bars) .c25{--c:#e8795f}:is(#assetBlocks,#bars) .c9{--c:#c3d45c}
 :is(#assetBlocks,#bars) .c4{--c:#cdb698}:is(#assetBlocks,#bars) .c17{--c:#e08fe8}:is(#assetBlocks,#bars) .c20{--c:#e0607f}:is(#assetBlocks,#bars) .c16{--c:#dfe8f2}:is(#assetBlocks,#bars) .c5{--c:#f7c8ad}:is(#assetBlocks,#bars) .c87{--c:#5fa3b5}
 #assetBlocks .all{--c:#edf6ff;border-color:#5b7590;border-left-color:var(--c)}#assetBlocks .none{opacity:.5}
 #assetBlocks span{display:block;font-size:12px;color:#a8bed6}#assetBlocks span:first-child{font-size:13px;font-weight:600;color:var(--c)}
-#assetBlocks b{display:block;font-size:18px;font-weight:600;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}#assetBlocks b small{margin-left:5px;font:11px "Segoe UI",Arial,sans-serif;letter-spacing:0;color:#8da6c1}
+#assetBlocks b{display:block;font-size:18px;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}#assetBlocks b small{margin-left:5px;font:11px "Segoe UI",Arial,sans-serif;letter-spacing:0;color:#8da6c1}
 #assetRows td.item{min-width:150px;font-weight:600}#assetRows td.place{color:#c3d2e3;font-size:13px}
 .notes{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 26px}.notes p{margin:0}.notes p:empty{display:none}.notes .link,#profile td .link{min-height:0;font-size:inherit}
 #profile .link.quiet{color:#a8bed6!important;text-decoration-style:dotted}
@@ -194,6 +194,10 @@ body.connected footer{max-width:none;padding:10px clamp(8px,1.6vw,32px) 30px}
  #trades td:first-child{grid-area:2/2;font-size:12px;color:#a8bed6}#trades td:first-child span{display:inline;margin-left:6px}#trades td.client{grid-area:2/1;font-size:13px;color:#c3d2e3}}
 /* Eleven columns in the order lists: they fit from 1366 pixels, in every language. */
 @media(min-width:561px) and (max-width:1500px){#orders{font-size:13px}#orders td{padding:10px 5px}#orders th button{padding:5px;font-size:11px}#orders td span{font-size:11px}#profile #orders td .link{font-size:13px}#profile #orders td.parts{min-width:80px}#orders td:nth-child(4){min-width:110px}#orders td:nth-child(6){min-width:96px;font-size:12px}#orders td.client{min-width:90px}}
+/* Period of the summary, in one click */
+.pair{display:flex;border:1px solid #3d5876;border-radius:9px;overflow:hidden}#profile .pair button{width:auto;margin:0;min-height:36px;padding:6px 11px;border:0;border-radius:0;background:#0f1c2e;color:#a8bed6;font-size:13px;white-space:nowrap}#profile .pair button[aria-pressed=true]{background:#1d4b61;color:#e8fbff}.pair[hidden]{display:none}@media(min-width:1200px){#profile .head{flex-wrap:nowrap}#profile .head>*{flex:none}#profile .head>#scopeLeft{flex:1 1 0;min-width:0;flex-wrap:nowrap}#scopeLeft>*{flex:none}#scopeLeft select{flex:0 1 auto;min-width:0;text-overflow:ellipsis}}
+.jumps{margin:6px 0 8px;padding:7px 9px;border:1px solid #2c4058;border-radius:8px;font-size:13px;color:#c9d9ea}.jumps dt{color:#8da6c1;font-size:12px}.jumps dd{margin:2px 0 0}.jumps b{color:#fff;margin-left:4px}.jumps span{display:block;font-size:12px;color:#ffd696}#mapSide .code{font-size:12px;color:#8da6c1;white-space:pre-line}
+#contact b{color:#8fe4fb;white-space:nowrap}#contact .copy{display:inline-block;width:24px;height:24px;min-height:0;margin:-4px 0 -4px 2px;padding:4px;border:0;background:none;color:#8da6c1;vertical-align:middle}#contact .copy.done{color:#64e3bb}
 /* Analysis: three charts on the same steps */
 #analysis{display:grid;gap:12px}#profile .tune{justify-content:flex-start;gap:10px;padding:8px 14px 10px;border:1px solid #2c4058;border-radius:10px;background:#14223a}.tune label{margin:0;font-size:13px;flex:0 1 190px}#profile .tune select{display:block;width:100%;height:38px;margin:3px 0 0;padding:6px 10px;font-size:14px}#profile .tune button{align-self:flex-end;min-height:38px;background:#13243a;color:#bdeafa}#profile #figuresShow{margin-left:auto}
 #charts{display:grid;grid-template-columns:minmax(0,1fr);gap:12px}#charts .warning{margin:0}#chartKey{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:13px}#chartKey span{display:inline-flex;align-items:center;gap:6px;color:#dbe7f5}#chartKey i{width:12px;height:12px;border-radius:3px}#chartKey .fees{background:repeating-linear-gradient(45deg,var(--fee) 0 3px,#7a5a2c 3px 5px)}#chartKey .dot{border-radius:50%;background:#fff;border:2px solid #0b1524;box-shadow:0 0 0 1px #fff}

@@ -30,6 +30,7 @@
 <div class="content">
 <div class="row head"><h2 id="screenTitle"></h2>
 <div class="row" id="scopeLeft"><select id="accounts"></select><select id="characters"></select>
+<div class="pair" id="when" role="group" hidden><button type="button" id="whenDay" data-i="Aujourd’hui"></button><button type="button" id="whenAll" data-i="Tout l’historique"></button></div>
 <div class="field" id="blocksField" hidden><button type="button" class="choice" id="blocks" aria-expanded="false"></button><div class="panel" id="blocksPanel" role="group" aria-labelledby="blocks" hidden></div></div></div>
 <div class="row"><button id="sync" data-i="Import des données"></button><button class="secondary" id="logout" data-i="Se déconnecter"></button></div></div>
 <p id="said" role="status"></p>
@@ -79,7 +80,7 @@
   <div class="part"><div class="row title"><h3 data-i="Valeur du stock par catégorie"></h3><span>ISK</span></div><div id="bars"></div></div></div>
  </div>
  <div id="analysis" hidden>
-  <div class="row tune"><label><span data-i="Afficher par"></span><select id="step"><option value="day" data-i="Jour"></option><option value="week" data-i="Semaine" selected></option><option value="month" data-i="Mois"></option><option value="year" data-i="Année"></option></select></label>
+  <div class="row tune"><label><span data-i="Afficher par"></span><select id="step"><option value="day" data-i="Jour" selected></option><option value="week" data-i="Semaine"></option><option value="month" data-i="Mois"></option><option value="year" data-i="Année"></option></select></label>
    <label><span data-i="Répartir par"></span><select id="split"><option value="side" data-i="Type d’ordre"></option><option value="place" data-i="Localisation"></option><option value="category" data-i="Catégorie"></option><option value="meta" data-i="Méta-groupe"></option></select></label>
    <button class="secondary" id="figuresShow" aria-expanded="false" aria-controls="figures"></button><button class="secondary" id="analysisReset" data-i="Réinitialiser les filtres"></button></div>
   <div id="chartEmpty" class="empty" hidden></div>
@@ -126,7 +127,7 @@
 </div>
 </div>
 </div></section></main>
-<footer><p class="free" data-i="EMA Cloud est un service gratuit : aucun abonnement, aucun paiement et aucune option payante."></p><button class="link" id="privacy" data-i="Confidentialité"></button>
+<footer><p class="free" data-i="EMA Cloud est un service gratuit : aucun abonnement, aucun paiement et aucune option payante."></p><p class="free" id="contact"></p><button class="link" id="privacy" data-i="Confidentialité"></button>
 <p lang="en">© CCP hf. EVE Online and the EVE logo are the registered trademarks of CCP hf. All rights are reserved worldwide. EMA Cloud is an independent project. CCP hf. does not endorse it, is not affiliated with it and is not responsible for its content or functioning.</p></footer>
 <dialog id="dialog"><form method="dialog"><p id="dialogText"></p><input id="dialogInput" maxlength="40" autocomplete="off" aria-labelledby="dialogText"><div class="row"><button id="dialogCancel" class="secondary" value="" formnovalidate></button><button id="dialogOk" value="ok"></button></div></form></dialog>
 <dialog id="erase" aria-labelledby="eraseTitle"><form method="dialog"><h2 id="eraseTitle"></h2><p id="eraseWhat"></p>

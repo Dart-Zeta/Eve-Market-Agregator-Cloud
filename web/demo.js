@@ -1,7 +1,7 @@
 // Demonstration: the player page itself, answered from this tab. Fictitious or imported data, nothing is sent.
 window.emaDemo=(()=>{
  let data,example=true,serial=0
- const names={},buyers=[[101,'Kara Voss',201,'Voss Logistics'],[102,'Milo Tarn',202,'Tarn Industries'],[103,'Ilya Renn',203,'Northern Haulers']]
+ const names={30000144:'Perimeter',10000002:'The Forge'},buyers=[[101,'Kara Voss',201,'Voss Logistics'],[102,'Milo Tarn',202,'Tarn Industries'],[103,'Ilya Renn',203,'Northern Haulers']]
  const items=[[34,4.35,1000000],[12005,175000000,4],[626,14500000,12],[44992,6120000,40],[35,12.15,500000],[2456,462000,120]]
  const places=[60003760,60008494,60011866,60004588]
  function profileOf(people){
@@ -39,7 +39,9 @@ window.emaDemo=(()=>{
    const row={character:i*3%4+1,mode:'trades',ref:String(20000+i),date:new Date(Date.now()-(10+i*1.38+i*i%7/6)*86400000).toISOString(),buy,type,location:[...places,60005686,1035466617946][i*5%11%6],total:amount,left:0,price,client:i%3}
    rows.push(row);charge(row,1000+i)
   }
-  data={accounts:profileOf(people),rows,fees,clients:people.flatMap(p=>buyers.map((x,n)=>[p[2],n,...x])),stock:people.flatMap((p,i)=>items.map(([type,,total],n)=>[p[2],type,places[(i+n)%4],Math.ceil(total*(i+1)/5)]).filter((x,n)=>(n+i)%3).concat([[p[2],995,places[i],2+i,1+i],[p[2],[519,2048,3057,17887][i],places[i],3],[p[2],626,[60012526,60005686,60011893,1035466617946][i],2]]))}
+  data={accounts:profileOf(people),rows,fees,clients:people.flatMap(p=>buyers.map((x,n)=>[p[2],n,...x])),stock:people.flatMap((p,i)=>items.map(([type,,total],n)=>[p[2],type,places[(i+n)%4],Math.ceil(total*(i+1)/5)]).filter((x,n)=>(n+i)%3).concat([[p[2],995,places[i],2+i,1+i],[p[2],[519,2048,3057,17887][i],places[i],3],[p[2],626,[60012526,60005686,60011893,1035466617946][i],2],...(i?[]:[[p[2],12005,1036000009314,1]])]))}
+  // A player structure whose system was found.
+  data.accounts[0].characters[0].areas=[[1036000009314,10000002,30000144]]
   example=true
  }
  function ingest(entries){

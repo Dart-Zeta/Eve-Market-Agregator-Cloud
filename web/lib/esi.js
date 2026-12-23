@@ -5,7 +5,7 @@ const agent={'User-Agent':'EMA-Cloud/1.0 ('+origin+')','X-Compatibility-Date':'2
 const routes=['wallet','orders','orders/history','wallet/transactions','wallet/journal','assets']
 const taxes=new Set(['brokers_fee','transaction_tax','market_provider_tax','market_security_tax'])
 // These routes keep more than before: a character read by an older version is read again once.
-const format={orders:2,'orders/history':3,'wallet/transactions':2,'wallet/journal':2,assets:2}
+const format={orders:3,'orders/history':4,'wallet/transactions':2,'wallet/journal':2,assets:2}
 const knownOf=(c,route)=>{const k=c.esi?.[route];return format[route]&&k?.v!==format[route]?undefined:k}
 // CCP blocks the whole application, so every request of this instance waits.
 let pausedUntil=0
@@ -91,6 +91,10 @@ export async function download(c,access){
  if('wallet' in got)snap.balance=got.wallet
  if(got.orders)snap.open=got.orders.filter(personal).map(order('open'))
  if(got['orders/history'])snap.closed=got['orders/history'].filter(personal).map(order('closed'))
+ // Orders in player structures: their region, and item types to look for the system in CCP's public orders.
+ for(const x of [...(got.orders||[]),...(got['orders/history']||[])].filter(x=>personal(x)&&x.location_id>1e12&&x.region_id)){
+  const area=(snap.seen??=new Map()).get(x.location_id)||{region:x.region_id,types:new Set()};area.types.add(x.type_id);snap.seen.set(x.location_id,area)
+ }
  if(got['wallet/transactions'])snap.trades=got['wallet/transactions'].filter(personal).map(x=>({mode:'trades',ref:String(x.transaction_id),date:x.date,buy:!!x.is_buy,type:x.type_id,location:x.location_id,total:x.quantity,left:0,price:x.unit_price,...(x.client_id?{who:x.client_id}:{})}))
  if(got['wallet/journal'])snap.fees=got['wallet/journal'].filter(x=>taxes.has(x.ref_type)&&Number.isFinite(x.amount)).map(x=>({ref:String(x.id),date:x.date,kind:x.ref_type,amount:x.amount,...(typeof x.description==='string'&&x.description?{note:x.description.slice(0,300)}:{})}))
  if(got.assets){snap.stock=stock(got.assets)}
@@ -107,6 +111,31 @@ export function stock(items){
   if(x.is_blueprint_copy)copies.set(k,(copies.get(k)||0)+x.quantity)
  }
  return [...sum].map(([k,q])=>[...k.split(':').map(Number),q,...(copies.has(k)?[copies.get(k)]:[])])
+}
+// Solar system of player structures, without any permission: CCP's public orders of a region give it beside each place.
+// Only a region and an item type are sent. seen: from download. known: {place: [region, system or 0, time of the search]}.
+export async function locate(seen,known={}){
+ const out={},end=Date.now()+9000;let calls=0
+ for(const [place,{region,types}] of seen){
+  const old=known[place]
+  if(old?.[0]===region&&(old[1]||Date.now()-old[2]<86400000))continue
+  let system=0,complete=true
+  search:for(const type of [...types].slice(0,3))for(let page=1,pages=1;page<=Math.min(pages,3);page++){
+   if(calls>=8||Date.now()>end||pausedUntil>Date.now()){complete=false;break search}
+   calls++
+   try{
+    const r=await fetch(base+'markets/'+region+'/orders?order_type=all&type_id='+type+'&page='+page,{headers:agent,signal:AbortSignal.timeout(5000)})
+    limits(r)
+    if(!r.ok){await r.body?.cancel();complete=false;break}
+    pages=Number(r.headers.get('x-pages')||1)
+    system=(await r.json()).find(x=>x.location_id===place)?.system_id||0
+    if(system)break search
+   }catch{complete=false;break}
+  }
+  // An unfinished search is done again at the next reading, a complete one the next day.
+  out[place]=[region,system||(old?.[0]===region?old[1]:0),complete?Date.now():0]
+ }
+ return out
 }
 const names=new Map()
 // One unknown identifier makes CCP refuse the whole list, so split it to keep the others.

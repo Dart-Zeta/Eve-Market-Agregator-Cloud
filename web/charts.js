@@ -154,7 +154,7 @@ const analysis=(()=>{
   const nothing=!given.trades.length&&!given.fees.length;$('charts').hidden=nothing;$('chartEmpty').hidden=!nothing;$('chartEmpty').replaceChildren()
   if(nothing){
    node($('chartEmpty'),'p',t(given.own?'Aucun résultat avec ces filtres':'Aucune exécution enregistrée'))
-   if(given.own)node($('chartEmpty'),'button',t('Réinitialiser les filtres'),()=>$('reset').click())
+   if(given.own)node($('chartEmpty'),'button',t('Réinitialiser les filtres'),resetAll)
    return
   }
   gather()

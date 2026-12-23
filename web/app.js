@@ -24,6 +24,8 @@ function options(id,key,items){
  el.value=old; if(el.selectedIndex<0)el.selectedIndex=0
 }
 let book=null,page=0,sortBy='date',direction=-1,feesPage=0,feesPushed=false
+// Name of the administrator's character in the game, public at their request.
+const administrator='Dart Ofrez'
 // One address per screen, so the browser's back button and the administration return to it.
 const screens={summary:['goSummary','Synthèse'],open:['goOpen','Ordres en cours'],all:['goAll','Tous les ordres'],analysis:['goAnalysis','Analyse'],stock:['goStock','Stock'],map:['goMap','Carte des stocks'],accounts:['goAccounts','Comptes EVE']}
 let screen='summary',feesOpen=false
@@ -73,6 +75,14 @@ function resetFilters(){
  for(const id in picked){if(id!=='blocks')picked[id]=null;closePanel(id)}
  page=assetPage=tradesPage=0
 }
+// A reset button is grey when the screen already shows its first choices.
+const shownFilters={summary:['side','period','find','category','itemType','place'],open:['side','period','find','category','itemType','place'],all:['side','period','state','find','category','itemType','place'],analysis:['side','period','category','meta','place'],stock:['assetFind','assetCategory','assetGroup','assetMeta','assetPlace']}
+function renderResets(){
+ const first=firstChoice(isBrief(screen)),changed=['accounts','characters',...(shownFilters[screen]||[])].some(id=>Object.hasOwn(picked,id)?picked[id]:$(id).value!==(first[id]||''))
+ for(const id of resets)$(id).disabled=!changed
+ $('when').hidden=!isBrief(screen);$('when').title=t('Période')+' · EVE Time'
+ $('whenDay').setAttribute('aria-pressed',String($('period').value==='day'));$('whenAll').setAttribute('aria-pressed',String(!$('period').value))
+}
 function switchScreen(){
  const manage=screen==='accounts'
  document.body.classList.toggle('manage',manage)
@@ -95,18 +105,29 @@ async function loadCatalogue(){
  catalogueReady=Object.keys(words.types).length>0&&Object.keys(stations).length>0
  catalogue={...words,stations}
 }
+// Player structures: CCP gives their name only with a permission EMA does not ask. The system or the region is sometimes known.
+const isStructure=x=>x>1e12
+const placeName=x=>catalogue.stations[x]||known[x]||(isStructure(x)?structureName(x):'#'+x)
+function structureName(x){
+ const [region,system]=book?.areas?.get(x)||[],where=known[system]||known[region]
+ return (where?where+' · ':'')+t('Structure de joueur')+' …'+String(x).slice(-4)
+}
+const placeTitle=x=>'#'+x+(isStructure(x)&&!catalogue.stations[x]?'\n'+t(book?.areas?.get(x)?.[1]?'CCP ne donne pas le nom des structures de joueurs sans autorisation supplémentaire.':'Système inconnu : CCP ne donne ni le nom ni le système des structures de joueurs sans autorisation supplémentaire.'):'')
 async function nameEverything(data){
  await loadCatalogue()
  const types=new Set(),places=new Set()
+ data.areas=new Map()
+ // The system found by one character serves the others of the profile.
+ for(const [place,region,system] of all().flatMap(c=>c.areas||[]))if(!data.areas.get(place)?.[1])data.areas.set(place,[region,system])
+ for(const area of data.areas.values())for(const x of area)if(x)places.add(x)
  for(const r of data.rows){types.add(r.type);places.add(r.location)}
  const missing=[...[...types].filter(x=>!catalogue.types[x]),...[...places].filter(x=>!catalogue.stations[x]&&x<100000000)].filter(x=>!known[x])
  for(let n=0;n<missing.length;n+=700){
   try{Object.assign(known,(await api('names',{ids:missing.slice(n,n+700)})).names)}catch{break}
  }
  if(missing.length&&!demo)try{localStorage.emaNames=JSON.stringify(known)}catch{}
- data.types={};data.places={}
+ data.types={}
  for(const x of types){const c=catalogue.types[x];const [group,cat]=c&&catalogue.groups[c[1]]||['',null];data.types[x]=c?[c[0],cat,catalogue.cats[cat]||'',c[1],group,c[2]||0,catalogue.metas[c[2]]||'']:[known[x]||'#'+x,null,'',0,'',0,'']}
- for(const x of places)data.places[x]=catalogue.stations[x]||known[x]||'#'+x
  data.ready=!types.size||[...types].some(x=>catalogue.types[x]||known[x])
 }
 async function loadBook(){
@@ -284,22 +305,24 @@ function renderTotals(trades,people,start){
  return late.length?Date.parse(late.map(c=>known.get(c)).sort().at(-1)):0
 }
 // Counters of the orders listed, all pages included.
-function renderCounters(rows,all,brief){
+function renderCounters(rows,all,brief,both=rows,people){
  const box=$('counters');box.replaceChildren()
  const tile=(cls,name,value,title)=>{const el=node(box,'div','');el.className=cls;node(el,'span',t(name));node(el,'b',value);if(title)el.title=title}
- const some=test=>count(rows.filter(test).length),places=[...new Set(rows.map(r=>r.location))].map(x=>book.places[x]||'#'+x),names=[...new Map(rows.map(r=>[r.character,r.person])).values()]
+ // On the summary, purchases and sales ignore the side, like the amounts above.
+ const some=test=>count(rows.filter(test).length),among=test=>count(both.filter(test).length),places=[...new Set(rows.map(r=>r.location))].map(x=>placeName(x)),names=[...new Map(rows.map(r=>[r.character,r.person])).values()]
  tile(brief?'wide':'',brief?'Exécutions':'Ordres',count(rows.length)+(rows.length<all?' / '+count(all):''))
- tile('buy','Achats',some(r=>r.buy));tile('sell','Ventes',some(r=>!r.buy))
+ tile('buy','Achats',among(r=>r.buy));tile('sell','Ventes',among(r=>!r.buy))
  if(brief)tile('','Clients',count(new Set(rows.flatMap(r=>r.clients.people.map(x=>x.id))).size))
  else tile('','dont exécutions partielles',some(r=>r.left>0&&r.left<r.total))
- tile('','Personnages',count(names.length),names.join('\n'));tile('','Hubs',count(places.length),places.sort(textSort).slice(0,40).join('\n')+(places.length>40?'\n…':''))
+ tile('','Personnages',count(names.length)+(people?' / '+count(people.size):''),(people?t('Personnages avec une exécution dans la liste')+'\n':'')+names.join('\n'));tile('','Hubs',count(places.length),places.sort(textSort).slice(0,40).join('\n')+(places.length>40?'\n…':''))
 }
 // Multiple selection: a button and a panel of check boxes. lists holds what each panel can show now.
 // Main trade stations, under the short name players use.
 const hubs=[[60008494,'Amarr'],[60003760,'Jita'],[60011866,'Dodixie'],[60005686,'Hek'],[60004588,'Rens']]
 function placeChoices(id,held){
- const others=[...held].filter(x=>!hubs.some(([hub])=>hub===x)).map(x=>({id:x,name:book.places[x]||'#'+x,part:'Autres lieux'}))
- others.sort((a,b)=>a.name.startsWith('#')-b.name.startsWith('#')||textSort(a.name,b.name))
+ const others=[...held].filter(x=>!hubs.some(([hub])=>hub===x)).map(x=>({id:x,name:placeName(x),part:'Autres lieux'}))
+ const vague=x=>x.name.startsWith('#')||isStructure(x.id)&&!book.areas.get(x.id)
+ others.sort((a,b)=>vague(a)-vague(b)||textSort(a.name,b.name))
  const items=[...hubs.map(([x,name])=>({id:x,name,part:'Hubs principaux',none:!held.has(x)})),...others]
  choices(id,items,items)
 }
@@ -417,6 +440,7 @@ function copyButton(name){
  return b
 }
 function renderBook(){
+ renderResets()
  if(!profile||screen==='accounts'||!book)return
  if(screen==='stock'){renderAssets();return}
  if(screen==='map'){renderMap();return}
@@ -446,7 +470,7 @@ function renderBook(){
    const person=people.get(r.character),item=types.get(r.type)
    if(!person||Date.parse(r.date)<start||(way&&r.buy!==(way==='buy')))continue
    if(!wanted.has(r.type)||picked.place&&!picked.place.has(r.location))continue
-   const place=book.places[r.location]||'#'+r.location
+   const place=placeName(r.location)
    const clients=clientsOf(r)
    if(search&&!plain([item.name,r.type,item.category,place,r.location,person.name,person.account,r.ref,...clients.people.flatMap(x=>[x.name,x.corporation])].join(' ')).includes(search))continue
    const quantity=mode==='open'?r.left:r.total-r.left
@@ -461,7 +485,7 @@ function renderBook(){
  const late=renderTotals(trades,people,start)
  const warnings=warningsOf(people)
  $('orderWarning').hidden=!warnings.length;$('orderWarning').textContent=warnings.join(' · ')
- if(brief){$('stateFilter').hidden=true;renderSummary(trades.filter(r=>!side||r.buy===(side==='buy')),book.trades.filter(r=>people.has(r.character)).length,people,trades.length);return}
+ if(brief){$('stateFilter').hidden=true;renderSummary(trades.filter(r=>!side||r.buy===(side==='buy')),book.trades.filter(r=>people.has(r.character)).length,people,trades);return}
  if(charts){
   $('stateFilter').hidden=true
   const partial=itemFilter()
@@ -520,7 +544,7 @@ function renderBook(){
   if(!every&&!r.buy&&!people.get(r.character).off&&r.first>people.get(r.character).fresh){const mark=node(way,'span',t('Nouveau'));mark.className='new';mark.title=t('Vu pour la première fois le')+' '+moment(r.first)}
   named(cell(r.item,r.category),r)
   cell(r.person,r.account)
-  cell(r.place).title='#'+r.location
+  cell(r.place).title=placeTitle(r.location)
   if(every)cell(r.stateName)
   cell(count(r.quantity)+' / '+count(r.total),'','num parts')
   cell(amount(r.price,true),'','num').title=exact(r.price)
@@ -532,14 +556,14 @@ function renderBook(){
  if(!rows.length){
   const none=['category','itemType','place'].find(id=>lists[id].length&&!lists[id].some(i=>i.on)),chosen=['characters','accounts'].find(id=>$(id).value)
   node($('empty'),'p',none?t(words[none][2]):own.length?t('Aucun résultat avec ces filtres'):t({open:'Aucun ordre en cours',all:'Aucun ordre enregistré'}[screen])+(chosen?' · '+$(chosen).selectedOptions[0].textContent:''))
-  if(none||own.length)node($('empty'),'button',t('Réinitialiser les filtres'),()=>$('reset').click())
+  if(none||own.length)node($('empty'),'button',t('Réinitialiser les filtres'),resetAll)
   else if(screen==='open'&&orders.some(r=>people.has(r.character)))node($('empty'),'button',t('Voir tous les ordres'),()=>{location.hash='all'})
  }
  document.querySelector('#book .gridWrap').scrollTop=0
 }
 // Summary: latest executions on the left, value of the stock on the right.
 function renderSummary(rows,all,people,both){
- renderCounters(rows,all,true);renderCash(people);renderStockValue(people)
+ renderCounters(rows,all,true,both,people);renderCash(people);renderStockValue(people)
  renderReading($('tradesDate'),'Dernier import',people,lastImport)
  const columns=[['date','Date d’exécution'],['item','Nom'],['client','Client'],['value','Total']],head=$('trades').tHead.rows[0],body=$('trades').tBodies[0]
  head.replaceChildren();body.replaceChildren()
@@ -571,11 +595,11 @@ function renderSummary(rows,all,people,both){
  // Nothing sold yet is ordinary at the start of a day: offer a wider view, not a reset.
  const change=(name,id,value)=>node(box,'button',t(name),()=>{$(id).value=value;tradesPage=0;renderBook()})
  if(quiet){
-  if(side&&both)change('Achats et ventes','side','')
+  if(side&&both.length)change('Achats et ventes','side','')
   if(period==='day')change('Semaine en cours','period','week')
   if(period)change('Tout l’historique','period','')
-  else if(!both||!side)node(box,'button',t('Réinitialiser les filtres'),()=>$('reset').click())
- }else node(box,'button',t('Réinitialiser les filtres'),()=>$('reset').click())
+  else if(!both.length||!side)node(box,'button',t('Réinitialiser les filtres'),resetAll)
+ }else node(box,'button',t('Réinitialiser les filtres'),resetAll)
 }
 // Balance of the characters: like the stock, it only follows the account and the character.
 function renderCash(people){
@@ -626,7 +650,7 @@ const assetTypes=()=>new Map(Object.entries(book.types).map(([id,[name,cat,categ
 // A stock line as shown. Value is an estimate: CCP average price, never for a blueprint copy.
 function assetLine(r,types,people){
  const i=types.get(r.type),person=people.get(r.character),price=r.copy?null:prices?.[r.type]??null
- return {type:r.type,location:r.location,copy:r.copy,item:i.name,meta:i.metaName||'',cat:i.cat,category:i.category,group:i.groupName,person:person.name,account:person.account,place:book.places[r.location]||'#'+r.location,quantity:r.total,price,value:price==null?null:price*r.total}
+ return {type:r.type,location:r.location,copy:r.copy,item:i.name,meta:i.metaName||'',cat:i.cat,category:i.category,group:i.groupName,person:person.name,account:person.account,place:placeName(r.location),quantity:r.total,price,value:price==null?null:price*r.total}
 }
 function assetNotes(people,basis,date,warning){
  $(basis).textContent=prices?t('Valeur estimée au prix moyen de CCP'):t('Prix CCP indisponibles pour le moment.')
@@ -689,17 +713,16 @@ function renderAssets(){
   const tr=node(body,'tr','');let column=0
   const cell=(value,detail,cls='')=>{const td=node(tr,'td',value);td.className=cls;td.dataset.label=t(columns[column++][1]);if(detail)node(td,'span',detail);return td}
   named(cell(r.item,r.copy&&t('Copie de plan'),'item'),r)
-  cell(r.meta||'—');cell(r.category);cell(r.group);cell(r.person,r.account);cell(r.place,'','place').title='#'+r.location
+  cell(r.meta||'—');cell(r.category);cell(r.group);cell(r.person,r.account);cell(r.place,'','place').title=placeTitle(r.location)
   cell(count(r.quantity),'','num');cell(r.value==null?'—':amount(r.value),'','num').title=r.value==null?'':exact(r.price)+' × '+count(r.quantity)
  }
  $('assetEmpty').hidden=rows.length>0;$('assetEmpty').replaceChildren()
  if(!rows.length){
   const none=['assetCategory','assetGroup','assetMeta','assetPlace'].find(id=>lists[id].length&&!lists[id].some(i=>i.on))
   node($('assetEmpty'),'p',t(none?words[none][2]:base.length?'Aucun résultat avec ces filtres':'Aucun stock enregistré'))
-  if(none||base.length)node($('assetEmpty'),'button',t('Réinitialiser les filtres'),()=>$('assetReset').click())
+  if(none||base.length)node($('assetEmpty'),'button',t('Réinitialiser les filtres'),resetAll)
  }
 }
-$('assetReset').onclick=()=>{resetFilters();draw()}
 $('assetPrev').onclick=()=>{assetPage--;renderAssets()}
 $('assetNext').onclick=()=>{assetPage++;renderAssets()}
 for(const [name,[id]] of Object.entries(screens))$(id).onclick=()=>{location.hash=name}
@@ -715,10 +738,12 @@ $('feesClose').onclick=closeFees
 $('fees').addEventListener('cancel',e=>{e.preventDefault();closeFees()})
 $('feesPrev').onclick=()=>{feesPage--;renderFees()}
 $('feesNext').onclick=()=>{feesPage++;renderFees()}
-$('reset').onclick=()=>{resetFilters();draw()}
 $('prev').onclick=()=>{page--;renderBook()}
 $('next').onclick=()=>{page++;renderBook()}
-$('tradesReset').onclick=$('analysisReset').onclick=()=>$('reset').click()
+function resetAll(){resetFilters();draw()}
+const resets=['reset','tradesReset','assetReset','analysisReset']
+for(const id of resets)$(id).onclick=resetAll
+for(const [id,period] of [['whenDay','day'],['whenAll','']])$(id).onclick=()=>{$('period').value=period;tradesPage=0;renderBook()}
 $('tradesPrev').onclick=()=>{tradesPage--;renderBook()}
 $('tradesNext').onclick=()=>{tradesPage++;renderBook()}
 let typing
@@ -742,6 +767,7 @@ function draw(){
  document.documentElement.lang=lang
  $('lang').value=lang;sessionStorage.lang=lang;try{localStorage.emaLang=lang}catch{}
  document.querySelectorAll('[data-i]').forEach(n=>n.textContent=t(n.dataset.i))
+ const [before,after='']=t('Pour contacter l’administrateur, écrivez à {nom} dans EVE Online.').split('{nom}');$('contact').replaceChildren(before);node($('contact'),'b',administrator).append(copyButton(administrator));$('contact').append(after)
  $('assetFind').placeholder=t('Nom anglais, même incomplet')
  $('login').hidden=!!profile||loading||failed;document.title=$('login').hidden?'EMA Cloud · '+t('Espace joueur'):'EVE Market Aggregator'
  $('retry').hidden=!(failed||profile&&!book&&!busy);$('admin').hidden=!profile?.admin;$('profile').hidden=!profile
@@ -962,7 +988,7 @@ async function exportData(){
  await loadBook()
  const characters=all().map(({id,cid,name,balance,synced})=>({id,cid,name,balance,synced}))
  const file={format:'ema-export-1',date:new Date().toISOString(),accounts:profile.accounts.map(a=>({label:a.label,characters:a.characters.map(c=>c.cid)})),prefs,characters,
-  rows:book.rows.filter(r=>r.mode!=='stock').map(({client,clients,...r})=>({...r,...(client!=null&&whoIs(r,client)?{who:whoIs(r,client)}:{}),...(clients?{clients:clients.map(([n,quantity,guess])=>({who:whoIs(r,n),quantity,estimated:!!guess}))}:{}),item:book.types[r.type]?.[0],place:book.places[r.location]})),fees:book.fees,stock:book.rows.filter(r=>r.mode==='stock').map(r=>({character:r.character,type:r.type,item:book.types[r.type]?.[0],location:r.location,quantity:r.total,...(r.copy?{copy:true}:{})}))}
+  rows:book.rows.filter(r=>r.mode!=='stock').map(({client,clients,...r})=>({...r,...(client!=null&&whoIs(r,client)?{who:whoIs(r,client)}:{}),...(clients?{clients:clients.map(([n,quantity,guess])=>({who:whoIs(r,n),quantity,estimated:!!guess}))}:{}),item:book.types[r.type]?.[0],place:placeName(r.location)})),fees:book.fees,stock:book.rows.filter(r=>r.mode==='stock').map(r=>({character:r.character,type:r.type,item:book.types[r.type]?.[0],location:r.location,quantity:r.total,...(r.copy?{copy:true}:{})}))}
  save('ema-export-'+file.date.slice(0,10)+'.json',JSON.stringify(file))
 }
 $('export').onclick=()=>run(exportData)

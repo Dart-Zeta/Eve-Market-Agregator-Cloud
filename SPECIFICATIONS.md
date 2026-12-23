@@ -161,5 +161,16 @@ Ce lot remplace, dans les lots précédents, la période par défaut de la Synth
 - Analyse, largeur : toute la page, 4 px au moins par pas puis défilement commun aux trois graphiques, 220 px au plus par barre.
 - Sauvegarde PostgreSQL : les repères de page acceptent toutes les clés de profil. Avant ce lot, elle échouait au-delà de 50 profils.
 
+### Lot 7 du 23 décembre 2026
+Ce lot remplace, dans le lot 6, le pas de temps par défaut d’Analyse et les compteurs de la Synthèse.
+- Synthèse : boutons « Aujourd’hui » et « Tout l’historique » à côté du titre. Les compteurs Achats et Ventes ignorent le sens, comme les montants. « Personnages 1 / 12 » : personnages avec une exécution dans la liste, sur ceux choisis. Le personnage connecté ne filtre rien.
+- « Réinitialiser les filtres » est grisé quand l’écran est déjà sur ses choix de départ.
+- Analyse : pas « Jour » par défaut, période « Tout l’historique ».
+- Stock : blocs de 222 px au moins, montant et ISK sur une seule ligne jusqu’à 9 999 999 999 999.
+- Carte : sauts depuis Amarr et Jita dans le détail d’un lieu. Calcul dans la page avec les portails et la sécurité de `map.json`, selon la règle `Safer` de CCP (pénalité 50) : 0,9 pour entrer dans un système de sécurité 0,5 ou plus, e^7,5 au-dessous, le double à 0 ou moins. Contrôlé le 23 décembre 2026 sur 59 trajets de l’API publique de CCP. Les systèmes sous 0,5 traversés sont comptés à part.
+- Structures de joueurs : « Structure de joueur …9314 » au lieu du numéro, complet dans l’info-bulle. Aucune nouvelle autorisation, choix de Patrick. La région vient des ordres du personnage ; le système vient des ordres publics de CCP pour cette région et ce type d’objet (`locate`, `areas` dans le profil), sans envoyer de donnée du joueur. Une recherche sans résultat est refaite le lendemain. Une structure sans ordre du joueur reste inconnue.
+- `format` des ordres augmenté : chaque personnage relit une fois ses ordres au premier import.
+- Bas de page : contact de l’administrateur par son personnage EVE, Dart Ofrez, nom public à la demande de Patrick.
+
 ### Limites
 Les transactions que CCP ne fournit plus restent sans client. Le gain net est un flux de trésorerie : un stock acheté et non vendu compte comme une dépense. Le réglage de l’import automatique ne figure pas dans la sauvegarde : une restauration revient à un import quotidien. Les connexions sont comptées à partir de la mise en ligne de ce menu : les précédentes n’étaient pas enregistrées. Une réinitialisation ne modifie ni les sauvegardes déjà téléchargées ni les anciennes copies Blob. La limitation des requêtes est propre à chaque instance du serveur. Les structures de joueurs gardent leur numéro : leur nom exige un droit CCP supplémentaire. Le journal CCP couvre 30 jours. Après passage à PostgreSQL, un retour à Blob perdrait les nouveautés. Les anciennes copies Blob sont conservées jusqu’à la suppression du compte ou une décision de Patrick. Les traductions n’ont pas été relues par des natifs.

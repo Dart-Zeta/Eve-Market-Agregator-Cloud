@@ -18,7 +18,7 @@ const routes=['wallet','orders','orders/history','wallet/transactions','wallet/j
 export function forgetCharacters(people){
  const at=Date.now()
  for(const c of people){
-  for(const k of ['rows','fees','stock','clients','balance','counts','synced','looks','linked'])delete c[k]
+  for(const k of ['rows','fees','stock','clients','balance','counts','synced','looks','linked','areas'])delete c[k]
   // As above. "erased" also refuses the lines of an import already running.
   c.esi={...(c.esi?.pause?{pause:c.esi.pause}:{}),...Object.fromEntries(routes.map(r=>[r,{at}]))}
   c.erased=at;c.failures=[]
@@ -44,6 +44,7 @@ export function mergeMeta(c,snap){
  c.counts={assets:null,buy:null,sell:null,...c.counts}
  if(accepted.has('assets')&&snap.stock)c.counts.assets=snap.stock.reduce((n,[,,quantity,copies=0])=>n+(quantity>copies)+(copies>0),0)
  if(accepted.has('orders')&&snap.open)Object.assign(c.counts,{buy:snap.open.filter(r=>r.buy).length,sell:snap.open.filter(r=>!r.buy).length})
+ if(snap.areas)c.areas=Object.fromEntries(Object.entries({...c.areas,...snap.areas}).slice(-300))
  c.failures=snap.failures
  c.status=snap.failures.length?'partial':''
  if(!snap.failures.length)c.synced=Math.floor(Date.now()/1000)

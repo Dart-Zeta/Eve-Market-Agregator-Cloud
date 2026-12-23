@@ -30,7 +30,8 @@ const stockMap=(()=>{
   loading=false;renderBook()
  }
  function prepare(d){
-  byId=new Map(d.systems.map(s=>[s.id,s]));d.span=Math.max(...d.systems.map(s=>s.y))
+  byId=new Map(d.systems.map(s=>[s.id,s]));for(const s of d.systems)s.next=[];for(const [a,b] of d.gates){d.systems[a].next.push(d.systems[b]);d.systems[b].next.push(d.systems[a])}
+  d.span=Math.max(...d.systems.map(s=>s.y))
   const groups=new Map(),sums=d.regions.map(name=>({name,x:0,y:0,n:0}))
   for(const s of d.systems){
    const c=colour(s.sec,.9);if(!groups.has(c))groups.set(c,[]);groups.get(c).push(s)
@@ -55,13 +56,28 @@ const stockMap=(()=>{
   }
   ink.putImageData(image,0,0)
  }
+ // Jumps by stargate with the game's safer preference (default penalty 50), as CCP counts them: [jumps, systems below 0.5 on the way].
+ // Entering a safe system costs 0.9, a low security one e^7.5, a null security one twice that.
+ const penalty=Math.exp(7.5),routes=new Map()
+ function route(from,to){
+  if(!routes.has(from)){
+   const cost=s=>s.sec>=.5?.9:s.sec>0?penalty:2*penalty,best=new Map([[byId.get(from),[0,0,0]]]),done=new Set(),wait=new Set(best.keys())
+   while(wait.size){
+    let now=null;for(const s of wait)if(!now||best.get(s)[0]<best.get(now)[0])now=s
+    wait.delete(now);done.add(now);const [paid,jumps,low]=best.get(now)
+    for(const s of now.next)if(!done.has(s)&&paid+cost(s)<(best.get(s)?.[0]??Infinity)-1e-9){best.set(s,[paid+cost(s),jumps+1,low+(s.sec<.5)]);wait.add(s)}
+   }
+   routes.set(from,best)
+  }
+  return routes.get(from).get(to).slice(1)
+ }
  // rows: stock lines of the chosen characters, as in the list.
  function show(rows){
   load()
   if(!map){el('mapSide').replaceChildren();node(el('mapSide'),'p',t(loading?'Chargement de la carte…':'La carte n’a pas pu être chargée. Rechargez la page.'));return}
   const found=new Map()
   for(const r of rows){
-   const system=map.systems[map.stations[r.location]]||byId.get(r.location),key=system?'s'+system.id:'l'+r.location
+   const system=map.systems[map.stations[r.location]]||byId.get(r.location)||byId.get(book.areas?.get(r.location)?.[1]),key=system?'s'+system.id:'l'+r.location
    if(!found.has(key))found.set(key,{key,system,name:system?.name||r.place,value:0,rows:[]})
    const p=found.get(key);p.value+=r.value||0;p.rows.push(r)
   }
@@ -78,6 +94,14 @@ const stockMap=(()=>{
    const title=node(box,'h3',p.name+' ')
    if(p.system)node(title,'b',security(p.system.sec)).style.color=colour(p.system.sec)
    node(box,'p',p.system?p.system.region:t('Position non fournie par CCP ou hors de la carte.'))
+   if(p.system){
+    const list=node(box,'dl','');list.className='jumps';list.title=t('Portails seulement, trajet « plus sûr » du jeu avec ses réglages d’origine. Ponts de saut, trous de ver et systèmes à éviter ne sont pas comptés.')
+    node(list,'dt',t('Sauts depuis (trajet le plus sûr)'))
+    for(const from of [30002187,30000142]){
+     const [jumps,low]=route(from,p.system),line=node(list,'dd',byId.get(from).name+' ');node(line,'b',count(jumps))
+     if(low)node(line,'span',t('dont sous 0,5 de sécurité')+' : '+count(low))
+    }
+   }else for(const place of new Set(p.rows.map(r=>r.location)))node(box,'p',placeTitle(place)).className='code'
    node(box,'strong',money(p.value)+' ISK')
    const spots=Map.groupBy?Map.groupBy(p.rows,r=>r.place):p.rows.reduce((m,r)=>m.set(r.place,[...(m.get(r.place)||[]),r]),new Map())
    for(const [place,rows] of spots){
@@ -211,5 +235,5 @@ const stockMap=(()=>{
  canvas.addEventListener('wheel',e=>{if(!map)return;e.preventDefault();cancelAnimationFrame(flight);zoom(Math.exp(-e.deltaY*.0016),...spot(e))},{passive:false})
  el('mapIn').onclick=()=>zoom(1.7);el('mapOut').onclick=()=>zoom(1/1.7);el('mapAll').onclick=()=>{open=null;side();home()}
  new ResizeObserver(size).observe(frame)
- return {show,clear(){places=lost=shown=[];open=null;el('mapSide').replaceChildren();canvas.title='';ask()},state:()=>({places:places.map(p=>p.key),lost:lost.map(p=>p.key),open,near:scale/fit,spots:shown.map(q=>[q.p.key,q.a,q.b])})}
+ return {jumps:(from,to)=>route(from,byId.get(to)),show,clear(){places=lost=shown=[];open=null;el('mapSide').replaceChildren();canvas.title='';ask()},state:()=>({places:places.map(p=>p.key),lost:lost.map(p=>p.key),open,near:scale/fit,spots:shown.map(q=>[q.p.key,q.a,q.b])})}
 })()

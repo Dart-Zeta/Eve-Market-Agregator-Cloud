@@ -51,3 +51,4 @@ Couleurs identiques sur tout le site : achats en bleu, ventes et crédits en ver
 Stocks valorisés au prix moyen de CCP, choix de Patrick. Le bouton des filtres se nomme « Réinitialiser les filtres » partout.
 Site web en douze langues, arabe écarté pour l’instant. Noms d’objets toujours en anglais. Effacement des données par compte EVE, avec une alerte sur les limites d’historique de CCP.
 Page d’accueil en anglais par défaut, titre fin et de taille modérée, douze langues au choix, service annoncé gratuit. Synthèse ouverte sur les ventes du jour, avec le portefeuille total au-dessus du stock. Aucune fenêtre à l’ajout d’un personnage, sauf s’il a déjà son propre profil. Import désactivable par personnage. Graphiques de l’écran Analyse sur toute la largeur de la page, barres adaptées.
+Analyse par jour à l’ouverture. Structures de joueurs sans nouvelle autorisation CCP. Contact public de l’administrateur : Dart Ofrez, dans EVE Online.

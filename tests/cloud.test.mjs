@@ -360,6 +360,31 @@ test('a character is added only by the session that asked for it',async()=>{
  assert.equal((await dispatch('profile',{},y.token)).accounts.flatMap(k=>k.characters).length,1)
  assert.ok(cid(await dispatch('confirm',{ticket:t.ticket,syncOnly:false},x.token),'Bo'))
 })
+test('player structures: region from the own orders, system from public orders, nothing personal sent',async()=>{
+ fresh();market()
+ const place=1036000009314,other=1036000009315
+ world.routes.orders=()=>reply([order(1,{location_id:place,region_id:10000002}),order(2,{location_id:other,region_id:10000002,type_id:35}),order(9)],{expires:1200})
+ const seen=[];let known=false
+ world.routes['markets/10000002/orders']=({url,options})=>{seen.push([url.search,options.headers?.Authorization]);return url.searchParams.get('type_id')==='34'?url.searchParams.get('page')==='1'?reply([{location_id:60003760,system_id:30000142}],{'x-pages':'2'}):reply([{location_id:place,system_id:30000144}],{'x-pages':'2'}):known?reply([{location_id:other,system_id:30000145}]):reply([])}
+ const {token,...x}=await login(),id=cid(x,'Ana').id;assert.deepEqual(cid(x,'Ana').areas,[])
+ assert.equal((await dispatch('sync',{id},token)).state,'updated')
+ const areas=async()=>Object.fromEntries(cid(await dispatch('profile',{},token),'Ana').areas.map(([p,...a])=>[p,a]))
+ assert.deepEqual(await areas(),{[place]:[10000002,30000144],[other]:[10000002,0]})
+ assert.equal(seen.length,3);assert(seen.every(([q,auth])=>!auth&&/^\?order_type=all&type_id=\d+&page=\d$/.test(q)))
+ // Not found: asked again the next day only. Found: never again.
+ await later(3600000,()=>dispatch('sync',{id},token));assert.equal(seen.length,3)
+ const now=Date.now;try{Date.now=()=>now()+90000000;const again=(await login()).token;known=true;await dispatch('sync',{id},again);assert.equal(seen.length,4)
+  assert.deepEqual(cid(await dispatch('profile',{},again),'Ana').areas.find(a=>a[0]===other),[other,10000002,30000145])
+  // A failure of CCP never fails the import.
+  world.routes.orders=()=>reply([order(1,{location_id:place+5,region_id:10000043})],{expires:1200});world.routes['markets/10000043/orders']=()=>{throw Error('down')}
+ }finally{Date.now=now}
+ try{Date.now=()=>now()+180000000;const last=(await login()).token;assert.equal((await dispatch('sync',{id},last)).state,'updated')
+  assert.deepEqual(cid(await dispatch('profile',{},last),'Ana').areas.find(a=>a[0]===place+5),[place+5,10000043,0])
+  const account=(await dispatch('profile',{},last)).accounts[0].id;await dispatch('erase',{account,confirm:true},last);assert.deepEqual(cid(await dispatch('profile',{},last),'Ana').areas,[])
+  // Its visits are in the future: the next tests must not meet this profile.
+  await dispatch('delete',{confirm:true},last)
+ }finally{Date.now=now}
+})
 test('languages added later leave a readable profile to an earlier version',async()=>{
  fresh()
  const x=await login();for(const lang of ['is','nl','ko','ja'])assert.equal((await dispatch('language',{lang},x.token)).lang,lang)

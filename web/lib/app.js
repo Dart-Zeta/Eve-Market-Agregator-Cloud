@@ -3,7 +3,7 @@ import {store} from './store.js'
 import {resealPage} from './blobstore.js'
 import {id,hash,requireOk,fail,chars,seal,open} from './util.js'
 import {login,scopes,exchange,revoke} from './sso.js'
-import {download,due,pauseOf,resolve,whois,averages} from './esi.js'
+import {download,due,pauseOf,resolve,whois,averages,locate} from './esi.js'
 import {plan,shown,readAuto,saveAuto,maxDays,again} from './auto.js'
 const session=28800000,pageSize=12000,feePage=10000,clientPage=20000
 const label=x=>{requireOk(typeof x==='string'&&x.trim()&&x.trim().length<=40);return x.trim()}
@@ -12,7 +12,7 @@ const recent=['is','nl','ko','ja'],language=x=>{requireOk(['en','fr','it','de','
 const speak=(d,x)=>{delete d.tongue;d.lang=x;if(recent.includes(x)){d.lang='en';d.tongue=x};return d}
 const same=(a,b)=>a.cid===b.cid&&a.owner===b.owner
 function profile(d,current){
- return {lang:d.tongue||d.lang,prefs:d.prefs||{},admin:admins.has(chars(d).find(c=>c.id===current)?.cid),accounts:d.accounts.map(a=>({id:a.id,label:a.label,characters:a.characters.map(({id,cid,name,balance,counts,synced,failures,status,esi,looks,off})=>({id,cid,name,balance,counts,synced,failures,status,off:!!off,fresh:looks?.[0]||0,stocked:esi?.assets?.v?esi.assets.at:null,ordered:esi?.orders?.expires?[esi.orders.at,esi.orders.expires]:null,current:id===current}))}))}
+ return {lang:d.tongue||d.lang,prefs:d.prefs||{},admin:admins.has(chars(d).find(c=>c.id===current)?.cid),accounts:d.accounts.map(a=>({id:a.id,label:a.label,characters:a.characters.map(({id,cid,name,balance,counts,synced,failures,status,esi,looks,off,areas})=>({id,cid,name,balance,counts,synced,failures,status,off:!!off,areas:Object.entries(areas||{}).map(([place,[region,system]])=>[Number(place),region,system]),fresh:looks?.[0]||0,stocked:esi?.assets?.v?esi.assets.at:null,ordered:esi?.orders?.expires?[esi.orders.at,esi.orders.expires]:null,current:id===current}))}))}
 }
 // Add the character to the profile. Pure, so it can run again after a conflict.
 function attach(d,info){
@@ -59,6 +59,7 @@ export async function syncCharacter(uid,cid,guard=()=>{},manual=false){
  }
  const snap={...await download(c,auth.access),manual}
  if(snap.failures.length){console.warn('EMA partial',snap.failures.join(','));for(const f of snap.failures)await store.event(f)}
+ if(snap.seen){snap.areas=await locate(snap.seen,c.areas);delete snap.seen}
  const unnamed=await store.unnamed(uid,cid,snap.trades||[])
  // Without an answer the import continues: the client is kept and its name is asked again next time.
  if(unnamed.length)snap.people=await whois(unnamed)
