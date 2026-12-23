@@ -1,20 +1,24 @@
-<!doctype html><html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>EMA Cloud</title>
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>EMA Cloud</title>
 <meta name="referrer" content="no-referrer"><link rel="stylesheet" href="/app.css">
 <body class="connected"><header><strong>EMA <small>CLOUD</small></strong><label><span data-i="Langue"></span><select id="lang"></select></label></header>
-<main><aside><small>EVE Market Aggregator</small><h1 data-i="Espace joueur"></h1>
-<p data-i="Chaque personnage lié donne accès à tout le profil. Autorisez uniquement vos propres personnages chez CCP."></p>
-<small data-i="Lecture seule"></small>
-<p><span data-i="Stocks"></span> · <span data-i="Achats"></span> · <span data-i="Ventes"></span> · <span data-i="Portefeuille"></span></p></aside>
+<main><aside id="welcome"><h1>EVE Market Aggregator</h1>
+<p class="lead" data-i="Tous vos comptes et personnages EVE Online au même endroit. Suivez vos ordres, vos échanges, vos frais et vos stocks sans changer de personnage."></p>
+<ul id="points"><li><h2 data-i="Vos comptes consolidés"></h2><p data-i="Reliez les personnages de tous vos comptes EVE. EMA additionne leurs résultats, et vous pouvez toujours regarder un seul compte ou personnage."></p></li>
+<li><h2 data-i="Une vue globale"></h2><p data-i="Ordres en cours, ventes, achats, gain net, portefeuilles et stocks : tous les personnages sur les mêmes écrans."></p></li>
+<li><h2 data-i="Un suivi consolidé dans le temps"></h2><p data-i="Suivez l’évolution de tous vos comptes par jour, semaine, mois ou année."></p></li></ul></aside>
 <section>
 <div id="statusBox"><p role="status" id="status"></p><button class="secondary" id="statusClose" data-i="Fermer"></button></div>
 <button id="retry" data-i="Réessayer" hidden></button>
-<div id="login" hidden><h2 data-i="Comptes EVE"></h2><button id="sso" data-i="Connexion avec EVE Online"></button><p><a href="/demo.html" data-i="Exemple"></a></p></div>
+<div id="login" hidden><h2 data-i="Connexion"></h2><p data-i="Utilisez l’un de vos personnages EVE Online."></p><button id="sso" data-i="Connexion avec EVE Online"></button>
+<p class="safe"><b data-i="Accès en lecture seule"></b><span data-i="Vous vous connectez sur la page officielle de CCP. EMA ne voit jamais votre mot de passe et ne peut rien modifier dans le jeu."></span></p>
+<p class="own" data-i="Chaque personnage lié donne accès à tout le profil. Autorisez uniquement vos propres personnages chez CCP."></p><p><a href="/demo.html" data-i="Voir un exemple avec des données fictives"></a></p></div>
 <div id="profile" class="shell" hidden>
 <nav class="menu" id="menu">
 <button id="goSummary" data-i="Synthèse"></button>
 <div role="group" aria-labelledby="menuOrders"><span id="menuOrders" data-i="Ordres"></span>
 <button id="goOpen" data-i="Ordres en cours"></button>
-<button id="goAll" data-i="Tous les ordres"></button></div>
+<button id="goAll" data-i="Tous les ordres"></button>
+<button id="goAnalysis" data-i="Analyse"></button></div>
 <div role="group" aria-labelledby="menuStock"><span id="menuStock" data-i="Stock"></span>
 <button id="goStock" data-i="Liste"></button>
 <button id="goMap" data-i="Carte"></button></div>
@@ -27,7 +31,7 @@
 <div class="field" id="blocksField" hidden><button type="button" class="choice" id="blocks" aria-expanded="false"></button><div class="panel" id="blocksPanel" role="group" aria-labelledby="blocks" hidden></div></div></div>
 <div class="row"><button id="sync" data-i="Import des données"></button><button class="secondary" id="logout" data-i="Se déconnecter"></button></div></div>
 <p id="said" role="status"></p>
-<div id="jobs" hidden><div class="row"><b id="jobsTitle" aria-live="polite"></b><button class="secondary" id="jobsClose" data-i="Fermer"></button></div><progress id="jobsBar" aria-labelledby="jobsTitle"></progress><ul id="jobsList"></ul><p id="jobsHint" data-i="Gardez cette page ouverte jusqu’à la fin. Vous pouvez changer d’écran dans EMA."></p></div>
+<div id="jobs" hidden><div class="row"><b id="jobsTitle" aria-live="polite"></b><button class="secondary" id="jobsMore" hidden></button><button class="secondary" id="jobsClose" data-i="Fermer"></button></div><progress id="jobsBar" aria-labelledby="jobsTitle"></progress><ul id="jobsList"></ul><p id="jobsHint" data-i="Gardez cette page ouverte jusqu’à la fin. Vous pouvez changer d’écran dans EMA."></p></div>
 <div id="book">
  <div id="totals"></div>
  <div id="counters" aria-live="polite"></div>
@@ -44,9 +48,10 @@
    <option value="cancelled" data-i="Annulé"></option><option value="expired" data-i="Expiré"></option><option value="unknown" data-i="Clôturé, issue inconnue"></option>
   </select></label>
   <div class="field"><span data-i="Catégorie" id="categoryName"></span><button type="button" class="choice" id="category" aria-expanded="false" aria-labelledby="categoryName category"></button><div class="panel" id="categoryPanel" role="group" aria-labelledby="categoryName" hidden></div></div>
-  <div class="field"><span data-i="Nom de l’objet" id="itemTypeName"></span><button type="button" class="choice" id="itemType" aria-expanded="false" aria-labelledby="itemTypeName itemType"></button><div class="panel" id="itemTypePanel" role="group" aria-labelledby="itemTypeName" hidden></div></div>
+  <div class="field" id="metaField"><span data-i="Méta-groupe" id="metaName"></span><button type="button" class="choice" id="meta" aria-expanded="false" aria-labelledby="metaName meta"></button><div class="panel" id="metaPanel" role="group" aria-labelledby="metaName" hidden></div></div>
+  <div class="field" id="itemTypeField"><span data-i="Nom de l’objet" id="itemTypeName"></span><button type="button" class="choice" id="itemType" aria-expanded="false" aria-labelledby="itemTypeName itemType"></button><div class="panel" id="itemTypePanel" role="group" aria-labelledby="itemTypeName" hidden></div></div>
   <div class="field"><span data-i="Hub" id="placeName"></span><button type="button" class="choice" id="place" aria-expanded="false" aria-labelledby="placeName place"></button><div class="panel" id="placePanel" role="group" aria-labelledby="placeName" hidden></div></div>
-  <label><span data-i="Rechercher"></span><input id="find" type="search" autocomplete="off"></label>
+  <label id="findField"><span data-i="Rechercher"></span><input id="find" type="search" autocomplete="off"></label>
  </div>
  <p id="orderWarning" class="warning" role="status" hidden></p>
  <div id="ordersPart">
@@ -68,7 +73,20 @@
   <div class="part" id="tradesPart"><div class="row title"><h3 data-i="Dernières exécutions"></h3><p id="tradesDate"></p><button class="secondary" id="tradesReset" data-i="Réinitialiser les filtres"></button></div>
    <div class="gridWrap" tabindex="0"><table id="trades"><thead><tr></tr></thead><tbody></tbody></table><div id="tradesEmpty" class="empty" hidden></div></div>
    <div class="row pager" id="tradesPager"><button class="secondary" id="tradesPrev" data-i="Précédent"></button><span id="tradesNo"></span><button class="secondary" id="tradesNext" data-i="Suivant"></button><label><span data-i="Lignes par page"></span><select id="tradesPerPage"><option>10</option><option>50</option><option>100</option></select></label></div></div>
-  <div class="part"><div class="row title"><h3 data-i="Valeur du stock par catégorie"></h3><span>ISK</span></div><div id="bars"></div></div>
+  <div class="parts"><div class="part"><div class="row title"><h3 data-i="Portefeuille total"></h3><span>ISK</span></div><div id="cash"></div></div>
+  <div class="part"><div class="row title"><h3 data-i="Valeur du stock par catégorie"></h3><span>ISK</span></div><div id="bars"></div></div></div>
+ </div>
+ <div id="analysis" hidden>
+  <div class="row tune"><label><span data-i="Afficher par"></span><select id="step"><option value="day" data-i="Jour"></option><option value="week" data-i="Semaine" selected></option><option value="month" data-i="Mois"></option><option value="year" data-i="Année"></option></select></label>
+   <label><span data-i="Répartir par"></span><select id="split"><option value="side" data-i="Type d’ordre"></option><option value="place" data-i="Localisation"></option><option value="category" data-i="Catégorie"></option><option value="meta" data-i="Méta-groupe"></option></select></label>
+   <button class="secondary" id="figuresShow" aria-expanded="false" aria-controls="figures"></button><button class="secondary" id="analysisReset" data-i="Réinitialiser les filtres"></button></div>
+  <div id="chartEmpty" class="empty" hidden></div>
+  <div id="charts"><div id="chartKey"></div><p id="chartNote" class="warning" hidden></p>
+   <div class="part"><div class="row title"><h3 id="title1" data-i="Nombre d’exécutions"></h3><p data-i="Transactions réellement exécutées"></p></div><div class="plot" id="chart1"></div></div>
+   <div class="part"><div class="row title"><h3 id="title2"></h3><p id="about2"></p></div><div class="plot" id="chart2"></div></div>
+   <div class="part"><div class="row title"><h3 id="title3"></h3><p id="about3"></p></div><div class="plot" id="chart3"></div></div>
+   <div id="figures" class="gridWrap" tabindex="0" hidden><table id="figureRows"><thead><tr></tr></thead><tbody></tbody></table></div></div>
+  <div id="chartTip" role="status" hidden></div>
  </div>
 </div>
 
@@ -78,7 +96,7 @@
   <div class="field"><span data-i="Catégorie" id="assetCategoryName"></span><button type="button" class="choice" id="assetCategory" aria-expanded="false" aria-labelledby="assetCategoryName assetCategory"></button><div class="panel" id="assetCategoryPanel" role="group" aria-labelledby="assetCategoryName" hidden></div></div>
   <div class="field"><span data-i="Type d’objet" id="assetGroupName"></span><button type="button" class="choice" id="assetGroup" aria-expanded="false" aria-labelledby="assetGroupName assetGroup"></button><div class="panel" id="assetGroupPanel" role="group" aria-labelledby="assetGroupName" hidden></div></div>
   <div class="field"><span data-i="Méta-groupe" id="assetMetaName"></span><button type="button" class="choice" id="assetMeta" aria-expanded="false" aria-labelledby="assetMetaName assetMeta"></button><div class="panel" id="assetMetaPanel" role="group" aria-labelledby="assetMetaName" hidden></div></div>
-  <div class="field"><span data-i="Nom de l’objet" id="assetNameName"></span><button type="button" class="choice" id="assetName" aria-expanded="false" aria-labelledby="assetNameName assetName"></button><div class="panel" id="assetNamePanel" role="group" aria-labelledby="assetNameName" hidden></div></div>
+  <label><span data-i="Nom de l’objet"></span><input id="assetFind" type="search" autocomplete="off" spellcheck="false"></label>
   <div class="field"><span data-i="Hub" id="assetPlaceName"></span><button type="button" class="choice" id="assetPlace" aria-expanded="false" aria-labelledby="assetPlaceName assetPlace"></button><div class="panel" id="assetPlacePanel" role="group" aria-labelledby="assetPlaceName" hidden></div></div>
  </div>
  <div class="row sub"><div class="notes"><p id="assetBasis"></p><p id="assetDate"></p></div><button class="secondary" id="assetReset" data-i="Réinitialiser les filtres"></button></div>
@@ -97,16 +115,17 @@
 </div>
 
 <div id="management" hidden>
-<div class="row" id="walletRow"><p id="wallet"></p><button class="secondary" id="add" data-i="Ajouter un compte EVE"></button></div>
+<div class="row" id="walletRow"><p data-i="Chaque personnage lié donne accès à tout le profil. Autorisez uniquement vos propres personnages chez CCP."></p><button class="secondary" id="add" data-i="Ajouter un compte EVE"></button></div>
 <div id="list" class="gridWrap"><table id="people"><thead><tr></tr></thead><tbody></tbody></table></div>
+<p id="offNote" hidden></p>
 <div class="row" id="data"><h3 data-i="Mes données"></h3><div class="row">
 <button class="secondary" id="export" data-i="Exporter mes données"></button><button class="secondary" id="restore" data-i="Restaurer un export"></button><input id="restoreFile" type="file" accept=".json,application/json" hidden>
 <button class="secondary" id="logoutAll" data-i="Déconnecter tous les appareils"></button><button class="danger" id="remove" data-i="Supprimer mon compte"></button></div></div>
 </div>
 </div>
 </div></section></main>
-<footer><button class="link" id="privacy" data-i="Confidentialité"></button>
-<p lang="en">EVE Online and the EVE logo are the registered trademarks of CCP hf. All rights are reserved worldwide. EMA Cloud is an independent project. CCP hf. does not endorse it, is not affiliated with it and is not responsible for its content or functioning.</p></footer>
+<footer><p class="free" data-i="EMA Cloud est un service gratuit : aucun abonnement, aucun paiement et aucune option payante."></p><button class="link" id="privacy" data-i="Confidentialité"></button>
+<p lang="en">© CCP hf. EVE Online and the EVE logo are the registered trademarks of CCP hf. All rights are reserved worldwide. EMA Cloud is an independent project. CCP hf. does not endorse it, is not affiliated with it and is not responsible for its content or functioning.</p></footer>
 <dialog id="dialog"><form method="dialog"><p id="dialogText"></p><input id="dialogInput" maxlength="40" autocomplete="off" aria-labelledby="dialogText"><div class="row"><button id="dialogCancel" class="secondary" value="" formnovalidate></button><button id="dialogOk" value="ok"></button></div></form></dialog>
 <dialog id="erase" aria-labelledby="eraseTitle"><form method="dialog"><h2 id="eraseTitle"></h2><p id="eraseWhat"></p>
 <div class="alert"><b data-i="Une partie de l’historique risque d’être perdue définitivement."></b><p data-i="CCP ne redonne que les 90 derniers jours d’ordres terminés, les 30 derniers jours de frais et environ 30 jours de transactions. Tout ce qui est plus ancien ne pourra pas être réimporté."></p></div>
@@ -115,8 +134,8 @@
 <div class="row"><button type="button" id="eraseExport" class="secondary" data-i="Exporter mes données d’abord"></button><button class="secondary" value="" data-i="Annuler"></button><button id="eraseOk" class="danger" value="ok" data-i="Effacer les données"></button></div></form></dialog>
 <dialog id="fees" aria-labelledby="feesTitle"><div class="row head"><h2 id="feesTitle" data-i="Frais et taxes de marché"></h2><button class="secondary" id="feesClose" data-i="Fermer"></button></div>
 <p id="feesScope"></p>
-<div class="gridWrap"><table id="feeTypes"><thead><tr></tr></thead><tbody></tbody></table></div>
-<div class="gridWrap" tabindex="0"><table id="feeRows"><thead><tr></tr></thead><tbody></tbody></table></div>
+<div class="feesBody" tabindex="0"><div class="gridWrap"><table id="feeTypes"><thead><tr></tr></thead><tbody></tbody></table></div>
+<div class="gridWrap"><table id="feeRows"><thead><tr></tr></thead><tbody></tbody></table></div></div>
 <div class="row pager" id="feesPager"><button class="secondary" id="feesPrev" data-i="Précédent"></button><span id="feesNo"></span><button class="secondary" id="feesNext" data-i="Suivant"></button><label><span data-i="Lignes par page"></span><select id="feesPerPage"><option>10</option><option>50</option><option>100</option></select></label></div></dialog>
 <noscript>JavaScript is required.</noscript>
-<script src="/texts.js"></script><script src="/map.js"></script><script src="/app.js"></script></html>
+<script src="/texts.js"></script><script src="/map.js"></script><script src="/charts.js"></script><script src="/app.js"></script></html>

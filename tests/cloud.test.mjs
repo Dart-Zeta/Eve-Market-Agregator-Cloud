@@ -328,6 +328,38 @@ test('a player erases the data of one account',async()=>{
  // An own export brings lines back.
  assert.equal((await dispatch('restore',{id:third,rows:[{mode:'trades',ref:'1',date:'2025-01-01T00:00:00Z',buy:true,type:34,location:60003760,total:5,left:0,price:1}]},token)).restored,1)
 })
+test('import switch of a character: default on, daily run, erase, other session',async()=>{
+ fresh();market()
+ const mark='S'+randomBytes(4).toString('hex'),x=await login(),token=x.token,other=(await add(token,'b',mark)).result,a=cid(x,'Ana').id,b=cid(other,'Bo').id
+ const off=async()=>Object.fromEntries((await dispatch('profile',{},token)).accounts.flatMap(k=>k.characters).map(c=>[c.name,c.off]))
+ assert.deepEqual(await off(),{Ana:false,Bo:false})
+ for(const bad of [{id:b},{id:b,on:1},{id:b,on:'false'},{id:999,on:false}])await assert.rejects(dispatch('auto-character',bad,token))
+ await assert.rejects(dispatch('auto-character',{id:b,on:false},''))
+ // Another player holds no right on this character.
+ const y=await login('d');await assert.rejects(dispatch('auto-character',{id:b,on:false},y.token))
+ assert.equal(cid(await dispatch('auto-character',{id:b,on:false},token),'Bo').off,true);assert.deepEqual(await off(),{Ana:false,Bo:true})
+ // The automatic import leaves it alone, the other character is read.
+ let n=world.calls.length;await forgetRun();await daily()
+ assert.equal(world.calls.slice(n).filter(c=>c.cid===90000002).length,0);assert(world.calls.slice(n).some(c=>c.cid===90000001))
+ // Asked by name, it is read, and stays off.
+ assert.equal((await dispatch('sync',{id:b},token)).state,'updated');assert.deepEqual(await off(),{Ana:false,Bo:true})
+ const account=other.accounts.find(k=>k.characters.some(c=>c.id===b)).id
+ await dispatch('erase',{account,confirm:true},token);assert.deepEqual(await off(),{Ana:false,Bo:true})
+ assert.equal(cid(await dispatch('auto-character',{id:b,on:true},token),'Bo').off,false)
+ n=world.calls.length;await forgetRun();await daily();assert(world.calls.slice(n).some(c=>c.cid===90000002))
+ // Removed then added again: on.
+ await dispatch('auto-character',{id:b,on:false},token);await dispatch('unlink',{id:b,confirm:true},token)
+ await add(token,'b',mark);assert.deepEqual(await off(),{Ana:false,Bo:false})
+})
+test('a character is added only by the session that asked for it',async()=>{
+ fresh()
+ const x=await login(),y=await login('d'),s=await dispatch('start',{lang:'fr',label:'Second'},x.token)
+ await assert.rejects(dispatch('finish',{code:'b',state:s.state,nonce:s.nonce},y.token))
+ const s2=await dispatch('start',{lang:'fr',label:'Second'},x.token),t=await dispatch('finish',{code:'b',state:s2.state,nonce:s2.nonce},x.token)
+ await assert.rejects(dispatch('confirm',{ticket:t.ticket,syncOnly:false},y.token));await assert.rejects(dispatch('confirm',{ticket:t.ticket,syncOnly:false},''))
+ assert.equal((await dispatch('profile',{},y.token)).accounts.flatMap(k=>k.characters).length,1)
+ assert.ok(cid(await dispatch('confirm',{ticket:t.ticket,syncOnly:false},x.token),'Bo'))
+})
 test('languages added later leave a readable profile to an earlier version',async()=>{
  fresh()
  const x=await login();for(const lang of ['is','nl','ko','ja'])assert.equal((await dispatch('language',{lang},x.token)).lang,lang)
@@ -587,6 +619,9 @@ if(isPg)test('automatic import: switch, interval, report and retry',async()=>{
   // Lack of time: the rest is read the next day.
   await at(9);await daily(-1);assert.equal((await report()).Ana,'left')
   await at(10);await daily();assert.equal((await report()).Ana,'updated')
+  // Turned off by the player: said in the report, not a failure, so not asked again the next day.
+  await at(20);await dispatch('auto-character',{id:cid(x,'Ana').id,on:false},x.token);const m=world.calls.length
+  assert((await daily()).off>=1);assert.equal((await report()).Ana,'off');assert(world.calls.slice(m).every(c=>c.cid!==90000001))
  }finally{Date.now=real;await forgetRun();await store.saveSetting('auto',{})}
 })
 test('request limits',()=>{
@@ -662,6 +697,8 @@ if(!isPg){
  test('the backup holds the database and can be restored to the first storage',async()=>{
   fresh();market()
   const {blobStore}=await import('../web/lib/blobstore.js')
+  // More than one page of profiles, with letters, - and _ in the page marks.
+  for(let n=0;n<51;n++)await store.update('p'+randomBytes(8).toString('hex'),()=>{},{lang:'fr',sessions:{},next:1,accounts:[]})
   // A profile that only exists in the previous storage must be in the backup too.
   const c={id:2,cid:90000004,owner:world.owner.d,name:'Di',refresh:'d.secret'},uid='m'+randomBytes(8).toString('hex')
   await blobStore.claim(c,uid);await blobStore.update(uid,()=>{},{lang:'fr',sessions:{},next:3,accounts:[{id:1,label:'Di',characters:[c]}]})

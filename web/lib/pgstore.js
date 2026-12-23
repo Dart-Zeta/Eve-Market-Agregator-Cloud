@@ -301,7 +301,7 @@ export function pgStore(connectionString){
   // Same file format as the Blob store, so one tool checks and restores both.
   // Steps: profiles (p), character links (i), then files never copied here (b).
   async backup(cursor){
-   const [,step,at]=/^([pib]):([0-9a-f]*)$/.exec(cursor||'p:')||[];requireOk(step)
+   const [,step,at]=/^([pib]):([A-Za-z0-9_-]*)$/.exec(cursor||'p:')||[];requireOk(step)
    if(step==='p')return tx(async q=>{
     const items=[];let last=at,size=0,unreadable=0
     while(size<1500000&&items.length<50){

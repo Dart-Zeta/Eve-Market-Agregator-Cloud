@@ -317,7 +317,6 @@ Calculé au prix de l’ordre|Reiknað á verði pöntunar|Berekend tegen de ord
 La période porte sur la date de l’ordre.|Tímabilið á við dagsetningu pöntunar.|De periode geldt voor de orderdatum.|기간은 주문일 기준입니다.|期間は注文日が基準です。
 Ordres lus chez CCP|Pantanir sóttar frá CCP|Orders gelezen bij CCP|CCP에서 읽은 주문|CCP から読み取った注文
 Prochaine actualisation CCP|Næsta uppfærsla CCP|Volgende CCP-verversing|다음 CCP 갱신|CCP の次回更新
-ordres pas encore actualisés par CCP, prochaine lecture à|CCP hefur ekki uppfært pantanir enn, næsti lestur kl.|orders nog niet ververst door CCP, volgende lezing om|CCP가 아직 주문을 갱신하지 않음, 다음 읽기|CCP が注文をまだ更新していません。次回の読み取り
 personnage|persóna|personage|캐릭터|キャラクター
 personnages|persónur|personages|캐릭터|キャラクター
 connecté|innskráð|aangemeld|로그인됨|ログイン中
@@ -334,3 +333,61 @@ J’ai compris que cette perte peut être définitive.|Ég skil að þetta tap g
 Exporter mes données d’abord|Flytja gögnin mín út fyrst|Eerst mijn gegevens exporteren|먼저 내 데이터 내보내기|先に自分のデータをエクスポート
 Données effacées.|Gögnum eytt.|Gegevens gewist.|데이터를 지웠습니다.|データを消去しました。
 Vous pouvez aussi effacer les données d’un seul compte EVE. Une sauvegarde faite auparavant par l’administrateur les contient encore.|Þú getur líka eytt gögnum eins EVE-reiknings. Öryggisafrit sem stjórnandinn tók áður inniheldur þau enn.|U kunt ook de gegevens van één EVE-account wissen. Een eerder door de beheerder gemaakte back-up bevat ze nog.|EVE 계정 하나의 데이터만 지울 수도 있습니다. 관리자가 이전에 만든 백업에는 아직 남아 있습니다.|EVE アカウント 1 つ分のデータだけを消去することもできます。管理者が以前に作成したバックアップには残っています。
+Tous vos comptes et personnages EVE Online au même endroit. Suivez vos ordres, vos échanges, vos frais et vos stocks sans changer de personnage.|Allir EVE Online reikningarnir þínir og persónur á einum stað. Fylgstu með pöntunum, viðskiptum, gjöldum og birgðum án þess að skipta um persónu.|Al je EVE Online-accounts en personages op één plek. Volg je orders, transacties, kosten en voorraad zonder van personage te wisselen.|모든 EVE Online 계정과 캐릭터를 한곳에서. 캐릭터를 바꾸지 않고 주문, 거래, 수수료, 재고를 확인하세요.|EVE Online のすべてのアカウントとキャラクターを一か所に。キャラクターを切り替えずに、注文、取引、手数料、在庫を確認できます。
+Vos comptes consolidés|Reikningarnir þínir sameinaðir|Je accounts samengevoegd|계정 통합|アカウントを統合
+Reliez les personnages de tous vos comptes EVE. EMA additionne leurs résultats, et vous pouvez toujours regarder un seul compte ou personnage.|Tengdu persónur af öllum EVE reikningunum þínum. EMA leggur saman niðurstöður þeirra og þú getur áfram skoðað einn reikning eða eina persónu.|Koppel de personages van al je EVE-accounts. EMA telt hun resultaten op en je kunt nog steeds één account of personage bekijken.|모든 EVE 계정의 캐릭터를 연결하세요. EMA가 결과를 합산하며, 계정이나 캐릭터 하나만 볼 수도 있습니다.|すべての EVE アカウントのキャラクターを連携できます。EMA が結果を合計し、アカウントやキャラクターごとの表示もできます。
+Une vue globale|Ein heildarsýn|Eén totaaloverzicht|전체를 한눈에|全体を一目で
+Ordres en cours, ventes, achats, gain net, portefeuilles et stocks : tous les personnages sur les mêmes écrans.|Opnar pantanir, sala, kaup, hreinn hagnaður, veski og birgðir: allar persónur á sömu skjám.|Openstaande orders, verkopen, aankopen, nettowinst, portefeuilles en voorraad: alle personages op dezelfde schermen.|진행 중인 주문, 판매, 구매, 순이익, 지갑, 재고: 모든 캐릭터를 같은 화면에서 봅니다.|進行中の注文、売却、購入、純利益、ウォレット、在庫。すべてのキャラクターを同じ画面で確認できます。
+Un suivi consolidé dans le temps|Sameinuð þróun yfir tíma|Samengevoegd verloop in de tijd|기간별 통합 추적|推移をまとめて追跡
+Suivez l’évolution de tous vos comptes par jour, semaine, mois ou année.|Fylgstu með þróun allra reikninganna þinna eftir degi, viku, mánuði eða ári.|Volg de ontwikkeling van al je accounts per dag, week, maand of jaar.|모든 계정의 변화를 일, 주, 월, 연 단위로 확인하세요.|すべてのアカウントの推移を、日、週、月、年単位で確認できます。
+Connexion|Innskráning|Inloggen|로그인|ログイン
+Utilisez l’un de vos personnages EVE Online.|Notaðu hvaða EVE Online persónu sem þú átt.|Gebruik een van je EVE Online-personages.|보유한 EVE Online 캐릭터 중 하나를 사용하세요.|お持ちの EVE Online キャラクターのいずれかを使用してください。
+Accès en lecture seule|Aðeins lesaðgangur|Alleen-lezen toegang|읽기 전용 접근|読み取り専用アクセス
+Vous vous connectez sur la page officielle de CCP. EMA ne voit jamais votre mot de passe et ne peut rien modifier dans le jeu.|Þú skráir þig inn á opinberri síðu CCP. EMA sér aldrei lykilorðið þitt og getur engu breytt í leiknum.|Je logt in op de officiële pagina van CCP. EMA ziet je wachtwoord nooit en kan niets wijzigen in het spel.|CCP 공식 페이지에서 로그인합니다. EMA는 비밀번호를 볼 수 없으며 게임 내 어떤 것도 변경할 수 없습니다.|ログインは CCP の公式ページで行います。EMA がパスワードを見ることはなく、ゲーム内の内容を変更することもできません。
+Voir un exemple avec des données fictives|Sjá dæmi með tilbúnum gögnum|Bekijk een voorbeeld met fictieve gegevens|가상 데이터 예시 보기|架空データの例を見る
+EMA Cloud est un service gratuit : aucun abonnement, aucun paiement et aucune option payante.|EMA Cloud er ókeypis þjónusta: engin áskrift, engin greiðsla og engir greiddir eiginleikar.|EMA Cloud is een gratis dienst: geen abonnement, geen betaling en geen betaalde functies.|EMA Cloud는 무료 서비스입니다. 구독, 결제, 유료 기능이 없습니다.|EMA Cloud は無料サービスです。定期購読、支払い、有料機能はありません。
+Afficher par|Sýna eftir|Tonen per|표시 단위|表示単位
+Répartir par|Skipta eftir|Uitsplitsen naar|구분 기준|内訳
+Analyse|Greining|Analyse|분석|分析
+Jour|Dagur|Dag|일|日
+Semaine|Vika|Week|주|週
+Mois|Mánuður|Maand|월|月
+Année|Ár|Jaar|연도|年
+Localisation|Staðsetning|Locatie|위치|場所
+Type d’ordre|Tegund pöntunar|Ordertype|주문 유형|注文の種類
+Import|Innflutningur|Import|가져오기|インポート
+Import désactivé|Slökkt á innflutningi|Import uitgeschakeld|가져오기 꺼짐|インポート無効
+Import désactivé par le joueur|Leikmaður slökkti á innflutningi|Import uitgeschakeld door de speler|플레이어가 가져오기를 끔|プレイヤーがインポートを無効化
+Import automatique et « Import des données »|Sjálfvirkur innflutningur og „Flytja inn gögn“|Automatische import en ‘Gegevens importeren’|자동 가져오기 및 ‘데이터 가져오기’|自動インポートと「データをインポート」
+L’import est désactivé pour tous vos personnages. Réactivez-le dans « Comptes EVE ».|Slökkt er á innflutningi fyrir allar persónurnar þínar. Kveiktu aftur á honum í „EVE-reikningar“.|De import is voor al je personages uitgeschakeld. Schakel deze weer in bij ‘EVE-accounts’.|모든 캐릭터의 가져오기가 꺼져 있습니다. ‘EVE 계정’에서 다시 켜세요.|すべてのキャラクターのインポートが無効です。「EVE アカウント」で有効にしてください。
+Import désactivé : les données déjà enregistrées restent affichées. Après environ 30 jours de pause, il manquera une partie de l’historique, car CCP ne redonne pas les données plus anciennes.|Slökkt á innflutningi: gögn sem þegar eru vistuð sjást áfram. Eftir um 30 daga hlé vantar hluta sögunnar því CCP veitir ekki eldri gögn aftur.|Import uitgeschakeld: al opgeslagen gegevens blijven zichtbaar. Na ongeveer 30 dagen pauze ontbreekt een deel van de geschiedenis, omdat CCP oudere gegevens niet opnieuw levert.|가져오기 꺼짐: 이미 저장된 데이터는 계속 표시됩니다. 약 30일 이상 중단하면 CCP가 이전 데이터를 다시 제공하지 않으므로 기록 일부가 빠집니다.|インポート無効：保存済みのデータは引き続き表示されます。約30日停止すると、CCP が古いデータを再提供しないため、履歴の一部が欠けます。
+Nombre d’exécutions|Fjöldi framkvæmda|Aantal uitvoeringen|체결 횟수|約定件数
+Transactions réellement exécutées|Raunverulega framkvæmdar færslur|Werkelijk uitgevoerde transacties|실제로 체결된 거래|実際に約定した取引
+Aucune vente aujourd’hui|Engin sala í dag|Vandaag geen verkoop|오늘 판매 없음|本日の売却はありません
+Aucun achat aujourd’hui|Engin kaup í dag|Vandaag geen aankoop|오늘 구매 없음|本日の購入はありません
+Aucune exécution aujourd’hui|Engin framkvæmd í dag|Vandaag geen uitvoering|오늘 체결 없음|本日の約定はありません
+L’ISK bloqué dans vos ordres d’achat n’est pas compté.|ISK sem er bundið í kauppöntunum er ekki talið með.|ISK die vaststaat in je kooporders telt niet mee.|구매 주문에 묶인 ISK는 포함되지 않습니다.|購入注文で拘束されている ISK は含まれません。
+Solde inconnu pour|Staða óþekkt fyrir|Saldo onbekend voor|잔액을 알 수 없음|残高不明
+Nom anglais, même incomplet|Enskt heiti, má vera hluti|Engelse naam, ook gedeeltelijk|영문 이름(일부도 가능)|英語名（一部でも可）
+Vos données sont déjà à jour. CCP renouvelle les ordres toutes les 20 minutes.|Gögnin þín eru þegar uppfærð. CCP endurnýjar pantanir á 20 mínútna fresti.|Je gegevens zijn al bijgewerkt. CCP vernieuwt de orders elke 20 minuten.|데이터가 이미 최신입니다. CCP는 20분마다 주문을 갱신합니다.|データはすでに最新です。CCP は注文を20分ごとに更新します。
+Détail|Nánar|Details|자세히|詳細
+Ignorés, import désactivé|Sleppt, slökkt á innflutningi|Overgeslagen, import uitgeschakeld|건너뜀, 가져오기 꺼짐|スキップ、インポート無効
+Déjà importé à|Þegar flutt inn kl.|Al geïmporteerd om|이미 가져옴:|インポート済み：
+nouveaux ordres possibles à|nýjar pantanir mögulegar kl.|nieuwe orders mogelijk om|새 주문 가능:|次の更新：
+{personnage} est ajouté au compte {compte}.|{personnage} var bætt við reikninginn {compte}.|{personnage} is toegevoegd aan account {compte}.|{personnage} 캐릭터가 {compte} 계정에 추가되었습니다.|{personnage} をアカウント {compte} に追加しました。
+Autorisation renouvelée : {personnage}, compte {compte}.|Heimild endurnýjuð: {personnage}, reikningur {compte}.|Autorisatie vernieuwd: {personnage}, account {compte}.|권한 갱신됨: {personnage}, 계정 {compte}.|認証を更新しました：{personnage}、アカウント {compte}。
+Autres marchés|Aðrir markaðir|Andere markten|기타 시장|その他の市場
+Autres et sans méta-groupe|Annað og án metahóps|Overige en zonder metagroep|기타 및 메타 그룹 없음|その他・メタグループなし
+Semaine du|Vikan frá|Week van|주 시작:|週の開始：
+sans frais|án gjalda|zonder kosten|수수료 없음|手数料なし
+en cours|í gangi|lopend|진행 중|進行中
+Total hors frais|Samtals án gjalda|Totaal zonder kosten|수수료 제외 합계|手数料を除く合計
+Voir les valeurs|Sýna gildi|Waarden tonen|값 보기|値を表示
+Masquer les valeurs|Fela gildi|Waarden verbergen|값 숨기기|値を隠す
+Ventes, hors frais|Sala, án gjalda|Verkopen, zonder kosten|판매, 수수료 제외|売却（手数料を除く）
+Achats, hors frais|Kaup, án gjalda|Aankopen, zonder kosten|구매, 수수료 제외|購入（手数料を除く）
+Ventes − achats, hors frais|Sala − kaup, án gjalda|Verkopen − aankopen, zonder kosten|판매 − 구매, 수수료 제외|売却 − 購入（手数料を除く）
+Gain net cumulé|Uppsafnaður hreinn hagnaður|Cumulatieve nettowinst|누적 순이익|累計純利益
+Les frais ne sont liés ni à un objet ni à un lieu.|Gjöld tengjast hvorki hlut né stað.|Kosten zijn niet aan een item of plaats gekoppeld.|수수료는 아이템이나 장소와 연결되지 않습니다.|手数料はアイテムや場所に紐付いていません。
+Départ à zéro le|Byrjar á núlli|Begint op nul op|0부터 시작:|ゼロから開始：
+Avant cette date, le gain net affiché est trop élevé.|Fyrir þann dag er sýndur hreinn hagnaður of hár.|Vóór die datum is de getoonde nettowinst te hoog.|이 날짜 이전의 순이익은 실제보다 높게 표시됩니다.|この日付より前の純利益は実際より高く表示されます。

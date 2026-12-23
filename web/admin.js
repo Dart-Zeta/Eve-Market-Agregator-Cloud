@@ -88,7 +88,7 @@ async function showSystem(){
  await showAuto(s.auto)
 }
 // One line per EVE account. The worst result of its characters gives its status.
-const results={failed:'En échec',left:'Non traité, faute de temps',revoked:'Autorisation à renouveler',transfer:'Personnage transféré',partial:'Import incomplet',updated:'Import terminé',current:'Déjà à jour',inactive:'Joueur inactif depuis plus de 60 jours',none:'Pas encore traité'}
+const results={failed:'En échec',left:'Non traité, faute de temps',revoked:'Autorisation à renouveler',transfer:'Personnage transféré',partial:'Import incomplet',updated:'Import terminé',current:'Déjà à jour',inactive:'Joueur inactif depuis plus de 60 jours',none:'Pas encore traité',off:'Import désactivé par le joueur'}
 async function showAuto(auto){
  $('auto').hidden=!auto.adjustable||!auto.configured
  if($('auto').hidden)return
@@ -103,8 +103,9 @@ async function showAuto(auto){
   accounts.push({a,states,state:order.find(k=>states.includes(k))})
  }
  accounts.sort((x,y)=>order.indexOf(x.state)-order.indexOf(y.state)||x.a.label.localeCompare(y.a.label,lang))
- const n=accounts.filter(x=>x.state==='updated').length
- $('autoCount').textContent=t('Comptes importés')+' : '+n.toLocaleString(localeOf(lang))+' / '+accounts.length.toLocaleString(localeOf(lang))
+ // An account the player switched off is not expected.
+ const n=accounts.filter(x=>x.state==='updated').length,expected=accounts.filter(x=>x.state!=='off').length
+ $('autoCount').textContent=t('Comptes importés')+' : '+n.toLocaleString(localeOf(lang))+' / '+expected.toLocaleString(localeOf(lang))
  $('autoWrap').hidden=!accounts.length
  const head=$('autoAccounts').tHead.rows[0],body=$('autoAccounts').tBodies[0];head.replaceChildren();body.replaceChildren()
  for(const k of ['Compte','Personnages','Statut'])node(head,'th',t(k))

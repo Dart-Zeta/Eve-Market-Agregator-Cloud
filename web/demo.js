@@ -15,9 +15,15 @@ window.emaDemo=(()=>{
  }
  function sample(){
   const people=[['Orion','Aris',1,2450000000],['Orion','Nova',2,380000000],['Lyra','Sol',3,91000000],['Lyra','Tala',4,12500000]],rows=[],fees=[]
+  const charge=({character,date,buy,price,total},n)=>{
+   fees.push({character,ref:String(30000+n),date,kind:'brokers_fee',amount:-price*total*0.015})
+   if(!buy)fees.push({character,ref:String(40000+n),date,kind:'transaction_tax',amount:-price*total*0.034})
+  }
   for(let i=0;i<48;i++){
    const [type,p,total]=items[i%6],mode=['open','trades','closed'][Math.floor(i/16)],buy=i%3===0,price=Math.round(p*(buy?100:108+i%7))/100
-   const date=new Date(Date.now()-(i%16)*(i%16)*7200000).toISOString(),state=['expired','cancelled','expired','expired'][i%4]
+   const now=Date.now(),midnight=now-now%86400000,k=i%16
+   // Five executions today, whatever the hour.
+   const date=new Date(mode==='trades'&&k<5?now-(now-midnight)*k/6:now-k*k*7200000).toISOString(),state=['expired','cancelled','expired','expired'][i%4]
    const left=mode==='open'?total-Math.floor(total*(i%5)/6):mode==='trades'||i%4===0?0:i%4===3?total:Math.floor(total/4)
    const row={character:i%4+1,mode,ref:String(7000+i),date,buy,type,location:places[i%4],total,left,price},done=total-left
    if(mode==='trades')row.client=i%3
@@ -25,10 +31,13 @@ window.emaDemo=(()=>{
    // Latest execution, and the amount when the whole quantity is known.
    if(row.clients)row.exec=[new Date(Math.min(Date.now()-60000,Date.parse(date)+(3+i%7)*5400000)).toISOString(),Math.round(done*price*(i%4===2?99:100))/100]
    rows.push(mode==='open'?{...row,days:90,...(i%5===1?{first:Date.now()-600000}:{})}:mode==='closed'?{...row,state}:row)
-   if(mode==='trades'){
-    fees.push({character:row.character,ref:String(9000+i),date,kind:'brokers_fee',amount:-price*total*0.015})
-    if(!buy)fees.push({character:row.character,ref:String(9500+i),date,kind:'transaction_tax',amount:-price*total*0.034})
-   }
+   if(mode==='trades')charge(row,i)
+  }
+  // Ten months of executions for the analysis.
+  for(let i=0;i<210;i++){
+   const [type,p,total]=items[(i*7+i%5)%6],buy=i%5<2,amount=Math.max(1,Math.round(total*(3+i*11%9)/10)),price=Math.round(p*(buy?98:109+i%6))/100
+   const row={character:i*3%4+1,mode:'trades',ref:String(20000+i),date:new Date(Date.now()-(10+i*1.38+i*i%7/6)*86400000).toISOString(),buy,type,location:[...places,60005686,1035466617946][i*5%11%6],total:amount,left:0,price,client:i%3}
+   rows.push(row);charge(row,1000+i)
   }
   data={accounts:profileOf(people),rows,fees,clients:people.flatMap(p=>buyers.map((x,n)=>[p[2],n,...x])),stock:people.flatMap((p,i)=>items.map(([type,,total],n)=>[p[2],type,places[(i+n)%4],Math.ceil(total*(i+1)/5)]).filter((x,n)=>(n+i)%3).concat([[p[2],995,places[i],2+i,1+i],[p[2],[519,2048,3057,17887][i],places[i],3],[p[2],626,[60012526,60005686,60011893,1035466617946][i],2]]))}
   example=true

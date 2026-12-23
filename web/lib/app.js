@@ -12,7 +12,7 @@ const recent=['is','nl','ko','ja'],language=x=>{requireOk(['en','fr','it','de','
 const speak=(d,x)=>{delete d.tongue;d.lang=x;if(recent.includes(x)){d.lang='en';d.tongue=x};return d}
 const same=(a,b)=>a.cid===b.cid&&a.owner===b.owner
 function profile(d,current){
- return {lang:d.tongue||d.lang,prefs:d.prefs||{},admin:admins.has(chars(d).find(c=>c.id===current)?.cid),accounts:d.accounts.map(a=>({id:a.id,label:a.label,characters:a.characters.map(({id,cid,name,balance,counts,synced,failures,status,esi,looks})=>({id,cid,name,balance,counts,synced,failures,status,fresh:looks?.[0]||0,stocked:esi?.assets?.v?esi.assets.at:null,ordered:esi?.orders?.expires?[esi.orders.at,esi.orders.expires]:null,current:id===current}))}))}
+ return {lang:d.tongue||d.lang,prefs:d.prefs||{},admin:admins.has(chars(d).find(c=>c.id===current)?.cid),accounts:d.accounts.map(a=>({id:a.id,label:a.label,characters:a.characters.map(({id,cid,name,balance,counts,synced,failures,status,esi,looks,off})=>({id,cid,name,balance,counts,synced,failures,status,off:!!off,fresh:looks?.[0]||0,stocked:esi?.assets?.v?esi.assets.at:null,ordered:esi?.orders?.expires?[esi.orders.at,esi.orders.expires]:null,current:id===current}))}))}
 }
 // Add the character to the profile. Pure, so it can run again after a conflict.
 function attach(d,info){
@@ -163,6 +163,16 @@ export async function dispatch(action,p,token){
   })
   return profile(saved,current)
  }
+ if(action==='auto-character'){
+  // Import wanted or not by the player, automatic and on demand. Off is stored, on is the absence of the mark.
+  requireOk(typeof p.on==='boolean')
+  const {d:saved}=await store.update(uid,x=>{
+   guard(x)
+   const c=chars(x).find(c=>c.id===p.id);requireOk(c)
+   if(p.on)delete c.off;else c.off=true
+  })
+  return profile(saved,current)
+ }
  if(action==='orders'){
   const {rows,next,version}=await store.page(uid,d,p.from??null,pageSize)
   return {rows,next,version}
@@ -254,7 +264,7 @@ export async function dispatch(action,p,token){
 export async function daily(budget=240000){
  const {on,run:last,due:now,retry,cycle}=await plan()
  if(!now)return {skipped:on?'not_due':'off'}
- const stop=Date.now()+budget,done={updated:0,partial:0,current:0,failed:0,revoked:0,transfer:0,inactive:0,left:0,unreadable:0}
+ const stop=Date.now()+budget,done={updated:0,partial:0,current:0,failed:0,revoked:0,transfer:0,inactive:0,off:0,left:0,unreadable:0}
  const run={started:Date.now(),finished:null,cycle,results:{}}
  await store.saveSetting?.('run',run)
  const all=[]
@@ -266,13 +276,14 @@ export async function daily(budget=240000){
   const ref=hash(uid),before=retry&&last.results[ref]||{},results=run.results[ref]={}
   const seen=d.seen||Math.max(0,...Object.values(d.sessions),...chars(d).map(c=>(c.synced||0)*1000))
   for(const c of chars(d)){
-   const state=before[c.id]&&!again.includes(before[c.id])?before[c.id]:await one(uid,c,seen)
+   const state=before[c.id]&&![...again,'off'].includes(before[c.id])?before[c.id]:await one(uid,c,seen)
    results[c.id]=state;done[state]++
   }
  }
  await store.saveSetting?.('run',{...run,finished:Date.now(),pending:Object.values(run.results).some(r=>Object.values(r).some(x=>again.includes(x)))})
  return done
  async function one(uid,c,seen){
+  if(c.off)return 'off'
   if(!c.refresh||c.status==='transfer')return 'transfer'
   if(c.status==='revoked')return 'revoked'
   if(seen<Date.now()-60*86400000)return 'inactive'
