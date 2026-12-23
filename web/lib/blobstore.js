@@ -3,7 +3,7 @@ import {gzipSync,gunzipSync} from 'node:zlib'
 import {get,put,head,del,list} from '@vercel/blob'
 import {keys} from './config.js'
 import {open,openWith,seal,hash,requireOk,fail,wait,chars,identityOf} from './util.js'
-import {mergeMeta,mergeRows,past,forgetHistory,clientOf,numbered,relink} from './rows.js'
+import {mergeMeta,mergeRows,past,forgetHistory,forgetCharacters,outdated,clientOf,numbered,relink} from './rows.js'
 import {pendingOf} from './clients.js'
 
 const profilePath=uid=>'v2/'+hash(uid)+'.bin'
@@ -103,7 +103,7 @@ const load=async uid=>{const r=await readProfile(uid);requireOk(r,403);return r.
 export const blobStore={
  kind:'blob',identity,claim,load,update,
  async saveSync(uid,cid,snap,guard){
-  return update(uid,d=>{guard(d);const c=chars(d).find(x=>x.id===cid);requireOk(c,403);mergeRows(c,snap,mergeMeta(c,snap))})
+  return update(uid,d=>{guard(d);const c=chars(d).find(x=>x.id===cid);requireOk(c,403);if(outdated(c,snap))return false;mergeRows(c,snap,mergeMeta(c,snap))})
  },
  async addRows(uid,cid,rows,guard){
   return update(uid,d=>{
@@ -157,6 +157,11 @@ export const blobStore={
    try{const d=await load(uid);items.push({ref:uid,d,lines:chars(d).flatMap(c=>c.rows||[]).filter(r=>past.includes(r.mode)).length})}catch{unreadable++}
   }
   return {items,unreadable,next:start+20<all.length?String(start+20):null}
+ },
+ erase:(uid,account,guard)=>update(uid,d=>{guard(d);const a=d.accounts.find(a=>a.id===account);requireOk(a,403);forgetCharacters(a.characters)}),
+ // The copy left by the move to the database holds the same lines.
+ async eraseCopy(uid,cids){
+  if(await readProfile(uid))await update(uid,d=>{const own=chars(d).filter(c=>cids.includes(c.cid));if(!own.length)return false;forgetCharacters(own)})
  },
  resetHistory:uid=>update(uid,forgetHistory),
  async stats(){

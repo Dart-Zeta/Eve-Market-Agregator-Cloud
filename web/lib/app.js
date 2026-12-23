@@ -7,10 +7,12 @@ import {download,due,pauseOf,resolve,whois,averages} from './esi.js'
 import {plan,shown,readAuto,saveAuto,maxDays,again} from './auto.js'
 const session=28800000,pageSize=12000,feePage=10000,clientPage=20000
 const label=x=>{requireOk(typeof x==='string'&&x.trim()&&x.trim().length<=40);return x.trim()}
-const language=x=>{requireOk(['en','fr','it','de','es','ru','pt','zh-CN'].includes(x));return x}
+// The last four came with batch 5. They are kept in "tongue", so that an earlier version of the page still finds a language it knows.
+const recent=['is','nl','ko','ja'],language=x=>{requireOk(['en','fr','it','de','es','ru','pt','zh-CN',...recent].includes(x));return x}
+const speak=(d,x)=>{delete d.tongue;d.lang=x;if(recent.includes(x)){d.lang='en';d.tongue=x};return d}
 const same=(a,b)=>a.cid===b.cid&&a.owner===b.owner
 function profile(d,current){
- return {lang:d.lang,prefs:d.prefs||{},admin:admins.has(chars(d).find(c=>c.id===current)?.cid),accounts:d.accounts.map(a=>({id:a.id,label:a.label,characters:a.characters.map(({id,cid,name,balance,counts,synced,failures,status,esi,looks})=>({id,cid,name,balance,counts,synced,failures,status,fresh:looks?.[0]||0,stocked:esi?.assets?.v?esi.assets.at:null,current:id===current}))}))}
+ return {lang:d.tongue||d.lang,prefs:d.prefs||{},admin:admins.has(chars(d).find(c=>c.id===current)?.cid),accounts:d.accounts.map(a=>({id:a.id,label:a.label,characters:a.characters.map(({id,cid,name,balance,counts,synced,failures,status,esi,looks})=>({id,cid,name,balance,counts,synced,failures,status,fresh:looks?.[0]||0,stocked:esi?.assets?.v?esi.assets.at:null,ordered:esi?.orders?.expires?[esi.orders.at,esi.orders.expires]:null,current:id===current}))}))}
 }
 // Add the character to the profile. Pure, so it can run again after a conflict.
 function attach(d,info){
@@ -127,7 +129,7 @@ export async function dispatch(action,p,token){
    x.sessions=Object.fromEntries(Object.entries(x.sessions).filter(([,v])=>v>Date.now()).slice(-15))
    x.sessions[hash(session_)]=until
    x.seen=Date.now()
-  },{accounts:[],lang:pending.lang,sessions:{},next:1})
+  },speak({accounts:[],sessions:{},next:1},pending.lang))
   return {...profile(saved,current),token:session_,added}
  }
  requireOk(token,403)
@@ -144,7 +146,7 @@ export async function dispatch(action,p,token){
  }
  if(action==='logout'){await store.update(uid,x=>{delete x.sessions[hash(token)]});return {end:true}}
  if(action==='logout-all'){await store.update(uid,x=>{x.sessions={}});return {end:true}}
- if(action==='language')return profile((await store.update(uid,x=>{guard(x);x.lang=language(p.lang)})).d,current)
+ if(action==='language')return profile((await store.update(uid,x=>{guard(x);speak(x,language(p.lang))})).d,current)
  if(action==='prefs'){
   // Display choices of the player: blocks of the Stock screen (EVE categories, -1 for the total) and rows per page.
   requireOk([10,50,100].includes(p.rows)&&(p.blocks===null||Array.isArray(p.blocks)&&p.blocks.length<=100&&p.blocks.every(x=>Number.isSafeInteger(x)&&x>=-1&&x<1000000)))
@@ -188,6 +190,11 @@ export async function dispatch(action,p,token){
   })
   await revoke(c.refresh)
   return profile(saved,current)
+ }
+ if(action==='erase'){
+  // Data of every character of one account. The account, its names and its authorisations stay.
+  requireOk(p.confirm===true&&d.accounts.some(a=>a.id===p.account))
+  return profile((await store.erase(uid,p.account,guard)).d,current)
  }
  if(action==='delete'){
   requireOk(p.confirm===true)

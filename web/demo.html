@@ -13,6 +13,7 @@
 <button class="secondary" id="choose" data-i="Importer un CSV"></button><input id="import" type="file" accept=".csv,text/csv" hidden><button class="secondary" id="demo" data-i="Exemple"></button><p id="notice" role="alert" hidden></p></div>
 <div id="profile" class="shell" hidden>
 <nav class="menu" id="menu">
+<button id="goSummary" data-i="Synthèse"></button>
 <div role="group" aria-labelledby="menuOrders"><span id="menuOrders" data-i="Ordres"></span>
 <button id="goOpen" data-i="Ordres en cours"></button>
 <button id="goAll" data-i="Tous les ordres"></button></div>
@@ -49,8 +50,9 @@
   <div class="field"><span data-i="Hub" id="placeName"></span><button type="button" class="choice" id="place" aria-expanded="false" aria-labelledby="placeName place"></button><div class="panel" id="placePanel" role="group" aria-labelledby="placeName" hidden></div></div>
   <label><span data-i="Rechercher"></span><input id="find" type="search" autocomplete="off"></label>
  </div>
- <div class="row sub"><div class="notes"><p id="basis"></p><p id="oldest"></p><p id="lastImport"></p></div><p id="remaining"></p><button class="secondary" id="reset" data-i="Réinitialiser les filtres"></button></div>
  <p id="orderWarning" class="warning" role="status" hidden></p>
+ <div id="ordersPart">
+ <div class="row sub"><div class="notes"><p id="basis"></p><p id="oldest"></p><p id="lastImport"></p><p id="nextRead"></p></div><p id="remaining"></p><button class="secondary" id="reset" data-i="Réinitialiser les filtres"></button></div>
  <div class="gridWrap" tabindex="0">
   <table id="orders">
    <thead><tr id="columns"></tr></thead>
@@ -62,6 +64,13 @@
   <button class="secondary" id="prev" data-i="Précédent"></button>
   <span id="pageNo"></span>
   <button class="secondary" id="next" data-i="Suivant"></button><label><span data-i="Lignes par page"></span><select id="perPage"><option>10</option><option>50</option><option>100</option></select></label>
+ </div>
+ </div>
+ <div id="summary" hidden>
+  <div class="part" id="tradesPart"><div class="row title"><h3 data-i="Dernières exécutions"></h3><p id="tradesDate"></p><button class="secondary" id="tradesReset" data-i="Réinitialiser les filtres"></button></div>
+   <div class="gridWrap" tabindex="0"><table id="trades"><thead><tr></tr></thead><tbody></tbody></table><div id="tradesEmpty" class="empty" hidden></div></div>
+   <div class="row pager" id="tradesPager"><button class="secondary" id="tradesPrev" data-i="Précédent"></button><span id="tradesNo"></span><button class="secondary" id="tradesNext" data-i="Suivant"></button><label><span data-i="Lignes par page"></span><select id="tradesPerPage"><option>10</option><option>50</option><option>100</option></select></label></div></div>
+  <div class="part"><div class="row title"><h3 data-i="Valeur du stock par catégorie"></h3><span>ISK</span></div><div id="bars"></div></div>
  </div>
 </div>
 
@@ -90,18 +99,22 @@
 </div>
 
 <div id="management" hidden>
-<p id="wallet"></p>
-<div id="list"></div>
-<button class="secondary" id="add" data-i="Ajouter un compte EVE"></button>
-<article><h3 data-i="Mes données"></h3><div class="row" id="data">
+<div class="row" id="walletRow"><p id="wallet"></p><button class="secondary" id="add" data-i="Ajouter un compte EVE"></button></div>
+<div id="list" class="gridWrap"><table id="people"><thead><tr></tr></thead><tbody></tbody></table></div>
+<div class="row" id="data"><h3 data-i="Mes données"></h3><div class="row">
 <button class="secondary" id="export" data-i="Exporter mes données"></button><button class="secondary" id="restore" data-i="Restaurer un export"></button><input id="restoreFile" type="file" accept=".json,application/json" hidden>
-<button class="secondary" id="logoutAll" data-i="Déconnecter tous les appareils"></button><button class="danger" id="remove" data-i="Supprimer mon compte"></button></div></article>
+<button class="secondary" id="logoutAll" data-i="Déconnecter tous les appareils"></button><button class="danger" id="remove" data-i="Supprimer mon compte"></button></div></div>
 </div>
 </div>
 </div></section></main>
 <footer><button class="link" id="privacy" data-i="Confidentialité"></button>
 <p lang="en">EVE Online and the EVE logo are the registered trademarks of CCP hf. All rights are reserved worldwide. EMA Cloud is an independent project. CCP hf. does not endorse it, is not affiliated with it and is not responsible for its content or functioning.</p></footer>
 <dialog id="dialog"><form method="dialog"><p id="dialogText"></p><input id="dialogInput" maxlength="40" autocomplete="off" aria-labelledby="dialogText"><div class="row"><button id="dialogCancel" class="secondary" value="" formnovalidate></button><button id="dialogOk" value="ok"></button></div></form></dialog>
+<dialog id="erase" aria-labelledby="eraseTitle"><form method="dialog"><h2 id="eraseTitle"></h2><p id="eraseWhat"></p>
+<div class="alert"><b data-i="Une partie de l’historique risque d’être perdue définitivement."></b><p data-i="CCP ne redonne que les 90 derniers jours d’ordres terminés, les 30 derniers jours de frais et environ 30 jours de transactions. Tout ce qui est plus ancien ne pourra pas être réimporté."></p></div>
+<p id="eraseOldest"></p><p data-i="Le prochain import, même automatique, relira ce que CCP donne encore."></p>
+<label><input type="checkbox" id="eraseSure"><span data-i="J’ai compris que cette perte peut être définitive."></span></label>
+<div class="row"><button type="button" id="eraseExport" class="secondary" data-i="Exporter mes données d’abord"></button><button class="secondary" value="" data-i="Annuler"></button><button id="eraseOk" class="danger" value="ok" data-i="Effacer les données"></button></div></form></dialog>
 <dialog id="fees" aria-labelledby="feesTitle"><div class="row head"><h2 id="feesTitle" data-i="Frais et taxes de marché"></h2><button class="secondary" id="feesClose" data-i="Fermer"></button></div>
 <p id="feesScope"></p>
 <div class="gridWrap"><table id="feeTypes"><thead><tr></tr></thead><tbody></tbody></table></div>

@@ -25,7 +25,7 @@ function confirmReset(text){
  box.returnValue='';box.showModal();$('dialogCancel').focus()
  return new Promise(done=>{box.onclose=()=>done(box.returnValue==='ok')})
 }
-const day=v=>v?new Date(v).toLocaleString(lang,{timeZone:'UTC',dateStyle:'short',timeStyle:'short'})+' EVE Time':'—'
+const day=v=>v?new Date(v).toLocaleString(localeOf(lang),{timeZone:'UTC',dateStyle:'short',timeStyle:'short'})+' EVE Time':'—'
 async function readPlayers(){
  const all=[];let cursor=null,unreadable=0
  do{const part=await api('admin-players',{cursor});all.push(...part.players);unreadable+=part.unreadable;cursor=part.next}while(cursor)
@@ -33,7 +33,7 @@ async function readPlayers(){
 }
 async function showPlayers(){
  const {all,unreadable}=await readPlayers()
- const title=p=>p.accounts.map(a=>a.label).join(' · ')||'—',number=v=>v.toLocaleString(lang)
+ const title=p=>p.accounts.map(a=>a.label).join(' · ')||'—',number=v=>v.toLocaleString(localeOf(lang))
  all.sort((a,b)=>(b.seen||0)-(a.seen||0)||title(a).localeCompare(title(b),lang))
  $('playersCount').textContent=t('Joueurs')+' : '+number(all.length)+' · '+t('Personnages')+' : '+number(all.reduce((n,p)=>n+p.accounts.reduce((m,a)=>m+a.characters.length,0),0))+(unreadable?' · '+t('Non valide')+' : '+unreadable:'')
  $('players').replaceChildren()
@@ -47,7 +47,7 @@ async function showPlayers(){
     run(async()=>{await api('admin-reset',{ref:p.ref,confirm:true});await showPlayers();return t('Historique réinitialisé.')})
   }
   const facts=node(block,'p','');facts.className='facts'
-  for(const [name,value] of [['Connexions',number(p.signins)+(p.signinsFrom?' ('+t('depuis le')+' '+new Date(p.signinsFrom).toLocaleDateString(lang,{timeZone:'UTC'})+')':'')],['Dernière connexion',day(p.seen)],['Sessions ouvertes',number(p.sessions)],['Lignes d’historique',number(p.lines)],...(p.reset?[['Dernière réinitialisation',day(p.reset)]]:[])]){
+  for(const [name,value] of [['Connexions',number(p.signins)+(p.signinsFrom?' ('+t('depuis le')+' '+new Date(p.signinsFrom).toLocaleDateString(localeOf(lang),{timeZone:'UTC'})+')':'')],['Dernière connexion',day(p.seen)],['Sessions ouvertes',number(p.sessions)],['Lignes d’historique',number(p.lines)],...(p.reset?[['Dernière réinitialisation',day(p.reset)]]:[])]){
    const s=node(facts,'span',t(name)+' : ');node(s,'b',value)
   }
   for(const a of p.accounts){
@@ -72,9 +72,9 @@ $('goPlayers').onclick=()=>{location.hash='#accounts'}
 $('goSystem').onclick=()=>{location.hash='#system'}
 window.onhashchange=()=>run(show)
 async function showSystem(){
- const s=await api('admin-status'),number=v=>(v??0).toLocaleString(lang)
+ const s=await api('admin-status'),number=v=>(v??0).toLocaleString(localeOf(lang))
  $('totals').replaceChildren()
- for(const [name,value] of [['Joueurs',number(s.players)],['Personnages',number(s.characters)],['Stockage',s.storage==='postgres'?'PostgreSQL':'Vercel Blob'],['Taille',(s.bytes/1048576).toLocaleString(lang,{maximumFractionDigits:1})+' MB'],
+ for(const [name,value] of [['Joueurs',number(s.players)],['Personnages',number(s.characters)],['Stockage',s.storage==='postgres'?'PostgreSQL':'Vercel Blob'],['Taille',(s.bytes/1048576).toLocaleString(localeOf(lang),{maximumFractionDigits:1})+' MB'],
   ...(s.legacy?[['Anciennes copies',number(s.legacy)]]:[]),['Nouvelle clé de chiffrement',t({active:'Active',absent:'Absente',invalid:'Non valide'}[s.keys.v2])],
   ['Import automatique',t(!s.auto.configured?'Non configuré':s.auto.on?'Activé':'Désactivé')],['Région',s.region],['Version',s.commit]]){
   const box=node($('totals'),'div','');node(box,'span',t(name));node(box,'b',value)
@@ -96,7 +96,7 @@ async function showAuto(auto){
  $('autoOn').checked=auto.on;$('autoDays').value=auto.days
  const run=auto.run
  $('autoLast').textContent=t('Dernier passage')+' : '+(run?day(run.started)+(run.finished?'':' · '+t('Interrompu')):t('Jamais'))
- $('autoNext').textContent=t('Prochain passage')+' : '+(auto.next?new Date(auto.next).toLocaleDateString(lang,{timeZone:'UTC'})+' · 04:00–05:00 EVE Time':'—')
+ $('autoNext').textContent=t('Prochain passage')+' : '+(auto.next?new Date(auto.next).toLocaleDateString(localeOf(lang),{timeZone:'UTC'})+' · 04:00–05:00 EVE Time':'—')
  const {all}=await readPlayers(),order=Object.keys(results),accounts=[]
  for(const p of all)for(const a of p.accounts){
   const states=a.characters.map(c=>c.auto||'none')
@@ -104,7 +104,7 @@ async function showAuto(auto){
  }
  accounts.sort((x,y)=>order.indexOf(x.state)-order.indexOf(y.state)||x.a.label.localeCompare(y.a.label,lang))
  const n=accounts.filter(x=>x.state==='updated').length
- $('autoCount').textContent=t('Comptes importés')+' : '+n.toLocaleString(lang)+' / '+accounts.length.toLocaleString(lang)
+ $('autoCount').textContent=t('Comptes importés')+' : '+n.toLocaleString(localeOf(lang))+' / '+accounts.length.toLocaleString(localeOf(lang))
  $('autoWrap').hidden=!accounts.length
  const head=$('autoAccounts').tHead.rows[0],body=$('autoAccounts').tBodies[0];head.replaceChildren();body.replaceChildren()
  for(const k of ['Compte','Personnages','Statut'])node(head,'th',t(k))

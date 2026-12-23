@@ -274,10 +274,65 @@ test('blueprint copies are counted apart; every order is linked again once',asyn
  const linked=async()=>(await dispatch('orders',{},token)).rows.find(r=>r.ref==='1').clients
  assert.equal((await linked()).length,1)
  // Lines linked by an earlier version: an import that only brings the balance is enough.
- await store.update(uid,d=>{const c=d.accounts[0].characters[0];delete c.linked;for(const r of c.rows||[])delete r.clients})
- if(isPg){const pg=(await import('pg')).default,db=new pg.Client({connectionString:process.env.DATABASE_URL});await db.connect();await db.query("update ema_rows set extra=extra-'clients' where k=$1",[hash(uid)]);await db.end()}
+ await store.update(uid,d=>{const c=d.accounts[0].characters[0];delete c.linked;for(const r of c.rows||[]){delete r.clients;delete r.exec}})
+ if(isPg){const pg=(await import('pg')).default,db=new pg.Client({connectionString:process.env.DATABASE_URL});await db.connect();await db.query("update ema_rows set extra=extra-'clients'-'exec' where k=$1",[hash(uid)]);await db.end()}
  assert.equal(await linked(),undefined)
  await later(120000,()=>dispatch('sync',{id},token));assert.equal((await linked()).length,1)
+})
+test('last execution and real amount of an order',async()=>{
+ const o=(ref,x={})=>({mode:'closed',ref,date:'2026-12-01T10:00:00Z',buy:true,type:34,location:1,total:5,left:0,price:27700,...x})
+ const s=(ref,total,price,date='2026-12-01T10:00:00Z',x={})=>({mode:'trades',ref,date,buy:true,type:34,location:1,total,left:0,price,client:0,...x})
+ const of=(...rows)=>Object.fromEntries(link(rows).map(r=>[r.ref,r.exec]))
+ // Filled at once, partly at a better price: 4 x 27,700 + 1 x 27,000.
+ assert.deepEqual(of(o('1'),s('a',4,27700),s('b',1,27000)),{1:['2026-12-01T10:00:00Z',137800]})
+ assert.deepEqual(of(o('1'),s('b',2,27700,'2026-12-03T10:00:00Z'),s('a',2,27700,'2026-12-02T10:00:00Z')),{1:['2026-12-03T10:00:00Z',110800]},'latest date, partial link')
+ assert.deepEqual(of(o('1'),s('a',5,1,'2026-12-02T10:00:00Z',{buy:false})),{},'no link')
+ assert.deepEqual(link([o('1',{clients:[[0,5,0]]}),s('a',5,27700)]).map(r=>r.exec),[['2026-12-01T10:00:00Z',138500]],'linked by the earlier version')
+ assert.deepEqual(link([o('1',{clients:[[0,5,0]],exec:['2026-12-01T10:00:00Z',138500]}),s('a',5,27700)]),[])
+ // Stored, then found again by the page and after a restore.
+ fresh();market();publicNames()
+ world.routes['orders/history']=()=>reply([order(3,{state:'expired',volume_remain:0,price:3})],{expires:3600})
+ world.routes['wallet/transactions']=()=>reply([trade(5,{type_id:34,unit_price:3,quantity:4,is_buy:true}),trade(6,{type_id:34,unit_price:3,quantity:6,is_buy:true,date:'2026-12-04T10:00:00Z'})],{expires:3600})
+ const {token,...p}=await login(),id=cid(p,'Ana').id;await dispatch('sync',{id},token)
+ const read=async()=>(await dispatch('orders',{},token)).rows.find(r=>r.mode==='closed'&&r.ref==='3').exec
+ assert.deepEqual(await read(),['2026-12-04T10:00:00Z',30])
+ await dispatch('restore',{id,rows:[{mode:'trades',ref:'9',date:'2026-12-06T10:00:00Z',buy:true,type:34,location:60003760,total:1,left:0,price:9}]},token);assert.deepEqual(await read(),['2026-12-04T10:00:00Z',30])
+ const [at,next]=cid(await dispatch('profile',{},token),'Ana').ordered;assert(at<=Date.now()&&next>Date.now()+1100000)
+})
+test('a player erases the data of one account',async()=>{
+ fresh();market();publicNames()
+ const x=await login(),token=x.token,a=cid(x,'Ana').id
+ const other=(await add(token,'b','Second')).result,b=cid(other,'Bo').id,mine=other.accounts.find(k=>k.characters.some(c=>c.id===a)).id
+ const own=await dispatch('start',{lang:'fr',account:mine},token),t=await dispatch('finish',{code:'c',state:own.state,nonce:own.nonce},token),third=cid(await dispatch('confirm',{ticket:t.ticket,syncOnly:false},token),'Cy').id
+ for(const id of [a,b,third])await dispatch('sync',{id},token)
+ // The same character in the profile of another player keeps its own copy.
+ const count=async()=>{const {rows}=await dispatch('orders',{},token),e=await dispatch('extras',{},token),n={};for(const c of [a,b,third])n[c]=[rows.filter(r=>r.character===c).length,e.fees.filter(f=>f.character===c).length,e.stock.filter(s=>s[0]===c).length];return n}
+ const full=[6,1,2];assert.deepEqual(await count(),{[a]:full,[b]:full,[third]:full})
+ await assert.rejects(dispatch('erase',{account:mine},token));await assert.rejects(dispatch('erase',{account:999,confirm:true},token));await assert.rejects(dispatch('erase',{account:mine,confirm:true},''))
+ const y=await login('d');await assert.rejects(dispatch('erase',{account:mine+50,confirm:true},y.token))
+ // An import already running brings nothing back.
+ let release,reached;const hold=new Promise(r=>release=r),here=new Promise(r=>reached=r),orders=world.routes.orders
+ const later_=Date.now;Date.now=()=>later_()+4000000
+ try{
+  world.routes.orders=async()=>{reached();await hold;return orders()}
+  const running=dispatch('sync',{id:a},token);await here;await new Promise(r=>setTimeout(r,5))
+  const done=await dispatch('erase',{account:mine,confirm:true},token);release();await running;world.routes.orders=orders
+  assert.deepEqual(done.accounts.map(k=>k.characters.length).sort(),[1,2],'accounts stay')
+  const seen=cid(await dispatch('profile',{},token),'Ana');assert.deepEqual([seen.balance,seen.counts,seen.synced,seen.ordered,seen.fresh,seen.stocked],[undefined,undefined,undefined,null,0,null])
+  assert.deepEqual(await count(),{[a]:[0,0,0],[b]:full,[third]:[0,0,0]});assert.equal((await dispatch('clients',{},token)).clients.filter(c=>c[0]!==b).length,0)
+  // The next import asks for everything again, without marks of new orders.
+  const n=world.calls.length;assert.equal((await dispatch('sync',{id:a},token)).state,'updated')
+  assert.equal(world.calls.slice(n).filter(c=>c.etag).length,0);assert.deepEqual((await count())[a],full)
+  assert.equal((await dispatch('orders',{},token)).rows.filter(r=>r.character===a&&r.first).length,0)
+ }finally{Date.now=later_}
+ // An own export brings lines back.
+ assert.equal((await dispatch('restore',{id:third,rows:[{mode:'trades',ref:'1',date:'2025-01-01T00:00:00Z',buy:true,type:34,location:60003760,total:5,left:0,price:1}]},token)).restored,1)
+})
+test('languages added later leave a readable profile to an earlier version',async()=>{
+ fresh()
+ const x=await login();for(const lang of ['is','nl','ko','ja'])assert.equal((await dispatch('language',{lang},x.token)).lang,lang)
+ assert.equal((await login()).lang,'ja');assert.equal((await store.load(open('session',x.token).uid)).lang,'en')
+ assert.equal((await dispatch('language',{lang:'it'},x.token)).lang,'it');await assert.rejects(dispatch('language',{lang:'ar'},x.token))
 })
 test('nested containers count at their place',()=>{
  assert.deepEqual(stock([{item_id:1,type_id:9,location_id:60,quantity:1},{item_id:2,type_id:8,location_id:1,quantity:1},{item_id:3,type_id:7,location_id:2,quantity:4}]),[[9,60,1],[8,60,1],[7,60,4]])
@@ -462,7 +517,7 @@ test('link between orders and transactions: certain, estimated, unknown',()=>{
  assert.deepEqual(of(o('1',{buy:true,range:'region'}),s('a',10,0,{buy:true,location:2})),{1:[[0,10,1]]})
  // Same order in both lists of CCP, unchanged result, and a client that no longer applies.
  assert.equal(link([o('1',{mode:'open',left:4}),o('1'),s('a',10,0)]).length,2)
- assert.deepEqual(link([o('1',{clients:[[0,10,0]]}),s('a',10,0)]),[]);assert.deepEqual(of(o('1',{clients:[[0,10,0]]})),{1:undefined})
+ assert.deepEqual(link([o('1',{clients:[[0,10,0]],exec:['2026-12-02T10:00:00Z',50]}),s('a',10,0)]),[]);assert.deepEqual(of(o('1',{clients:[[0,10,0]]})),{1:undefined})
  const before=[[1,null,null,null,1]],trades=[{ref:'a',who:1}];number(before,trades,{1:['A',2,'B']})
  assert.deepEqual([before,trades],[[[1,null,null,null,1]],[{ref:'a',who:1}]],'arguments unchanged')
 })
@@ -506,7 +561,7 @@ if(isPg)test('automatic import: switch, interval, report and retry',async()=>{
  await assert.rejects(dispatch('admin-auto',{on:false,days:1},y.token),{status:403})
  for(const bad of [{on:1,days:1},{on:true,days:0},{on:true,days:29},{on:true,days:1.5}])await assert.rejects(dispatch('admin-auto',bad,x.token))
  const report=async()=>{const out={};let cursor=null;do{const r=await dispatch('admin-players',{cursor},x.token);for(const p of r.players)for(const a of p.accounts)for(const c of a.characters)if(p.accounts.some(a=>a.label===mark))out[c.name]=c.auto;cursor=r.next}while(cursor);return out}
- const real=Date.now,noon=Math.floor(real()/86400000)*86400000+12*3600000,at=async d=>{Date.now=()=>noon+d*86400000;x=await login()}
+ const real=Date.now,noon=Math.floor(real()/86400000)*86400000+36*3600000,at=async d=>{Date.now=()=>noon+d*86400000;x=await login()}
  try{
   await forgetRun();await at(0)
   assert.equal((await dispatch('admin-auto',{on:false,days:3},x.token)).auto.next,null)

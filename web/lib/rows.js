@@ -4,7 +4,7 @@ export const past=['closed','trades']
 export function forgetHistory(d){
  const at=Date.now()
  for(const a of d.accounts)for(const c of a.characters){
-  if(c.rows)c.rows=c.rows.filter(r=>!past.includes(r.mode)).map(({clients,...r})=>r)
+  if(c.rows)c.rows=c.rows.filter(r=>!past.includes(r.mode)).map(({clients,exec,...r})=>r)
   delete c.fees;delete c.clients
   // No ETag or expiry: the next update asks CCP for everything it still holds.
   // The date stops a request already running from bringing the old ETag back.
@@ -13,6 +13,20 @@ export function forgetHistory(d){
  }
  d.reset=at
 }
+// What a player erases: everything read from CCP for the characters given. Returns their numbers.
+const routes=['wallet','orders','orders/history','wallet/transactions','wallet/journal','assets']
+export function forgetCharacters(people){
+ const at=Date.now()
+ for(const c of people){
+  for(const k of ['rows','fees','stock','clients','balance','counts','synced','looks','linked'])delete c[k]
+  // As above. "erased" also refuses the lines of an import already running.
+  c.esi={...(c.esi?.pause?{pause:c.esi.pause}:{}),...Object.fromEntries(routes.map(r=>[r,{at}]))}
+  c.erased=at;c.failures=[]
+  if(c.status==='partial')c.status=''
+ }
+ return people.map(c=>c.id)
+}
+export const outdated=(c,snap)=>(c.erased||0)>snap.started
 // Merge rules shared by both storage engines.
 // c.rows: open, closed and trades. c.fees: market fees and taxes. c.stock: [type, location, quantity, blueprint copies among them]. c.clients: see clients.js.
 export function mergeMeta(c,snap){
@@ -20,7 +34,7 @@ export function mergeMeta(c,snap){
  const newer=route=>(c.esi?.[route]?.at||0)<=snap.started
  const accepted=new Set(Object.keys(snap.routes).filter(newer))
  // Nothing is new at the first reading of a character's orders.
- accepted.found=c.esi?.orders?snap.started:undefined
+ accepted.found=c.esi?.orders?.expires?snap.started:undefined
  // Times of the last two imports asked by the player: an order found after the first of them is new.
  if(snap.manual&&accepted.has('orders'))c.looks=[c.looks?.[1]||0,snap.started]
  c.esi={...c.esi}

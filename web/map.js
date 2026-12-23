@@ -14,8 +14,10 @@ const stockMap=(()=>{
   return p.map((v,j)=>Math.round(v+(q[j]-v)*k))
  }
  const colour=(s,alpha=1)=>`rgba(${mix(s)},${alpha})`
- const security=s=>s.toLocaleString(lang,{minimumFractionDigits:1,maximumFractionDigits:1})
- const short=v=>new Intl.NumberFormat(lang,{notation:'compact',maximumFractionDigits:1}).format(v)
+ const security=s=>s.toLocaleString(localeOf(lang),{minimumFractionDigits:1,maximumFractionDigits:1})
+ // Chrome has no Icelandic formats: short values are written here.
+ const units=[[1e12,'bn.'],[1e9,'ma.'],[1e6,'m.'],[1e3,'þ.']],icelandic=v=>{const [size,unit]=units.find(([u])=>v>=u)||[1,''];return (v/size).toLocaleString(localeOf(lang),{maximumFractionDigits:1})+(unit&&' '+unit)}
+ const short=v=>lang==='is'?icelandic(v):new Intl.NumberFormat(localeOf(lang),{notation:'compact',maximumFractionDigits:1}).format(v)
  async function load(){
   if(map||loading||Date.now()<retryAt)return
   loading=true

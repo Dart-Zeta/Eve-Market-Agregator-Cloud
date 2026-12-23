@@ -47,5 +47,6 @@ Naviguer par une barre latérale à gauche, côté administration et côté joue
 ## Lots · 23 décembre 2026
 Analyser chaque demande une par une et la mettre en attente. Développer, tester et publier le lot en une fois, seulement quand Patrick le demande.
 Afficher tout l’historique importé par compte, sans limite d’âge : les limites de CCP ne concernent que ce qu’un import peut récupérer. Heures en EVE Time. Noms d’objets et catégories en anglais. Montants ISK sans décimales, sauf prix unitaires sous 10 ISK. Achats en bleu, ventes en vert.
-Couleurs identiques sur tout le site : achats en bleu, ventes et crédits en vert, frais et débits en orange. Menus : Ordres, Stock, Comptes EVE, puis Administration. L’écran Exécutions est retiré. Listes à 10 lignes par défaut, haut des pages compact. Les choix d’affichage du joueur sont conservés.
+Couleurs identiques sur tout le site : achats en bleu, ventes et crédits en vert, frais et débits en orange. Menus : Synthèse (premier écran, ventes par défaut), Ordres, Stock, Comptes EVE, puis Administration. L’écran Exécutions est retiré. Listes à 10 lignes par défaut, haut des pages compact. Les choix d’affichage du joueur sont conservés.
 Stocks valorisés au prix moyen de CCP, choix de Patrick. Le bouton des filtres se nomme « Réinitialiser les filtres » partout.
+Site web en douze langues, arabe écarté pour l’instant. Noms d’objets toujours en anglais. Effacement des données par compte EVE, avec une alerte sur les limites d’historique de CCP.

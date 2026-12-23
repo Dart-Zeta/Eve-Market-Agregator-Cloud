@@ -22,6 +22,8 @@ window.emaDemo=(()=>{
    const row={character:i%4+1,mode,ref:String(7000+i),date,buy,type,location:places[i%4],total,left,price},done=total-left
    if(mode==='trades')row.client=i%3
    else if(done&&i%5)row.clients=i%4===1&&done>1?[[i%3,Math.ceil(done*0.7),1],[(i+1)%3,done-Math.ceil(done*0.7),1]]:[[i%3,done,0]]
+   // Latest execution, and the amount when the whole quantity is known.
+   if(row.clients)row.exec=[new Date(Math.min(Date.now()-60000,Date.parse(date)+(3+i%7)*5400000)).toISOString(),Math.round(done*price*(i%4===2?99:100))/100]
    rows.push(mode==='open'?{...row,days:90,...(i%5===1?{first:Date.now()-600000}:{})}:mode==='closed'?{...row,state}:row)
    if(mode==='trades'){
     fees.push({character:row.character,ref:String(9000+i),date,kind:'brokers_fee',amount:-price*total*0.015})

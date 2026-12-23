@@ -16,8 +16,6 @@ article{border-top:1px solid #405371;margin:22px 0;padding-top:15px}
 h3{margin:0}button.secondary{color:#bdeafa;background:#13243a}button:disabled{opacity:.55}
 .row{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
 .row button{width:auto;padding:6px 12px}.row select{margin:5px 0;max-width:100%}
-.pilot{background:#0b1524;padding:16px;border-radius:12px;margin:14px 0}
-.pilot p{margin:6px 0;font-size:14px}.pilot b{color:#97eaff}
 @media(max-width:740px){main{grid-template-columns:1fr;margin-top:0}aside{min-height:0;background:#102441}header label{width:100%}}
 body.connected header,body.connected main{max-width:none;padding:12px clamp(8px,1.6vw,32px)}body.connected header{padding-block:7px}body.connected header select{margin-top:0;padding:7px 12px}
 body.connected main{display:block;margin:0 auto}
@@ -32,27 +30,25 @@ body.connected main{display:block;margin:0 auto}
 #profile button:focus-visible,#profile select:focus-visible,#profile input:focus-visible{outline:2px solid #7de0fc;outline-offset:2px}
 #profile button:disabled{cursor:default}
 #profile #sync{background:#80e1f9;color:#051b25}
-#profile .pilot button,#profile article>button{margin-top:12px}
-#profile article{margin-top:0}
 .filters{display:grid;grid-template-columns:repeat(auto-fit,minmax(126px,1fr));gap:10px;margin:9px 0 8px}
 .filters>*{margin:0;min-width:0;font-size:13px;position:relative}
 #profile .filters select,.filters>label>input,#profile .filters .choice{width:100%;display:block;margin:3px 0 0;height:38px;font-size:14px;padding-block:6px}
 #profile .sub,.warning{font-size:13px;color:#a8bed6}
 .warning{color:#ffd696;margin:0 0 10px}
 .gridWrap{overflow:auto;max-height:62vh;border:1px solid #2c4058;border-radius:10px;background:#0b1524}
-:is(#orders,#assetRows,#feeTypes,#feeRows,#autoAccounts){width:100%;border-spacing:0;font-size:14px;font-variant-numeric:tabular-nums;line-height:1.35;text-align:left;overflow-wrap:normal}
-:is(#orders,#assetRows,#feeTypes,#feeRows,#autoAccounts) th{position:sticky;top:0;background:#192a40;color:#adbed4;z-index:1}
-:is(#orders,#assetRows,#feeTypes,#feeRows,#autoAccounts) th button{background:none;color:inherit;border:0;text-align:inherit;padding:5px 10px;white-space:nowrap;min-width:100%;font-size:12px}
-:is(#orders,#assetRows,#feeTypes,#feeRows,#autoAccounts) th[aria-sort] button{color:#90e6ff}
-:is(#orders,#assetRows,#feeTypes,#feeRows,#autoAccounts) td{padding:11px 10px;border-top:1px solid #203249}
-:is(#orders,#assetRows,#feeTypes,#feeRows,#autoAccounts) tr:hover td{background:#12283c}
-:is(#orders,#assetRows,#feeTypes,#feeRows,#autoAccounts) .num{text-align:right;white-space:nowrap}
-#orders td:first-child,#orders td:nth-child(2){white-space:nowrap}
-#orders td:nth-child(3){min-width:130px;font-weight:600}
-#orders td:nth-child(4){min-width:90px}#orders td:nth-child(5){min-width:120px}
-#orders td:nth-child(5){max-width:460px;color:#c3d2e3;font-size:13px}
-:is(#orders,#assetRows,#feeTypes,#feeRows,#autoAccounts) td span{display:block;font-size:12px;margin-top:3px;font-weight:400;color:#8da6c1}
-:is(#orders,#assetRows,#feeTypes,#feeRows,#autoAccounts) td.buy{color:var(--buy)}:is(#orders,#assetRows,#feeTypes,#feeRows,#autoAccounts) td.sell{color:var(--sell)}
+:is(#orders,#assetRows,#feeTypes,#feeRows,#autoAccounts,#trades,#people){width:100%;border-spacing:0;font-size:14px;font-variant-numeric:tabular-nums;line-height:1.35;text-align:left;overflow-wrap:normal}
+:is(#orders,#assetRows,#feeTypes,#feeRows,#autoAccounts,#trades,#people) th{position:sticky;top:0;background:#192a40;color:#adbed4;z-index:1}
+:is(#orders,#assetRows,#feeTypes,#feeRows,#autoAccounts,#trades,#people) th button{background:none;color:inherit;border:0;text-align:inherit;padding:5px 10px;white-space:nowrap;min-width:100%;font-size:12px}
+:is(#orders,#assetRows,#feeTypes,#feeRows,#autoAccounts,#trades,#people) th[aria-sort] button{color:#90e6ff}
+:is(#orders,#assetRows,#feeTypes,#feeRows,#autoAccounts,#trades,#people) td{padding:11px 10px;border-top:1px solid #203249}
+:is(#orders,#assetRows,#feeTypes,#feeRows,#autoAccounts,#trades,#people) tr:hover td{background:#12283c}
+:is(#orders,#assetRows,#feeTypes,#feeRows,#autoAccounts,#trades,#people) .num{text-align:right;white-space:nowrap}
+#orders td:nth-child(-n+3){white-space:nowrap}#profile #orders td .link{white-space:normal}
+#orders td:nth-child(4){min-width:120px;font-weight:600}
+#orders td:nth-child(5){min-width:80px}#orders td:nth-child(6){min-width:110px}
+#orders td:nth-child(6){max-width:460px;color:#c3d2e3;font-size:13px}
+:is(#orders,#assetRows,#feeTypes,#feeRows,#autoAccounts,#trades,#people) td span{display:block;font-size:12px;margin-top:3px;font-weight:400;color:#8da6c1}
+:is(#orders,#assetRows,#feeTypes,#feeRows,#autoAccounts,#trades,#people) td.buy{color:var(--buy)}:is(#orders,#assetRows,#feeTypes,#feeRows,#autoAccounts,#trades,#people) td.sell{color:var(--sell)}
 .empty{text-align:center;padding:32px}
 .pager{margin-top:14px;font-size:14px}
 #statusBox:has(#status:empty){display:none}
@@ -62,18 +58,17 @@ body.connected main{display:block;margin:0 auto}
 #totals{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;margin:0}
 #totals div{padding:10px 16px;border:1px solid #2e435e;border-radius:10px;background:#0b1525}
 #totals span{font-size:13px}#totals b{display:block;font-size:19px;font-variant-numeric:tabular-nums}
-#data button,.pilot button{width:auto;display:inline-block}.pilot button{margin-right:8px!important;padding:6px 12px}
 footer{max-width:1100px;margin:auto;padding:10px 5% 30px;font-size:12px}footer p{font-size:12px;max-width:900px;color:#8da6c1}
 button.link{display:inline;width:auto;background:none!important;border:0;padding:0;color:#7de0fc!important;text-decoration:underline;font-weight:400}
 dialog{max-width:min(620px,94vw);border:1px solid #405371;border-radius:14px;background:#101b2c;color:#edf6ff;padding:24px}
 dialog::backdrop{background:#04080fcc}#dialogText{white-space:pre-line;margin-top:0;color:#dbe7f5}
 dialog .row{justify-content:flex-end;margin-top:18px}
 @media(max-width:560px){
- :is(#orders,#assetRows,#feeTypes,#feeRows,#autoAccounts),:is(#orders,#assetRows,#feeTypes,#feeRows,#autoAccounts) tbody,:is(#orders,#assetRows,#feeTypes,#feeRows,#autoAccounts) tr,:is(#orders,#assetRows,#feeTypes,#feeRows,#autoAccounts) td{display:block}:is(#orders,#assetRows,#feeTypes,#feeRows,#autoAccounts) thead{position:absolute;left:-9999px}
- :is(#orders,#assetRows,#feeTypes,#feeRows,#autoAccounts) tr{border-top:1px solid #2c4058;padding:8px 10px}
- :is(#orders,#assetRows,#feeTypes,#feeRows,#autoAccounts) td{display:grid;grid-template-columns:38% 1fr;gap:8px;border:0;padding:4px 0;max-width:none!important;min-width:0!important;text-align:left!important;white-space:normal!important;overflow-wrap:anywhere}
- :is(#orders,#assetRows,#feeTypes,#feeRows,#autoAccounts) td:before{content:attr(data-label);color:#8da6c1;font-size:12px;font-weight:400}
- :is(#orders,#assetRows,#feeTypes,#feeRows,#autoAccounts) td span{grid-column:2;margin:0}
+ :is(#orders,#assetRows,#feeTypes,#feeRows,#autoAccounts,#trades,#people),:is(#orders,#assetRows,#feeTypes,#feeRows,#autoAccounts,#trades,#people) tbody,:is(#orders,#assetRows,#feeTypes,#feeRows,#autoAccounts,#trades,#people) tr,:is(#orders,#assetRows,#feeTypes,#feeRows,#autoAccounts,#trades,#people) td{display:block}:is(#orders,#assetRows,#feeTypes,#feeRows,#autoAccounts,#trades,#people) thead{position:absolute;left:-9999px}
+ :is(#orders,#assetRows,#feeTypes,#feeRows,#autoAccounts,#trades,#people) tr{border-top:1px solid #2c4058;padding:8px 10px}
+ :is(#orders,#assetRows,#feeTypes,#feeRows,#autoAccounts,#trades,#people) td{display:grid;grid-template-columns:38% 1fr;gap:8px;border:0;padding:4px 0;max-width:none!important;min-width:0!important;text-align:left!important;white-space:normal!important;overflow-wrap:anywhere}
+ :is(#orders,#assetRows,#feeTypes,#feeRows,#autoAccounts,#trades,#people) td:before{content:attr(data-label);color:#8da6c1;font-size:12px;font-weight:400}
+ :is(#orders,#assetRows,#feeTypes,#feeRows,#autoAccounts,#trades,#people) td span{grid-column:2;margin:0}
 }
 #adminMain{display:block}#adminMain #tools{justify-content:flex-start;margin-top:18px}#adminMain #tools button{padding:10px 16px}#events{margin-top:24px}
 .connected #scopeLeft{justify-content:flex-start}
@@ -126,19 +121,19 @@ body.connected footer{max-width:none;padding:10px clamp(8px,1.6vw,32px) 30px}
 #counters{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 0}
 #counters div{flex:1 1 auto;display:flex;align-items:baseline;justify-content:space-between;gap:0 10px;padding:3px 14px;border:1px solid #2e435e;border-radius:8px;background:#0b1525}
 #counters span{font-size:12px;color:#a8bed6}#counters b{font-size:16px;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
-#counters .buy b,#remaining .buy,.pilot p .buy{color:var(--buy)}#counters .sell b,#remaining .sell,.pilot p .sell{color:var(--sell)}
+#counters .buy b,#remaining .buy{color:var(--buy)}#counters .sell b,#remaining .sell{color:var(--sell)}
 /* Stocks */
 #assetBlocks{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin:0}#assetBlocks b small{margin-left:4px}
 @media(max-width:600px){#assetBlocks{grid-template-columns:1fr 1fr}#assetBlocks .all{grid-column:1/-1}}
 #assetBlocks div{--c:#8fa5bd;padding:7px 8px 7px 10px;border:1px solid #2e435e;border-left:4px solid var(--c);border-radius:10px;background:color-mix(in srgb,var(--c) 11%,#101a29)}
 /* One colour per EVE category, away from those of purchases, sales and fees. The others share a neutral one. */
-#assetBlocks .c6{--c:#b79bff}#assetBlocks .c7{--c:#ff9ec4}#assetBlocks .c8{--c:#f2e06b}#assetBlocks .c18{--c:#4fd0e0}#assetBlocks .c25{--c:#e8795f}#assetBlocks .c9{--c:#c3d45c}
-#assetBlocks .c4{--c:#cdb698}#assetBlocks .c17{--c:#e08fe8}#assetBlocks .c20{--c:#e0607f}#assetBlocks .c16{--c:#dfe8f2}#assetBlocks .c5{--c:#f7c8ad}#assetBlocks .c87{--c:#5fa3b5}
+:is(#assetBlocks,#bars) .c6{--c:#b79bff}:is(#assetBlocks,#bars) .c7{--c:#ff9ec4}:is(#assetBlocks,#bars) .c8{--c:#f2e06b}:is(#assetBlocks,#bars) .c18{--c:#4fd0e0}:is(#assetBlocks,#bars) .c25{--c:#e8795f}:is(#assetBlocks,#bars) .c9{--c:#c3d45c}
+:is(#assetBlocks,#bars) .c4{--c:#cdb698}:is(#assetBlocks,#bars) .c17{--c:#e08fe8}:is(#assetBlocks,#bars) .c20{--c:#e0607f}:is(#assetBlocks,#bars) .c16{--c:#dfe8f2}:is(#assetBlocks,#bars) .c5{--c:#f7c8ad}:is(#assetBlocks,#bars) .c87{--c:#5fa3b5}
 #assetBlocks .all{--c:#edf6ff;border-color:#5b7590;border-left-color:var(--c)}#assetBlocks .none{opacity:.5}
 #assetBlocks span{display:block;font-size:12px;color:#a8bed6}#assetBlocks span:first-child{font-size:13px;font-weight:600;color:var(--c)}
 #assetBlocks b{display:block;font-size:18px;font-weight:600;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}#assetBlocks b small{margin-left:5px;font:11px "Segoe UI",Arial,sans-serif;letter-spacing:0;color:#8da6c1}
 #assetRows td.item{min-width:150px;font-weight:600}#assetRows td.place{color:#c3d2e3;font-size:13px}
-.notes{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 26px}.notes p{margin:0}.notes .link,#profile td .link{min-height:0;font-size:inherit}
+.notes{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 26px}.notes p{margin:0}.notes p:empty{display:none}.notes .link,#profile td .link{min-height:0;font-size:inherit}
 #profile .link.quiet{color:#a8bed6!important;text-decoration-style:dotted}
 /* Multiple selection */
 #profile :is(.filters,#blocksField) .choice{padding:6px 30px 6px 12px;background:#0e1726;color:#eff8ff;font-weight:400;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -152,7 +147,7 @@ body.connected footer{max-width:none;padding:10px clamp(8px,1.6vw,32px) 30px}
 .ticks label{display:flex;align-items:center;gap:10px;margin:0;padding:6px 4px;border-radius:6px;color:#dbe7f5;font-size:14px;cursor:pointer}.ticks label:hover{background:#18374a}
 .ticks h4{margin:8px 4px 2px;font-size:12px;font-weight:600;color:#8da6c1}.ticks .none{opacity:.55}
 .ticks input{width:17px;height:17px;margin:0;flex:none;accent-color:#7de0fc}
-#orders td{padding:10px 7px}#orders th button{padding:5px 7px;white-space:normal}#orders td.client{min-width:112px}#profile #orders td .link{min-height:0;font-size:14px;text-align:left}
+#orders td{padding:10px 7px}#orders th button{padding:5px 7px;white-space:normal}#orders td.client{min-width:100px}#profile #orders td .link{min-height:0;font-size:14px;text-align:left}
 #profile .empty button{width:auto;display:inline-block;padding:8px 16px;background:#13243a;color:#bdeafa}
 @media(max-width:560px){#counters div{flex-basis:28%;padding:6px 9px}.filters{position:relative}.field{position:static!important}.field:after{display:none}.panel,.panel.left{left:0;right:0;top:auto;width:auto;margin-top:6px}}
 /* Rows per page, copy of a name, new sales */
@@ -161,7 +156,7 @@ body.connected footer{max-width:none;padding:10px clamp(8px,1.6vw,32px) 30px}
 #profile button.copy{display:inline-block;width:24px;height:24px;min-height:0;margin:-4px 0 -4px 4px;padding:4px;border:0;border-radius:6px;background:none;color:#8da6c1;vertical-align:middle}
 #profile button.copy:is(:hover,:focus-visible){background:#1b3850;color:#dff6ff}#profile button.copy.done{color:var(--sell)}
 .copy svg{display:block;width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.3;stroke-linejoin:round;stroke-linecap:round}
-#orders td b,#assetRows td b{display:flex;align-items:center;font-weight:600}#profile :is(#orders,#assetRows) .copy{flex:none}#profile .filters select{padding-inline:10px 4px}@media(min-width:561px){#profile #orders td.parts{white-space:normal;min-width:98px}}
+:is(#orders,#assetRows,#trades) td b{display:flex;align-items:center;font-weight:600}#profile :is(#orders,#assetRows,#trades) .copy{flex:none}#profile .filters select{padding-inline:10px 4px}@media(min-width:561px){#profile #orders td.parts{white-space:normal;min-width:98px}}
 #orders td span.new{display:block;width:fit-content;margin-top:4px;padding:1px 7px;border-radius:20px;background:#ede3ff;color:#2a1558;font-size:11px;font-weight:700}
 #said{position:absolute;width:1px;height:1px;margin:0;overflow:hidden;clip-path:inset(50%)}
 /* Menu groups */
@@ -180,6 +175,37 @@ body.connected footer{max-width:none;padding:10px clamp(8px,1.6vw,32px) 30px}
 .mapLost{margin-top:12px;padding:8px;border:1px dashed #51677f;border-radius:10px}#profile #mapBack{width:auto;margin-bottom:6px;padding:6px 12px}
 .mapItems{list-style:none;margin:6px 0 12px;padding:0}.mapItems li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 10px;padding:7px 0;border-top:1px solid #203249}.mapItems span{font-size:12px}.mapItems span:last-child{text-align:right}
 @media(max-width:900px){.mapStage{grid-template-columns:minmax(0,1fr);height:auto;overflow:visible}.mapFrame{height:60vh;min-height:360px}#mapSide{border-left:0;border-top:1px solid #2c4058;max-height:none}}
+/* Summary: latest executions and value of the stock */
+#summary{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:12px;align-items:start;margin-top:10px}
+.part{border:1px solid #2c4058;border-radius:10px;background:#0b1524;min-width:0}
+#profile .title{gap:4px 14px;min-height:42px;padding:5px 12px;border-radius:10px 10px 0 0;background:#192a40;font-size:13px}.title h3{font-size:15px}.title p{margin:0;flex:1}.title .link{font-size:inherit!important;min-height:0!important}#profile #tradesReset{min-height:30px;padding:3px 10px;font-size:13px}
+.part .gridWrap{border:0;border-radius:0}.part .pager{margin:0;padding:8px 12px;border-top:1px solid #203249}
+#trades td{padding:7px 10px}#trades td:first-child{white-space:nowrap}#trades td.item{width:46%}#trades td.client{min-width:96px}#trades td.item>span{max-width:300px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#trades td b small{margin-left:4px;font:400 12px "Segoe UI",Arial,sans-serif;letter-spacing:0;color:#a8bed6;white-space:nowrap}#trades td.num{font-weight:600}
+#bars{padding:12px 14px}#bars>span{font-size:13px}#bars strong{display:block;margin-bottom:6px;font-size:22px;letter-spacing:0;font-variant-numeric:tabular-nums}#bars strong small{margin-left:6px;font:12px "Segoe UI",Arial,sans-serif;letter-spacing:0;color:#8da6c1}
+#bars p{margin:8px 0 0;font-size:12px;color:#8da6c1}#bars p .link{min-height:0;font-size:inherit}
+#profile #bars .bar{display:grid;grid-template-columns:minmax(0,1fr) auto 48px;gap:4px 8px;align-items:baseline;width:100%;min-height:0;padding:6px;border:0;border-radius:7px;background:none;color:#edf6ff;font-size:14px;font-weight:400;text-align:left;font-variant-numeric:tabular-nums}#profile #bars .bar:hover{background:#16273c}
+.bar b{font-weight:600}.bar span{color:#dbe7f5}.bar em{font-style:normal;font-size:13px;text-align:right;color:#a8bed6}.bar>i{grid-column:1/-1;height:9px;border-radius:0 4px 4px 0;background:#15243a}.bar i i{display:block;height:100%;border-radius:0 4px 4px 0;background:var(--c,#8fa5bd)}
+@media(max-width:1200px){#summary{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:560px){#counters .wide{flex-basis:60%}#counters div{flex-basis:auto}#counters span{overflow-wrap:normal}#profile #tradesDate{order:1;flex-basis:100%}#profile .title{justify-content:space-between}
+ #trades tr{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;padding:9px 12px}#trades td{display:block;padding:0}#trades td:before{display:none}#trades td.item{grid-area:1/1;width:auto}#trades td.num{grid-area:1/2;text-align:right!important;white-space:nowrap!important}
+ #trades td:first-child{grid-area:2/2;font-size:12px;color:#a8bed6}#trades td:first-child span{display:inline;margin-left:6px}#trades td.client{grid-area:2/1;font-size:13px;color:#c3d2e3}}
+/* Eleven columns in the order lists: they fit from 1366 pixels, in every language. */
+@media(min-width:561px) and (max-width:1500px){#orders{font-size:13px}#orders td{padding:10px 5px}#orders th button{padding:5px;font-size:11px}#orders td span{font-size:11px}#profile #orders td .link{font-size:13px}#profile #orders td.parts{min-width:80px}#orders td:nth-child(4){min-width:110px}#orders td:nth-child(6){min-width:96px;font-size:12px}#orders td.client{min-width:90px}}
+/* EVE accounts: one line per account, one per character */
+#profile #walletRow{margin:4px 0 10px}#walletRow p{margin:0}#list.gridWrap{max-height:none}#people th{padding:9px 12px;font-size:12px}#people td{padding:7px 12px}
+#people .account td{background:#142238;border-top-color:#35506e}#people .account b{color:#97eaff;font-size:16px}#people .account td>span{display:inline;margin-left:12px;font-size:13px}
+#people .pilot td:first-child{padding-left:28px}#people .tools{text-align:right;white-space:nowrap}#people td span.badge{display:inline-block;margin:0 0 0 9px;padding:1px 9px;border-radius:20px;background:#1b4a5c;color:#a0edff}#people td span.state{color:#ffb6a7;max-width:340px}
+#profile #people button{display:inline-block;width:auto;min-height:32px;margin:0 0 0 6px;padding:4px 11px;font-size:13px;background:#13243a;color:#bdeafa}
+#profile #data{margin-top:14px}#data h3{font-size:16px;font-weight:600;color:#adbed4}#data button{width:auto}#profile #data button{background:#13243a;color:#bdeafa}
+@media(max-width:900px){#people .tools{white-space:normal}#profile #people button{margin:2px 0 2px 6px}}
+@media(max-width:560px){#people .account td{display:block}#people .account{padding:0}#people .account td{padding:8px 12px}#people .account td:before,#people .tools:before{display:none}#people .account .tools{padding-top:0}#people .pilot{display:grid;grid-template-columns:repeat(3,auto);gap:6px 12px;padding:9px 12px}#people .pilot td{display:block;padding:0!important}#people .pilot td:before{display:block}#people .pilot td:is(:first-child,:nth-child(6),.tools){grid-column:1/-1}#people .pilot td:nth-child(2){grid-column:1/-1}#people .pilot td:is(:first-child,.tools):before{display:none}#people td.tools{text-align:left!important}#profile #people button{margin:4px 6px 4px 0}}
+#erase h2{margin:0;font-size:20px}#erase p{color:#dbe7f5}.alert{padding:12px 16px;border:1px solid #a3504c;border-radius:10px;background:#2b1719;color:#ffc9bf}#erase .alert p{margin:6px 0 0;color:#ffdcd5}
+#erase label{display:flex;align-items:center;gap:10px;color:#edf6ff;cursor:pointer}#erase label span{color:inherit}#erase input{width:18px;height:18px;margin:0;flex:none;accent-color:#7de0fc}#erase button{margin:0;padding:9px 16px}#erase button.secondary{background:#13243a;color:#bdeafa}
+/* Fonts of the system for Japanese and Korean. A Korean word is not cut. */
+:lang(ja) :is(body,input,select,button),body:lang(ja){font-family:"Segoe UI","Hiragino Sans","Yu Gothic UI",Meiryo,"Noto Sans CJK JP",sans-serif}
+:lang(ko) :is(body,input,select,button),body:lang(ko){font-family:"Segoe UI","Apple SD Gothic Neo","Malgun Gothic","Noto Sans CJK KR",sans-serif}
+body:lang(ko){word-break:keep-all}
 /* Demonstration: nothing to sign in, import or manage */
 .demo #logout,.demo #sync,.demo #goAccounts,.demo #privacy,.demo #retry{display:none!important}
 #preview{font-size:13px;color:#fecf82;background:#342b20;padding:5px 12px;border-radius:20px}#preview:empty{display:none}

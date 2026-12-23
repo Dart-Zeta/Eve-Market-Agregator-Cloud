@@ -1,6 +1,6 @@
 import pg from 'pg'
 import {open,seal,hash,requireOk,fail,chars,identityOf} from './util.js'
-import {mergeMeta,past,forgetHistory} from './rows.js'
+import {mergeMeta,past,forgetHistory,forgetCharacters,outdated} from './rows.js'
 import {pendingOf,number,carry,link,linkVersion} from './clients.js'
 import {blobStore,backupPage,pack} from './blobstore.js'
 
@@ -88,9 +88,9 @@ export function pgStore(connectionString){
  async function relink(q,k,c,incoming){
   if(incoming&&!incoming.length)return
   const r=await q('select * from ema_rows where k=$1 and c=$2 and ($3::int[] is null or type=any($3::int[]))',[k,c,incoming&&[...new Set(incoming.map(r=>r.type))]])
-  const changed=link(r.rows.map(rowOf)).map(({mode,ref,clients})=>({mode,ref,clients}))
-  for(let n=0;n<changed.length;n+=5000)await q(`update ema_rows r set extra=case when x.clients is null then r.extra-'clients' else coalesce(r.extra,'{}')||jsonb_build_object('clients',x.clients) end
-   from jsonb_to_recordset($3::jsonb) as x(mode text,ref text,clients jsonb) where r.k=$1 and r.c=$2 and r.mode=x.mode and r.ref=x.ref`,[k,c,JSON.stringify(changed.slice(n,n+5000))])
+  const changed=link(r.rows.map(rowOf)).map(({mode,ref,clients,exec})=>({mode,ref,clients,exec}))
+  for(let n=0;n<changed.length;n+=5000)await q(`update ema_rows r set extra=case when x.clients is null then r.extra-'clients'-'exec' else coalesce(r.extra,'{}')||jsonb_build_object('clients',x.clients,'exec',x.exec) end
+   from jsonb_to_recordset($3::jsonb) as x(mode text,ref text,clients jsonb,exec jsonb) where r.k=$1 and r.c=$2 and r.mode=x.mode and r.ref=x.ref`,[k,c,JSON.stringify(changed.slice(n,n+5000))])
  }
  // Copy a profile from the previous storage, compare, and leave the source untouched.
  async function importProfile(q,uid){
@@ -161,6 +161,7 @@ export function pgStore(connectionString){
    const {k,d}=await locked(q,uid)
    guard(d)
    const c=chars(d).find(x=>x.id===cid);requireOk(c,403)
+   if(outdated(c,snap))return {d}
    const accepted=mergeMeta(c,snap)
    const refs=[...(snap.open||[]),...(snap.closed||[])].map(r=>r.ref)
    const before=refs.length?(await q("select * from ema_rows where k=$1 and c=$2 and mode in('open','closed') and ref=any($3::text[])",[k,cid,refs])).rows.map(rowOf):[]
@@ -233,6 +234,18 @@ export function pgStore(connectionString){
    const {rows}=await tx(q=>q('select distinct on(k) h,uid from ema_identities order by k,h'))
    for(const r of rows){let uid;try{uid=open('identity/'+r.h,r.uid).uid}catch{continue}yield uid}
   },
+  async erase(uid,account,guard){
+   // The previous copy goes first: a failure can be repeated.
+   await blobStore.eraseCopy(uid,(await store.load(uid)).accounts.find(a=>a.id===account)?.characters.map(c=>c.cid)||[])
+   return tx(async q=>{
+    const {k,d}=await locked(q,uid);guard(d)
+    const a=d.accounts.find(a=>a.id===account);requireOk(a,403)
+    const ids=forgetCharacters(a.characters)
+    for(const table of ['ema_rows','ema_fees','ema_stock','ema_clients'])await q('delete from '+table+' where k=$1 and c=any($2::int[])',[k,ids])
+    await save(q,k,d)
+    return {d}
+   })
+  },
   // ref designates one profile for resetHistory. It never leaves the server unsealed.
   players:cursor=>tx(async q=>{
    const r=await q('select k,doc,(select count(*)::int from ema_rows r where r.k=p.k and mode=any($2)) lines from ema_profiles p where k>$1 order by k limit 50',[String(cursor||''),past])
@@ -248,7 +261,7 @@ export function pgStore(connectionString){
    await q('delete from ema_rows where k=$1 and mode=any($2)',[k,past])
    await q('delete from ema_fees where k=$1',[k])
    await q('delete from ema_clients where k=$1',[k])
-   await q("update ema_rows set extra=extra-'clients' where k=$1 and extra ? 'clients'",[k])
+   await q("update ema_rows set extra=extra-'clients'-'exec' where k=$1 and extra ? 'clients'",[k])
    await save(q,k,d)
   }),
   stats:()=>tx(async q=>{

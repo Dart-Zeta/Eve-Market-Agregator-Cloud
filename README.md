@@ -45,7 +45,7 @@ La version Web est indépendante des programmes Windows décrits plus haut. Raci
 | --- | --- |
 | web/index.html, app.js, app.css | Page joueur, à modifier directement |
 | web/admin.html, admin.js | Administration : Comptes connectés et Système, sans ordre, prix ni solde |
-| web/texts.js | Textes générés par `python scripts/web_texts.py` depuis player.tsv, scripts/preview.tsv et web.tsv |
+| web/texts.js | Textes générés par `python scripts/web_texts.py` depuis player.tsv, scripts/preview.tsv, web.tsv et web-more.tsv (islandais, néerlandais, coréen, japonais) |
 | web/api/ema.js, web/api/cron.js | Points d’entrée du serveur |
 | web/lib | Connexion CCP, lectures ESI, règles, stockages Blob et PostgreSQL |
 | web/catalogue | Objets et catégories en anglais, stations publiées par CCP. À actualiser après une extension du jeu avec `python scripts/web_catalogue.py` |

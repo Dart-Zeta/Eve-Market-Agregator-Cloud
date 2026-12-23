@@ -37,15 +37,16 @@ export function carry(before,orders,found){
 // CCP gives no link between a transaction and an order. It is deduced from item, side, place, price, dates and quantities.
 // An order can be filled the moment it is placed, at a better price than its own: the date then decides.
 // One possible order: certain. Otherwise the closest one, marked as estimated. Nothing fits: no client is written.
-// Returns the orders whose clients changed. clients: [position or null, quantity, estimated 0 or 1], largest first.
-export const linkVersion=2,instant=5000
+// Returns the orders whose link changed. clients: [position or null, quantity, estimated 0 or 1], largest first.
+// exec: [date of the latest linked transaction, amount of all of them].
+export const linkVersion=3,instant=5000
 export function link(rows){
  const groups=new Map(),orders=new Map()
  const groupOf=r=>{const k=r.type+(r.buy?'b':'s');if(!groups.has(k))groups.set(k,{orders:[],trades:[]});return groups.get(k)}
  for(const r of rows){
   if(r.mode==='trades'){groupOf(r).trades.push({at:Date.parse(r.date),r});continue}
   let o=orders.get(r.ref)
-  if(!o){orders.set(r.ref,o={r,copies:[],left:0,got:new Map(),guess:false});groupOf(r).orders.push(o)}
+  if(!o){orders.set(r.ref,o={r,copies:[],left:0,got:new Map(),guess:false,date:'',sum:0});groupOf(r).orders.push(o)}
   o.copies.push(r)
   if(r.total-r.left>=o.left){o.r=r;o.left=r.total-r.left}
  }
@@ -61,7 +62,8 @@ export function link(rows){
   const give=(o,t,guess)=>{
    const n=t.r.client??null,x=o.got.get(n)||[n,0,0]
    x[1]+=t.r.total;if(guess)x[2]=1
-   o.got.set(n,x);o.left-=t.r.total
+   o.got.set(n,x);o.left-=t.r.total;o.sum+=t.r.total*t.r.price
+   if(!o.date||Date.parse(o.date)<t.at)o.date=t.r.date
   }
   // Time between a transaction and the moment the order was placed or its price changed, when the price allows it.
   const gap=(o,t)=>Math.min(...o.steps.filter(s=>o.r.buy?t.r.price<=s[1]+0.005:t.r.price>=s[1]-0.005).map(s=>Math.abs(t.at-s[0])))
@@ -85,8 +87,8 @@ export function link(rows){
  }
  const changed=[]
  for(const o of orders.values()){
-  const clients=[...o.got.values()].map(x=>o.guess?[x[0],x[1],1]:x).sort((a,b)=>b[1]-a[1]),text=JSON.stringify(clients)
-  for(const {clients:old,...r} of o.copies)if(JSON.stringify(old||[])!==text)changed.push(clients.length?{...r,clients}:r)
+  const clients=[...o.got.values()].map(x=>o.guess?[x[0],x[1],1]:x).sort((a,b)=>b[1]-a[1]),exec=[o.date,Math.round(o.sum*100)/100],text=JSON.stringify([clients,exec])
+  for(const {clients:old,exec:was,...r} of o.copies)if(JSON.stringify([old||[],was||['',0]])!==text)changed.push(clients.length?{...r,clients,exec}:r)
  }
  return changed
 }
