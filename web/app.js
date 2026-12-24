@@ -941,7 +941,7 @@ async function run(fn){
  }
  finally{busy=false;$('lang').disabled=false;document.querySelector('section').inert=false;draw()}
  // A success leaves by itself, an error stays until it is closed.
- if(!$('status').className)fading=setTimeout(()=>{$('status').textContent=''},8000)
+ if(!$('status').className)fading=setTimeout(()=>{if(!$('status').className)$('status').textContent=''},8000)
 }
 let fading
 $('statusClose').onclick=()=>{$('status').textContent='';$('status').className=''}
@@ -999,7 +999,7 @@ async function importAll(people,{skipped=[],keep}={}){
   await loadBook()
  }catch(e){$('status').className='error';$('status').textContent=(Object.hasOwn(texts[lang],e.message)?t(e.message):t('Une erreur inattendue est survenue. Rechargez la page.'))+(e.expected?'':' ['+(e.reason||'interface')+']')}
  finally{clearInterval(ticking);importing=busy=false;lock();draw()}
- if(keep)fading=setTimeout(()=>{$('status').textContent=''},8000)
+ if(keep)fading=setTimeout(()=>{if(!$('status').className)$('status').textContent=''},8000)
  if(jobs?.every(fine))closing=setTimeout(closeJobs,10000)
 }
 function closeJobs(){clearTimeout(closing);jobs=null;$('jobs').hidden=true}

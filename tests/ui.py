@@ -228,7 +228,7 @@ try:
         # Ten days ago the only sale of the 30 days before was that of day 15. The sale of day 8 came within the 7 days. No tax was known yet.
         ok('prevu et realise',len(x['past'])==1 and x['past'][0]['days']==7 and abs(x['past'][0]['planned']-20/30*7*100)<1 and abs(x['past'][0]['real']-20*100)<1);shot('prevision')
         ok('prevision : avertissement','pas une promesse' in g.inner_text('#forecastNote'));g.evaluate("void(book=keptBook,renderBook())")
-        go('goAbout');ok('a propos',all(w in g.inner_text('#aboutScreen') for w in ('vue consolidée','historique long','Dart Ofrez','Sur smartphone','vue simplifiée')) and 'ni vendues' not in g.inner_text('#aboutScreen'));ok('a propos : code source',g.is_visible('#aboutScreen #aboutCode') and g.get_attribute('#aboutCode','href')=='https://github.com/Dart-Zeta/Eve-Market-Agregator-Cloud');shot('a-propos')
+        go('goAbout');ok('a propos',all(w in g.inner_text('#aboutScreen') for w in ('vue consolidée','historique long','Dart Ofrez','Sur smartphone','vue simplifiée')) and 'ni vendues' not in g.inner_text('#aboutScreen'));ok('a propos : code source',g.is_visible('#aboutScreen #aboutCode') and 'licence MIT' in g.inner_text('#aboutScreen') and g.get_attribute('#aboutCode','href')=='https://github.com/Dart-Zeta/Eve-Market-Agregator-Cloud');shot('a-propos')
         go('goStock')
         for pilot in 'bc':
             if g.is_hidden('#add'):go('goAccounts')
@@ -350,7 +350,7 @@ try:
             for name in ('Tous les ordres','Comptes EVE','Analyse','Carte','Bilan','Trésorerie','Centres de profit','Prévision','À propos'):
                 t.tap('#goMore');t.locator('.phoneGo').filter(has_text=name).tap();t.wait_for_timeout(250);ok('smartphone : '+name,t.inner_text('#phoneTitle')==name and t.is_hidden('#phone') and t.is_visible('#phoneNav') and t.evaluate('document.documentElement.scrollWidth<=innerWidth'))
                 if width==390:snap(name.replace(' ','-'))
-            t.tap('#goMore');t.locator('button',has_text='vue complète').tap();t.wait_for_timeout(150);ok('smartphone : vue complete',t.is_visible('#menu') and t.is_hidden('#phoneNav'));t.reload();t.wait_for_selector('#menu');t.wait_for_timeout(300);t.wait_for_function(idle,timeout=15000);ok('smartphone : choix garde',t.is_hidden('#phoneNav') and t.is_visible('#phoneBack'));t.tap('#phoneBack');ok('smartphone : retour a la vue simplifiee',t.is_visible('#phoneNav') and t.is_visible('.phoneCard'))
+            t.tap('#goMore');t.locator('button',has_text='vue complète').tap();t.wait_for_timeout(150);ok('smartphone : vue complete',t.is_visible('#menu') and t.is_hidden('#phoneNav'));t.reload();t.wait_for_selector('#menu');t.wait_for_timeout(300);t.wait_for_function(idle,timeout=15000);ok('smartphone : choix garde',t.is_hidden('#phoneNav') and t.is_visible('#phoneBack'));t.tap('#phoneBack');t.wait_for_selector('.phoneCard');ok('smartphone : retour a la vue simplifiee',t.is_visible('#phoneNav') and t.is_visible('.phoneCard'))
             if width==360:
                 for tongue in t.locator('#lang option').evaluate_all('a=>a.map(o=>o.value)'):
                     bad=[]

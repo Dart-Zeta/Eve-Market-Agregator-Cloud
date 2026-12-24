@@ -79,3 +79,6 @@ Chaque joueur peut aussi exporter ses données depuis Comptes EVE et restaurer l
 ## Tester
 
 Dans web : `npm ci`, puis `npm test`. Ajouter DATABASE_URL vers une base de test vide pour contrôler PostgreSQL. `python tests/ui.py` contrôle les pages dans Chrome avec des joueurs fictifs. GitHub exécute tous ces tests à chaque envoi.
+
+## Licence
+Code sous licence MIT (`LICENSE`). Les données, noms et images d’EVE Online restent la propriété de CCP hf. et ne sont pas couverts par cette licence.
