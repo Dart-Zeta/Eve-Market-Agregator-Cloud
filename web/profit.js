@@ -1,0 +1,247 @@
+// Finances screens built on the executions: profit centres and cash forecast. Shares the tables and the wallet history of finance.js.
+const profit=(()=>{
+ const day=86400000,plex=44992,ranked=50,drawn=12,shownOrders=100
+ let people=null,state={},widths={},allPlaces=false
+ const kit=()=>finance.kit,tools=()=>analysis.tools,keyOf=(type,place)=>type+'|'+place
+ const isHub=x=>hubs.find(([id])=>id===x)
+ const placeLabel=x=>x?isHub(x)?.[1]||placeName(x):t('Autres lieux')
+ const brief=(text,most)=>text.length>most?text.slice(0,most-1).trimEnd()+'…':text
+ function info(parent){
+  const b=node(parent,'button','i',()=>ask([t('ISK immobilisé'),t('C’est l’argent déjà engagé dans votre commerce, que vous ne pouvez pas dépenser tout de suite. Il additionne :'),['la valeur de votre stock','la valeur de vos objets en vente','l’ISK bloqué dans vos ordres d’achat'].map(x=>'• '+t(x)).join('\n'),t('Le stock et les objets en vente sont estimés au prix moyen de CCP. L’ISK de votre portefeuille n’est pas compté, car il reste disponible.')].join('\n\n'),{notice:true}))
+  b.type='button';b.className='info';b.title=t('Explication');b.setAttribute('aria-label',t('Explication')+' : '+t('ISK immobilisé'))
+ }
+ // What each sale cost, at the moving average price paid by the whole profile. known: part of the sale whose purchase was seen.
+ // Each fee goes to the place of the sale or order made at the same moment by the same character. CCP gives no other link.
+ function study(){
+  if(book.study)return book.study
+  const trades=book.rows.filter(r=>r.mode==='trades'&&r.type!==plex).map(r=>({r,at:Date.parse(r.date)})).sort((x,y)=>x.at-y.at||y.r.buy-x.r.buy),held=new Map(),sales=[],moments=new Map()
+  const mark=(kind,r,at,entry)=>{const k=kind+r.character+'|'+Math.floor(at/1000);if(!moments.has(k))moments.set(k,[]);moments.get(k).push(entry)}
+  for(const {r,at} of trades){
+   const h=held.get(r.type)||{n:0,v:0};held.set(r.type,h)
+   if(r.buy){h.n+=r.total;h.v+=r.total*r.price;continue}
+   const n=Math.min(h.n,r.total),cost=h.n?h.v*n/h.n:0,sale={id:r.character,at,place:r.location,value:r.total*r.price,known:n/r.total,cost}
+   h.n-=n;h.v=h.n?h.v-cost:0
+   sales.push(sale);mark('s',r,at,sale)
+  }
+  for(const r of book.rows)if(['open','closed'].includes(r.mode)&&r.type!==plex)mark('o',r,Date.parse(r.date),{place:r.location,value:r.total*r.price})
+  const fees=[]
+  for(const f of book.fees)if(f.amount<0){
+   const at=Date.parse(f.date),find=kind=>{for(const shift of [0,1,-1,2,-2]){const x=moments.get(kind+f.character+'|'+(Math.floor(at/1000)+shift));if(x)return x}}
+   const match=f.kind==='brokers_fee'?find('o'):find('s')||(f.kind==='transaction_tax'?null:find('o')),all=match?.reduce((v,x)=>v+x.value,0)
+   if(!all)fees.push({id:f.character,at,place:null,amount:f.amount})
+   else for(const x of match)fees.push({id:f.character,at,place:x.place,known:x.known,amount:f.amount*x.value/all})
+  }
+  return book.study={sales,fees}
+ }
+ function centres(by,from,to){
+  const {sales,fees}=study(),rows=new Map(),inside=x=>x.at>=from&&x.at<to&&people.has(x.id)
+  const own=(id,place)=>by==='character'?id:by==='account'?people.get(id).account:allPlaces||place===null||picked.hubs.has(place)?place:0
+  const row=key=>{if(!rows.has(key))rows.set(key,{key,sell:0,unknown:0,cost:0,fee:0,tied:0});return rows.get(key)}
+  if(by!=='place')for(const [id] of people)row(own(id))
+  else if(!allPlaces)for(const x of picked.hubs)row(x)
+  const parts=new Map()
+  for(const s of sales)if(inside(s)){const r=row(own(s.id,s.place)),lost=s.value*(1-s.known);r.sell+=s.value;r.unknown+=lost;r.cost+=s.cost;const p=parts.get(s.id)||[0,0];p[0]+=s.value-lost;p[1]+=s.value;parts.set(s.id,p)}
+  // The fees of a sale with an unknown cost are left out like the sale. Without a sale to tell, the share of the character's month.
+  let left=0
+  for(const f of fees)if(inside(f)){const p=parts.get(f.id),share=f.known??(p?.[1]?p[0]/p[1]:1);row(own(f.id,f.place)).fee+=f.amount*share;left+=f.amount*(1-share)}
+  // Average of the daily values of the period. The first ones, before the values per place, are used only when there is nothing else.
+  let measured=0,placed=0
+  for(const [id] of people){
+   const days=book.ledger.days.filter(([c,k,v])=>c===id&&v.m&&Date.parse(k)>=from&&Date.parse(k)<to).map(x=>x[2].m),fine=days.filter(m=>m.l),used=fine.length?fine:days
+   if(used.length)measured++;if(fine.length)placed++
+   for(const m of used)if(by!=='place')row(own(id)).tied+=(m.s+m.o+m.e-m.p)/used.length
+    else for(const [place,...v] of m.l||[])row(own(id,place)).tied+=(v[0]+v[1]+v[2])/used.length
+  }
+  const seen=by==='place'?placed:measured,loose=rows.get(null);rows.delete(null)
+  let list=[...rows.values()];for(const r of [...list,...loose?[loose]:[]])r.result=r.sell-r.unknown-r.cost+r.fee
+  list.sort((x,y)=>(x.key===0)-(y.key===0)||y.result-x.result||y.tied-x.tied)
+  if(list.length>ranked){const kept=list.filter(r=>r.key!==0).sort((x,y)=>Math.abs(y.result)+y.tied-Math.abs(x.result)-x.tied).slice(0,ranked-1),rest={key:0,sell:0,unknown:0,cost:0,fee:0,tied:0,result:0};for(const r of list)if(!kept.includes(r))for(const k in rest)if(k!=='key')rest[k]+=r[k];list=[...list.filter(r=>kept.includes(r)),rest]}
+  const total={sell:0,unknown:0,cost:0,fee:0,tied:0,result:0};for(const r of [...list,...loose?[loose]:[]])for(const k in total)total[k]+=r[k]
+  return {by,list,loose,total,left,tied:seen>0,missing:people.size-seen}
+ }
+ function renderCentres(){
+  const {cards,minus,percent,say,heads}=kit(),{floor,after}=tools(),by=$('centreBy').value,sales=study().sales.filter(s=>people.has(s.id)),first=sales.reduce((v,s)=>Math.min(v,s.at),book.ledger.days.filter(([id])=>people.has(id)).reduce((v,x)=>Math.min(v,Date.parse(x[1])),Date.now()))
+  kit().months(first)
+  const from=+$('balanceMonth').value,c=centres(by,from,after('month',from)),{list,total}=c;state.centres=c
+  $('hubBar').hidden=by!=='place';$('hubMain').setAttribute('aria-pressed',String(!allPlaces));$('hubAll').setAttribute('aria-pressed',String(allPlaces));$('hubsField').hidden=allPlaces
+  placeChoices('hubs',book.everyPlace??=new Set(book.rows.map(r=>r.location)))
+  const title=r=>by==='place'?placeLabel(r.key):by==='character'?people.get(r.key).name:r.key,under=r=>by==='place'?isHub(r.key)?placeName(r.key):'':by==='character'?people.get(r.key).account:count([...people.values()].filter(p=>p.account===r.key).length)+' '+t([...people.values()].filter(p=>p.account===r.key).length>1?'personnages':'personnage')
+  const real=list.filter(r=>r.key!==0),known=total.sell-total.unknown,rate=r=>c.tied&&r.tied>0?r.result/r.tied:null
+  const best=real.filter(r=>r.result>0&&rate(r)!=null).sort((x,y)=>rate(y)-rate(x))[0],gains=list.reduce((v,r)=>v+Math.max(0,r.result),0),losses=list.reduce((v,r)=>v-Math.min(0,r.result),0),base=Math.max(gains,losses)
+  const tiedShare=r=>c.tied&&total.tied?r.tied/total.tied:0,share=r=>base?r.result/base:0
+  const watch=real.filter(r=>tiedShare(r)-share(r)>=.1).sort((x,y)=>tiedShare(y)-share(y)-tiedShare(x)+share(x))[0]
+  cards($('centreCards'),[
+   ['Résultat du commerce',minus(total.result),t('Ventes − coût d’achat − frais'),total.result<0?'loss':'gain',total.result],
+   ['Meilleur rendement',best?brief(title(best),26):'—',best?percent(rate(best))+' · '+t('Résultat ÷ ISK immobilisé'):t('Résultat ÷ ISK immobilisé')],
+   ['À surveiller',watch?brief(title(watch),26):'—',watch?t('ISK immobilisé')+' : '+percent(tiedShare(watch))+' · '+t('Résultat')+' : '+percent(share(watch)):t('Beaucoup d’ISK immobilisé pour peu de résultat')],
+   ['Coût d’achat connu',total.sell?percent(known/total.sell):'—',t('Part des ventes comptée dans le résultat')]])
+  const note=$('centreNote'),end=$('centreEnd');note.replaceChildren();end.replaceChildren()
+  if(total.sell&&known/total.sell<.7)say(note,[t('Une grande partie des ventes a un coût d’achat inconnu. Cette part diminue à mesure que votre historique grandit.')],'warn')
+  if(!c.tied)say(note,[t('ISK immobilisé : aucune valeur enregistrée pour cette période. EMA l’enregistre à chaque import.')],'warn')
+  else if(c.missing)say(note,[t('ISK immobilisé : certains personnages ne sont pas encore mesurés.')],'warn')
+  const body=heads('centreRows',['Ventes','Dont coût inconnu','Coût d’achat','Frais et taxes','Résultat','Marge','ISK immobilisé','Rendement'].map(x=>t(x))),head=$('centreRows').tHead.rows[0]
+  head.cells[0].textContent=t({place:allPlaces?'Station':'Hub',account:'Compte',character:'Personnage'}[by]);info(head.cells[7])
+  function put(name,why,r,cls='',loose){
+   const tr=node(body,'tr',''),th=node(tr,'th','');tr.className=cls;th.scope='row';node(th,'b',name);if(why)node(th,'small',why)
+   const sure=r.sell-r.unknown,money=v=>{const td=node(tr,'td',minus(v));td.title=exact(v);if(Math.round(v)<0)td.className='neg'}
+   for(const v of [r.sell,-r.unknown,-r.cost])if(loose)node(tr,'td','—');else money(v)
+   money(r.fee);money(r.result)
+   node(tr,'td',sure>=1&&!loose?percent(r.result/sure):'—')
+   if(c.tied&&!loose)money(r.tied);else node(tr,'td','—')
+   node(tr,'td',!loose&&rate(r)!=null?percent(rate(r)):'—')
+  }
+  for(const r of list)put(title(r),under(r),r)
+  if(c.loose)put(t('Frais non rattachés'),t('Aucune vente ni ordre au même moment'),c.loose,'',true)
+  put(t('Total'),'',total,'sum')
+  say(end,[t('Les ventes au coût inconnu (objets fabriqués, reçus en butin ou achetés avant le premier import) ne comptent pas dans le résultat, ni leurs frais.')+(c.left<-.5?' '+t('Frais non comptés')+' : '+minus(-c.left)+' ISK.':''),
+   t('Chaque vente est comptée là où l’objet est vendu, même s’il a été acheté ailleurs ou par un autre de vos personnages.'),
+   t('ISK immobilisé : moyenne des valeurs enregistrées pendant la période.')+' '+t('Le PLEX n’est pas compté.'),
+   t('Ce résultat diffère de celui du Bilan, qui compte aussi les changements de prix du stock.')])
+  bars(list.slice(0,drawn).map(r=>({name:title(r),tied:tiedShare(r),share:share(r)})),list.length)
+ }
+ function bars(list,all){
+  const box=$('centreChart'),{put,scale}=tools(),{percent}=kit(),width=box.clientWidth;box.replaceChildren();$('centreMore').textContent=all>list.length?'+ '+count(all-list.length):'';if(!width||!list.length)return
+  const left=Math.min(200,width*.3),right=54,step=46,height=list.length*step+24,ticks=scale(Math.min(0,...list.map(r=>r.share)),Math.max(.1,...list.flatMap(r=>[r.share,r.tied]))),low=ticks[0],high=ticks.at(-1),x=v=>left+(v-low)/(high-low)*(width-left-right)
+  const svg=put(box,'svg',{width,height,role:'img','aria-labelledby':'centreTitle'})
+  for(const v of ticks){put(svg,'line',{x1:x(v),x2:x(v),y1:2,y2:height-22,stroke:Math.abs(v)<1e-9?'#6d88a6':'#1e3047'});put(svg,'text',{x:x(v),y:height-6,'text-anchor':'middle'},percent(Math.abs(v)<1e-9?0:v))}
+  list.forEach((r,i)=>{
+   const y=i*step+6;put(svg,'text',{x:left-10,y:y+20,'text-anchor':'end',class:'name'},brief(r.name.split(' - ')[0],Math.floor(left/8)))
+   for(const [n,v,fill] of [[0,r.tied,'#7db0ff'],[1,r.share,r.share<0?'#ff9f8e':'#64e3bb']]){
+    const a=Math.min(x(0),x(v)),b=Math.max(x(0),x(v))
+    if(b-a>.3)put(svg,'rect',{x:a,y:y+n*16,width:b-a,height:14,rx:3,fill})
+    put(svg,'text',{x:b+6,y:y+n*16+11},percent(Math.abs(v)<.0005?0:v))
+   }
+   put(put(svg,'rect',{x:0,y:y-4,width,height:step-4,fill:'transparent'}),'title',{},r.name+'\n'+t('Part de l’ISK immobilisé')+' : '+percent(r.tied)+'\n'+t('Part du résultat')+' : '+percent(r.share))
+  })
+ }
+ // Sales of the 30 days before a moment, per item and place, for the whole profile.
+ function paces(at){
+  const from=at-30*day,all=(book.sold??=book.rows.filter(r=>r.mode==='trades'&&!r.buy).map(r=>({r,at:Date.parse(r.date)})).sort((x,y)=>x.at-y.at)),first=book.began??=book.rows.reduce((v,r)=>r.mode==='trades'?Math.min(v,Date.parse(r.date)):v,Infinity),out=new Map()
+  // Few days known: at least a week, or one good day would look like a habit.
+  const span=Math.min(30,Math.max(7,(at-first)/day))
+  for(const {r,at:x} of all)if(x>=from&&x<=at){const k=keyOf(r.type,r.location),p=out.get(k)||{n:0,quantity:0,weeks:new Set()};p.n++;p.quantity+=r.total;p.weeks.add(Math.floor((at-x)/day/7));out.set(k,p)}
+  for(const p of out.values()){p.pace=p.quantity/span;p.trust=p.n>=10&&p.weeks.size>=3?3:p.n>=3?2:1}
+  return out
+ }
+ // Slowest and best weeks compared with the average one. Under four known weeks, a wide fixed range.
+ function range(at){
+  const weeks=Math.min(8,Math.floor((at-book.began)/day/7));if(!(weeks>=4))return {low:.5,high:1.5,fixed:true}
+  const sums=Array(weeks).fill(0);for(const {r,at:x} of book.sold){const n=Math.floor((at-x)/day/7);if(x<=at&&n<weeks)sums[n]+=r.total*r.price}
+  sums.sort((x,y)=>x-y);const mean=sums.reduce((v,x)=>v+x,0)/weeks,some=Math.max(1,Math.round(weeks/4)),of=list=>list.reduce((v,x)=>v+x,0)/some/mean
+  return mean?{low:Math.min(.9,Math.max(.2,of(sums.slice(0,some)))),high:Math.max(1.1,Math.min(2,of(sums.slice(-some)))),fixed:false}:{low:.5,high:1.5,fixed:true}
+ }
+ // Sales tax really paid lately, per character, or that of the profile.
+ function taxes(at){
+  const paid=new Map(),add=(id,n,v)=>{for(const k of [id,0]){const x=paid.get(k)||[0,0];x[n]+=v;paid.set(k,x)}}
+  for(const f of book.fees)if(f.kind==='transaction_tax'){const x=Date.parse(f.date);if(x>at-30*day&&x<=at)add(f.character,0,-f.amount)}
+  for(const {r,at:x} of book.sold)if(x>at-30*day&&x<=at)add(r.character,1,r.total*r.price)
+  return id=>{for(const k of [id,0]){const x=paid.get(k);if(x?.[1]&&x[0]>0)return Math.min(.15,x[0]/x[1])}return 0}
+ }
+ // Orders for the same item in the same place share one pace, the cheapest first. until: days before the order ends.
+ function plan(orders,at){
+  const pace=paces(at),tax=taxes(at),groups=new Map()
+  for(const o of orders){const k=keyOf(o.type,o.place);if(!groups.has(k))groups.set(k,[]);groups.get(k).push({...o,net:o.price*(1-tax(o.id)),until:o.end?Math.max(0,(o.end-at)/day):Infinity})}
+  const out=[]
+  for(const [k,list] of groups){list.sort((x,y)=>x.price-y.price);const p=pace.get(k);list.forEach(o=>{o.pace=p?.pace||0;o.trust=p?.trust||0});out.push(list)}
+  function run(factor){
+   const lines=[]
+   for(const list of out){let start=0;for(const o of list){
+    if(!o.pace){lines.push({o,sold:()=>0,most:0});continue}
+    const speed=o.pace*factor,begin=Math.min(start,o.until),stop=Math.min(begin+o.left/speed,o.until),most=(stop-begin)*speed
+    lines.push({o,begin,stop,speed,most,sold:d=>Math.min(most,Math.max(0,d-begin)*speed)});start=Math.max(start,stop)
+   }}
+   return lines
+  }
+  return {run,income:(lines,d,mine)=>lines.reduce((v,l)=>mine.has(l.o.id)?v+l.sold(d)*l.o.net:v,0)}
+ }
+ const readAt=p=>p.synced?p.synced*1000:demo?Date.now():0
+ const waiting=()=>book.rows.filter(r=>r.mode==='open'&&!r.buy&&r.left>0&&stateOf(r)==='open').map(r=>({id:r.character,type:r.type,place:r.location,left:r.left,price:r.price,end:r.days?Date.parse(r.date)+r.days*day:0}))
+ // Forecasts recorded each week, compared with what these items really brought.
+ function past(){
+  const weeks=new Map(),done=[]
+  for(const [id,,v] of book.ledger.days)if(v.f){const w=Math.floor((v.f.at/day+3)/7);if(!weeks.has(w))weeks.set(w,[]);weeks.get(w).push({id,...v.f})}
+  for(const list of weeks.values()){
+   const mine=list.filter(f=>people.has(f.id));if(!mine.length)continue
+   const at=Math.max(...mine.map(f=>f.at)),p=plan(list.flatMap(f=>f.o.map(([type,place,left,price,end])=>({id:f.id,type,place,left,price,end}))),at),lines=p.run(1),tax=taxes(at)
+   for(const days of [7,30]){
+    if(!mine.every(f=>readAt(people.get(f.id))>=at+days*day))continue
+    let real=0
+    for(const f of mine){
+     const left=new Map();for(const [type,place,n] of f.o){const k=keyOf(type,place);left.set(k,(left.get(k)||0)+n)}
+     for(const {r,at:x} of book.sold)if(r.character===f.id&&x>at&&x<=at+days*day){const k=keyOf(r.type,r.location),n=Math.min(left.get(k)||0,r.total);if(n){left.set(k,left.get(k)-n);real+=n*r.price*(1-tax(f.id))}}
+    }
+    done.push({at,days,planned:p.income(lines,days,people),real})
+   }
+  }
+  return done.sort((x,y)=>y.at-x.at||x.days-y.days).slice(0,10)
+ }
+ const rhythm=v=>t('{n} par jour').replace('{n}',v.toLocaleString(localeOf(lang),{maximumSignificantDigits:v<10?2:3}))
+ const lasting=(key,n)=>t(key).replace('{n}',count(Math.max(1,Math.round(n))))
+ function renderForecast(){
+  const {cards,minus,percent,say,heads,written,line}=kit(),known=[...people.values()].filter(p=>p.balance!=null),read=[...people.values()].map(p=>p.synced||0).filter(Boolean),at=read.length?Math.max(...read)*1000:Date.now(),days=+$('horizon').value
+  paces(at);const all=waiting(),p=plan(all,at),width=range(at),mid=p.run(1),low=p.run(width.low),high=p.run(width.high),income=(lines,d)=>p.income(lines,d,people)
+  const own=mid.filter(l=>people.has(l.o.id)),blind=own.filter(l=>!l.o.pace),balance=known.reduce((v,x)=>v+x.balance,0),want=income(mid,days),about=v=>'≈ '+minus(v)
+  state.forecast={at,days,balance,orders:own.length,blind:blind.length,low:income(low,days),mid:want,high:income(high,days),range:width}
+  const inDays=n=>t('Sous {n} jours').replace('{n}',n)
+  cards($('forecastCards'),[
+   ['Solde actuel',known.length?minus(balance):'—',t('Portefeuille réel au dernier import'),'',known.length?balance:null],
+   ['ISK attendu',about(want),inDays(days)+' · '+minus(income(low,days))+' – '+minus(income(high,days)),'',want],
+   ['Solde estimé',known.length?about(balance+want):'—',inDays(days)+' · '+t('Sans nouvel achat ni nouvel ordre'),'',known.length?balance+want:null],
+   ['Ordres non comptés',minus(blind.reduce((v,l)=>v+l.o.left*l.o.price,0)),t('Sans rythme de vente connu')+' : '+count(blind.length),'',blind.reduce((v,l)=>v+l.o.left*l.o.price,0)]])
+  const note=$('forecastNote');note.replaceChildren();node(note,'b',t('Estimation, pas une promesse.'));note.append(' '+t('EMA suppose que vos ordres se vendent au rythme de vos 30 derniers jours, au prix affiché. Un concurrent moins cher ou un changement du marché peut tout modifier.')+(width.fixed?' '+t('Votre historique est encore court : l’écart entre prudent et favorable est fixé à 50 %.'):''))
+  const body=heads('outlookRows',[7,30,90].map(inDays)),put=(name,why,lines,cls)=>line(body,t(name),t(why),[7,30,90].map(d=>income(lines,d)),cls)
+  put('Prudent','Rythme de vos semaines les plus lentes',low);put('Probable','Rythme moyen de vos ventes',mid,'sum');put('Favorable','Rythme de vos meilleures semaines',high)
+  const rows=heads('forecastRows',['Reste à vendre','Valeur au prix affiché','Rythme de vente','Tout vendu dans','ISK attendu','Fiabilité'].map(x=>t(x)))
+  $('forecastRows').tHead.rows[0].cells[0].textContent=t('Objet')
+  own.sort((x,y)=>y.sold(days)*y.o.net-x.sold(days)*x.o.net||y.o.left*y.o.price-x.o.left*x.o.price)
+  for(const l of own.slice(0,shownOrders)){
+   const o=l.o,tr=node(rows,'tr',''),th=node(tr,'th',''),unsold=o.left-l.most;th.scope='row';node(th,'b',book.types[o.type]?.[0]||'#'+o.type);node(th,'small',placeLabel(o.place)+(people.size>1?' · '+people.get(o.id).name:''))
+   node(tr,'td',count(o.left));node(tr,'td',minus(o.left*o.price)).title=exact(o.left*o.price);node(tr,'td',o.pace?rhythm(o.pace):'—')
+   const when=node(tr,'td','')
+   if(!o.pace)when.textContent='—'
+   else if(unsold>=.5){node(when,'span',lasting('Expire dans {n} j',o.until)).className='late';node(when,'small',t('Invendus estimés')+' : '+count(Math.round(unsold)))}
+   else when.textContent=lasting('≈ {n} j',l.stop)
+   node(tr,'td',o.pace?minus(l.sold(days)*o.net):t('Non compté'));node(node(tr,'td',''),'span',t(['Inconnue','Faible','Moyenne','Bonne'][o.trust])).className='trust t'+o.trust
+  }
+  $('forecastMore').textContent=own.length>shownOrders?'+ '+count(own.length-shownOrders):'';$('forecastEmpty').hidden=own.length>0;$('forecastEmpty').textContent=t('Aucun ordre de vente en cours.');$('forecastRows').hidden=!own.length
+  const checks=past(),table=heads('pastRows',checks.length?['Durée','Prévu','Réel','Écart'].map(x=>t(x)):[]);state.past=checks
+  if(checks.length)$('pastRows').tHead.rows[0].cells[0].textContent=t('Prévision du')
+  for(const c of checks){const tr=node(table,'tr','');node(node(tr,'th',''),'b',written(c.at));node(tr,'td',t('{n} jours').replace('{n}',c.days));node(tr,'td',minus(c.planned));node(tr,'td',minus(c.real));node(tr,'td',c.planned>=1?(c.real>c.planned?'+':'')+percent(c.real/c.planned-1):'—')}
+  $('pastEmpty').hidden=checks.length>0;$('pastEmpty').textContent=t('EMA enregistre une prévision par semaine. La première comparaison apparaîtra 7 jours après la première prévision.')
+  $('forecastEnd').replaceChildren();say($('forecastEnd'),[t('Taxes de vente déduites. Les futurs achats, les nouveaux ordres et les autres dépenses ne sont pas prévus. L’ISK de vos ordres d’achat a déjà quitté votre portefeuille.')])
+  curve(at,days,balance,known.length?[low,mid,high].map(lines=>d=>balance+income(lines,d)):null)
+ }
+ function curve(at,days,balance,lines){
+  const box=$('forecastChart'),{put,scale,short,mark}=tools(),width=box.clientWidth,height=260,left=66,right=22,top=22,bottom=26;box.replaceChildren();if(!width||!lines)return
+  const back=[];for(let n=30;n>0;n--){const x=Math.floor((at-n*day)/day)*day+day;if(x<at)back.push([x,kit().total(x)])}back.push([at,balance])
+  const steps=[...Array(31)].map((_,i)=>days*i/30),[low,mid,high]=lines.map(f=>steps.map(d=>[at+d*day,f(d)])),values=[...back.map(p=>p[1]).filter(v=>v!=null),...low.map(p=>p[1]),...high.map(p=>p[1])]
+  const ticks=scale(Math.min(...values),Math.max(...values)),bottomValue=ticks[0],topValue=ticks.at(-1),from=back[0][0],to=at+days*day
+  const x=v=>left+(v-from)/(to-from)*(width-left-right),y=v=>top+(topValue-v)/(topValue-bottomValue)*(height-top-bottom),path=list=>list.map((p,i)=>(i?'L':'M')+x(p[0]).toFixed(1)+' '+y(p[1]).toFixed(1)).join('')
+  const svg=put(box,'svg',{width,height,role:'img','aria-labelledby':'forecastTitle'})
+  for(const v of ticks){put(svg,'line',{x1:left,x2:width-right,y1:y(v),y2:y(v),stroke:'#1e3047'});put(svg,'text',{x:left-8,y:y(v)+4,'text-anchor':'end'},short(v))}
+  for(const [v,anchor] of [[from,'start'],[at,'middle'],[to,'end']])put(svg,'text',{x:x(v),y:height-8,'text-anchor':anchor},mark('day',v))
+  put(svg,'path',{d:path(high)+path([...low].reverse()).replace('M','L')+'Z',fill:'#7db0ff',opacity:.22})
+  put(svg,'line',{x1:x(at),x2:x(at),y1:top-8,y2:height-bottom,stroke:'#6d88a6','stroke-dasharray':'3 4'})
+  put(svg,'text',{x:x(at)-8,y:12,'text-anchor':'end'},t('Réel'));put(svg,'text',{x:x(at)+8,y:12},t('Estimation'))
+  let part=[];for(const p of [...back,null]){if(p&&p[1]!=null){part.push(p);continue}if(part.length>1)put(svg,'path',{d:path(part),fill:'none',stroke:'#fff','stroke-width':2.2});part=[]}
+  put(svg,'path',{d:path(mid),fill:'none',stroke:'#7db0ff','stroke-width':2.4,'stroke-dasharray':'6 5'})
+  for(const [p,fill] of [[mid[0],'#fff'],[mid.at(-1),'#7db0ff']])put(put(svg,'circle',{cx:x(p[0]),cy:y(p[1]),r:4.5,fill,stroke:'#0d1828','stroke-width':1.5}),'title',{},kit().minus(p[1])+' ISK')
+ }
+ function render(){if(screen==='centres')renderCentres();else renderForecast()}
+ document.addEventListener('DOMContentLoaded',()=>{
+  for(const id of ['centreBy','horizon'])$(id).onchange=()=>renderBook()
+  for(const [id,x] of [['hubMain',false],['hubAll',true]])$(id).onclick=()=>{allPlaces=x;renderBook()}
+  const seen=new ResizeObserver(list=>{for(const e of list){const now=Math.round(e.contentRect.width),id=e.target.id;if(now&&now!==widths[id]){widths[id]=now;if(book?.ledger&&people&&screen===(id==='centreChart'?'centres':'forecast'))render()}}})
+  for(const id of ['centreChart','forecastChart'])seen.observe($(id))
+ })
+ return {
+  show(chosen){people=chosen;render();if(screen==='centres'){$('legendInfo').replaceChildren();info($('legendInfo'))}},
+  clear(){
+   people=null;state={};allPlaces=false;$('centreBy').value='place';$('horizon').value='30'
+   for(const id of ['centreCards','centreNote','centreEnd','centreChart','centreMore','forecastCards','forecastNote','forecastEnd','forecastChart','forecastMore'])$(id).replaceChildren()
+   for(const id of ['centreRows','outlookRows','forecastRows','pastRows']){$(id).tHead.rows[0].replaceChildren();$(id).tBodies[0].replaceChildren()}
+  },
+  // For the checks: what is drawn.
+  state:()=>state
+ }
+})()

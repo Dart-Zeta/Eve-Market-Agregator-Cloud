@@ -212,5 +212,19 @@ Ce lot remplace, dans le lot 6, la case « Gain net » de l’Analyse quand les 
 - Effacement d’un compte, retrait, suppression et remise à zéro par l’administrateur : mouvements et valeurs partent aussi. Export : `movements` et `values`. La restauration ne les reprend pas.
 - Retour à une version antérieure : possible, elle ignore les deux tables. Un personnage retiré sous cette version y laisserait ses lignes jusqu’à la prochaine modification du profil.
 
+### Lot 12 du 24 décembre 2026
+- Trois écrans : « Centres de profit » et « Prévision » (`web/profit.js`, menu Finances), « À propos » après Comptes EVE, aussi au pied de page avant la connexion. Aucune nouvelle autorisation EVE, aucune nouvelle table.
+- Centres de profit, par mois, par lieu, compte ou personnage. Par lieu : 5 hubs (Jita, Amarr, Dodixie, Rens, Hek), le reste dans « Autres lieux » ; « Toutes les stations » pour le détail. Hubs au choix du joueur, gardés dans le profil (`prefs.hubs`, 100 au plus), pour cet écran seulement. Le total est le même dans toutes les vues.
+- Résultat = ventes au coût connu − coût d’achat − frais. Coût : prix d’achat moyen mobile par objet, sur tout le profil et par ordre de date. Une vente compte là où l’objet est vendu. Coût inconnu (fabriqué, butin, acheté avant le premier import) : montré, jamais deviné, hors du résultat avec sa part de frais. PLEX hors calcul.
+- Le résultat diffère de celui du Bilan, qui compte aussi la variation de valeur du stock.
+- Frais par lieu : CCP ne donne pas de lien. Taxe rattachée à la vente, commission à l’ordre du même personnage au même moment, à 2 secondes près. Le reste : « Frais non rattachés », jamais réparti. Taux de rattachement à vérifier sur un compte réel.
+- ISK immobilisé = stock + objets en vente + ISK bloqué, hors portefeuille : moyenne des valeurs du mois. Bouton « i » : explication. Valeurs par lieu dans `ema_days` (`m.l`, 60 lieux au plus, puis lieu 0), depuis cette version.
+- Prévision à 7, 30 ou 90 jours : rythme des ventes des 30 derniers jours par objet et lieu × prix affiché − taxe de vente récente, sans dépasser la quantité ni l’expiration. Ordres du même objet au même lieu : un seul rythme, le moins cher d’abord.
+- Prudent et favorable : semaines les plus lentes et les meilleures. Moins de 4 semaines d’historique : ± 50 %. Fiabilité : bonne (10 ventes sur 3 semaines), moyenne (3 ventes), faible, inconnue (ordre montré, non compté).
+- Non prévus : futurs achats, nouveaux ordres, autres dépenses. L’ISK des ordres d’achat a déjà quitté le portefeuille.
+- « Prévu et réalisé » : au premier import de la semaine (lundi), les ordres de vente sont gardés dans `ema_days` (`f`, 300 au plus) ; comparaison après 7 et 30 jours, dès que tous les personnages choisis ont été relus.
+- À propos : texte dans `web/index.html`, bouton vers le texte de confidentialité, inchangé. Contact : celui du pied de page.
+- Retour à une version antérieure : possible, elle ignore les nouveaux champs.
+
 ### Limites
 Les transactions que CCP ne fournit plus restent sans client. Le gain net est un flux de trésorerie : un stock acheté et non vendu compte comme une dépense. Le réglage de l’import automatique ne figure pas dans la sauvegarde : une restauration revient à un import quotidien. Les connexions sont comptées à partir de la mise en ligne de ce menu : les précédentes n’étaient pas enregistrées. Une réinitialisation ne modifie ni les sauvegardes déjà téléchargées ni les anciennes copies Blob. La limitation des requêtes est propre à chaque instance du serveur. Les structures de joueurs gardent leur numéro : leur nom exige un droit CCP supplémentaire. Le journal CCP couvre 30 jours. Après passage à PostgreSQL, un retour à Blob perdrait les nouveautés. Les anciennes copies Blob sont conservées jusqu’à la suppression du compte ou une décision de Patrick. Les traductions n’ont pas été relues par des natifs.

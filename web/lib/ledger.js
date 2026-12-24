@@ -2,11 +2,13 @@ import {taxes} from './esi.js'
 // Values and ISK movements kept for the Finances screens.
 // c.moves: journal entries other than market fees and executions, {ref,date,kind,amount}. No text and no party: they can name other players.
 // c.days: [[day,{m,a,b,i,o}]]. m: last valuation of the day. a, b: wallet before the first and after the last journal entry of the day.
+// m.l: [[place,stock,on sale,held by buy orders]], without PLEX. Place 0: the smallest ones together.
+// f: sell orders of the first reading of each week, {at,o:[[item,place,left,price,end]]}, to compare a forecast with what was sold.
 // i, o: executions received and paid according to the journal.
 // c.known: [[from,to]] periods, in milliseconds, whose journal was read without a gap.
-const day=86400000,plex=44992
+const day=86400000,plex=44992,mostPlaces=60,mostOffers=300
 export const dayOf=t=>new Date(t).toISOString().slice(0,10)
-export function forgetLedger(c){delete c.moves;delete c.days;delete c.known}
+export function forgetLedger(c){delete c.moves;delete c.days;delete c.known;delete c.week}
 // CCP gives 30 days. The oldest one can be cut, so it is left out.
 const firstFull=at=>Date.parse(dayOf(at-30*day))+day
 export function readJournal(c,snap,accepted,own){
@@ -32,21 +34,33 @@ export function valuation(c,snap,open,stock){
  const p=snap.prices,read=['wallet','orders','assets']
  if(!p||!Object.keys(p).length||c.balance==null||!read.every(r=>c.esi?.[r]?.expires)||snap.failures.some(f=>/^esi_(wallet|orders|assets)_[^_]+$/.test(f)))return null
  const m={at:snap.started,w:c.balance,e:0,o:0,s:0,p:0,u:0}
- const add=(key,type,quantity)=>{if(!quantity)return;const price=p[type];if(price==null){m.u++;return}m[key]+=price*quantity;if(type===plex)m.p+=price*quantity}
- for(const r of open)if(r.buy)m.e+=r.escrow||0;else add('o',r.type,r.left)
- for(const [type,,quantity,copies=0] of stock){add('s',type,quantity-copies);if(copies)m.u++}
+ const places=new Map(),at=(place,n,v)=>{const x=places.get(place)||[0,0,0];x[n]+=v;places.set(place,x)}
+ const add=(key,type,quantity,place)=>{if(!quantity)return;const price=p[type];if(price==null){m.u++;return}m[key]+=price*quantity;if(type===plex)m.p+=price*quantity;else at(place,key==='s'?0:1,price*quantity)}
+ for(const r of open)if(r.buy){m.e+=r.escrow||0;at(r.location,2,r.escrow||0)}else add('o',r.type,r.left,r.location)
+ for(const [type,place,quantity,copies=0] of stock){add('s',type,quantity-copies,place);if(copies)m.u++}
  for(const k of ['e','o','s','p'])m[k]=Math.round(m[k]*100)/100
+ const all=[...places].map(([place,v])=>[place,...v.map(Math.round)]).filter(x=>x[1]||x[2]||x[3]).sort((x,y)=>y[1]+y[2]+y[3]-x[1]-x[2]-x[3]),rest=all.slice(mostPlaces)
+ m.l=rest.length?[...all.slice(0,mostPlaces),[0,...[1,2,3].map(n=>rest.reduce((v,x)=>v+x[n],0))]]:all
  return m
+}
+// Once a week, counted from Monday, and only with a new list of orders.
+export function offers(c,snap,accepted,open){
+ const week=Math.floor((snap.started/day+3)/7)
+ if(!accepted.has('orders')||!snap.open||c.week===week)return null
+ c.week=week
+ const list=open.filter(r=>!r.buy&&r.left>0).map(r=>[r.type,r.location,r.left,r.price,r.days?Date.parse(r.date)+r.days*day:0])
+ return {at:snap.started,o:list.sort((x,y)=>y[2]*y[3]-x[2]*x[3]).slice(0,mostOffers)}
 }
 export function joinDay(old,add){
  const out={...old,...add}
  if(old?.m&&add.m&&old.m.at>add.m.at)out.m=old.m
+ if(old?.f)out.f=old.f
  return out
 }
 export function mergeLedger(c,snap,accepted,own){
  const {moves,days}=readJournal(c,snap,accepted,own)
  if(moves.length)c.moves=[...new Map([...(c.moves||[]),...moves].map(m=>[m.ref,m])).values()]
- const m=valuation(c,snap,(c.rows||[]).filter(r=>r.mode==='open'),c.stock||[]),all=new Map(c.days||[])
- for(const [k,v] of m?[...days,[dayOf(m.at),{m}]]:days)all.set(k,joinDay(all.get(k),v))
+ const open=(c.rows||[]).filter(r=>r.mode==='open'),m=valuation(c,snap,open,c.stock||[]),f=offers(c,snap,accepted,open),all=new Map(c.days||[])
+ for(const [k,v] of [...days,...m||f?[[dayOf(snap.started),{...m&&{m},...f&&{f}}]]:[]])all.set(k,joinDay(all.get(k),v))
  if(all.size)c.days=[...all].sort((x,y)=>x[0]<y[0]?-1:1)
 }

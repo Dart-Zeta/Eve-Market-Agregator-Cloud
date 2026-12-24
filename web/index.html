@@ -24,8 +24,11 @@
 <button id="goMap" data-i="Carte"></button></div>
 <div role="group" aria-labelledby="menuFinance"><span id="menuFinance"><span data-i="Finances"></span> (Beta)</span>
 <button id="goBalance" data-i="Bilan"></button>
-<button id="goTreasury" data-i="Trésorerie"></button></div>
+<button id="goTreasury" data-i="Trésorerie"></button>
+<button id="goCentres" data-i="Centres de profit"></button>
+<button id="goForecast" data-i="Prévision"></button></div>
 <button id="goAccounts" data-i="Comptes EVE"></button>
+<button id="goAbout" data-i="À propos"></button>
 <a id="admin" href="/admin.html" data-i="Administration" hidden></a>
 </nav>
 <div class="content">
@@ -35,7 +38,7 @@
 <div class="field" id="blocksField" hidden><button type="button" class="choice" id="blocks" aria-expanded="false"></button><div class="panel" id="blocksPanel" role="group" aria-labelledby="blocks" hidden></div></div>
 <div class="field mapField"><span class="hush" data-i="Catégorie" id="mapCategoryName"></span><button type="button" class="choice" id="mapCategory" aria-expanded="false" aria-labelledby="mapCategoryName mapCategory"></button><div class="panel" id="mapCategoryPanel" role="group" aria-labelledby="mapCategoryName" hidden></div></div>
 <div class="field mapField"><span class="hush" data-i="Nom de l’objet" id="mapItemName"></span><button type="button" class="choice" id="mapItem" aria-expanded="false" aria-labelledby="mapItemName mapItem"></button><div class="panel" id="mapItemPanel" role="group" aria-labelledby="mapItemName" hidden></div></div>
-<select id="balanceMonth" hidden></select><select id="cashStep" hidden><option value="month" data-i="Par mois" selected></option><option value="week" data-i="Par semaine"></option><option value="day" data-i="Par jour"></option><option value="year" data-i="Par année"></option></select></div>
+<select id="centreBy" hidden><option value="place" data-i="Par lieu" selected></option><option value="account" data-i="Par compte"></option><option value="character" data-i="Par personnage"></option></select><select id="balanceMonth" hidden></select><select id="horizon" hidden><option value="7" data-i="7 jours"></option><option value="30" data-i="30 jours" selected></option><option value="90" data-i="90 jours"></option></select><select id="cashStep" hidden><option value="month" data-i="Par mois" selected></option><option value="week" data-i="Par semaine"></option><option value="day" data-i="Par jour"></option><option value="year" data-i="Par année"></option></select></div>
 <div class="row"><button id="sync" data-i="Import des données"></button><button class="secondary" id="logout" data-i="Se déconnecter"></button></div></div>
 <p id="said" role="status"></p>
 <div id="jobs" hidden><div class="row"><b id="jobsTitle" aria-live="polite"></b><button class="secondary" id="jobsMore" hidden></button><button class="secondary" id="jobsClose" data-i="Fermer"></button></div><progress id="jobsBar" aria-labelledby="jobsTitle"></progress><ul id="jobsList"></ul><p id="jobsHint" data-i="Gardez cette page ouverte jusqu’à la fin. Vous pouvez changer d’écran dans EMA."></p></div>
@@ -131,7 +134,22 @@
  <div id="treasury" hidden><div id="cashCards" class="cards"></div><div id="cashNote" class="say"></div>
   <div id="cashBody"><div class="part"><div class="row title"><h3 id="cashTitle" data-i="Entrées, sorties et solde"></h3><p class="key"><span><i class="in"></i><span data-i="Encaissé"></span></span><span><i class="out"></i><span data-i="Dépensé"></span></span><span><i class="end"></i><span data-i="Solde de fin"></span></span></p></div><div id="cashChart"></div></div>
   <div class="part"><div class="row title"><h3 data-i="Tableau de trésorerie"></h3><span>ISK · EVE Time</span></div><div class="gridWrap" tabindex="0"><table id="cashRows" class="ledger"><thead><tr></tr></thead><tbody></tbody></table></div></div></div></div>
+ <div id="centres" hidden>
+  <div class="row" id="hubBar"><div class="pair" role="group"><button type="button" id="hubMain" data-i="Hubs principaux"></button><button type="button" id="hubAll" data-i="Toutes les stations"></button></div>
+   <div class="field" id="hubsField"><button type="button" class="choice" id="hubs" aria-expanded="false"></button><div class="panel" id="hubsPanel" role="group" aria-labelledby="hubs" hidden></div></div></div>
+  <div id="centreCards" class="cards"></div><div id="centreNote" class="say"></div>
+  <div class="part"><div class="row title"><h3 id="centreTitle" data-i="Où travaille votre argent"></h3><p class="key"><span><i class="out"></i><span data-i="Part de l’ISK immobilisé"></span></span><span id="legendInfo"></span><span><i class="in"></i><span data-i="Part du résultat"></span></span></p><span id="centreMore"></span></div><div id="centreChart" class="draw"></div></div>
+  <div class="part"><div class="row title"><h3 data-i="Résultat par centre de profit"></h3><span>ISK · EVE Time</span></div><div class="gridWrap" tabindex="0"><table id="centreRows" class="ledger"><thead><tr></tr></thead><tbody></tbody></table></div></div>
+  <div id="centreEnd" class="say"></div></div>
+ <div id="forecast" hidden><div id="forecastCards" class="cards"></div><p id="forecastNote"></p>
+  <div class="part"><div class="row title"><h3 id="forecastTitle" data-i="Solde du portefeuille"></h3><p class="key"><span><i class="end"></i><span data-i="Solde réel"></span></span><span><i class="plan"></i><span data-i="Prévision"></span></span><span><i class="span"></i><span data-i="Entre prudent et favorable"></span></span></p></div><div id="forecastChart" class="draw"></div></div>
+  <div class="part"><div class="row title"><h3 data-i="ISK attendu de vos ordres de vente"></h3><span>ISK</span></div><div class="gridWrap" tabindex="0"><table id="outlookRows" class="ledger"><thead><tr></tr></thead><tbody></tbody></table></div></div>
+  <div class="part"><div class="row title"><h3 data-i="Ordre par ordre"></h3><p id="forecastMore"></p><span>ISK</span></div><div class="gridWrap" tabindex="0"><table id="forecastRows" class="ledger"><thead><tr></tr></thead><tbody></tbody></table></div><p id="forecastEmpty" class="none" hidden></p></div>
+  <div class="part"><div class="row title"><h3 data-i="Prévu et réalisé"></h3><span>ISK</span></div><div class="gridWrap" tabindex="0"><table id="pastRows" class="ledger"><thead><tr></tr></thead><tbody></tbody></table></div><p id="pastEmpty" class="none" hidden></p></div>
+  <div id="forecastEnd" class="say"></div></div>
 </div>
+
+<div id="aboutScreen" hidden></div>
 
 <div id="management" hidden>
 <div class="row" id="walletRow"><p data-i="Chaque personnage lié donne accès à tout le profil. Autorisez uniquement vos propres personnages chez CCP."></p><button class="secondary" id="add" data-i="Ajouter un compte EVE"></button></div>
@@ -143,9 +161,25 @@
 </div>
 </div>
 </div></section></main>
-<footer><p class="free" data-i="EMA Cloud est un service gratuit : aucun abonnement, aucun paiement et aucune option payante."></p><p class="free" id="contact"></p><button class="link" id="privacy" data-i="Confidentialité"></button>
+<footer><p class="free" data-i="EMA Cloud est un service gratuit : aucun abonnement, aucun paiement et aucune option payante."></p><p class="free" id="contact"></p><button class="link" id="aboutOpen" data-i="À propos"></button> <button class="link" id="privacy" data-i="Confidentialité"></button>
 <p lang="en">© CCP hf. EVE Online and the EVE logo are the registered trademarks of CCP hf. All rights are reserved worldwide. EMA Cloud is an independent project. CCP hf. does not endorse it, is not affiliated with it and is not responsible for its content or functioning.</p></footer>
 <dialog id="dialog"><form method="dialog"><p id="dialogText"></p><input id="dialogInput" maxlength="40" autocomplete="off" aria-labelledby="dialogText"><div class="row"><button id="dialogCancel" class="secondary" value="" formnovalidate></button><button id="dialogOk" value="ok"></button></div></form></dialog>
+<dialog id="aboutBox" aria-labelledby="aboutTitle"><div class="row head"><h2 id="aboutTitle" data-i="À propos"></h2><button class="secondary" id="aboutClose" data-i="Fermer"></button></div><div id="aboutPlace"><article id="aboutText">
+<h3 data-i="À quoi sert EMA Cloud"></h3>
+<p data-i="EMA Cloud vous donne une vue consolidée de toute votre activité commerciale dans EVE Online : ordres, ventes, achats, frais, portefeuilles et stocks de tous vos comptes et personnages."></p>
+<p data-i="Il construit aussi un historique dans la durée. Le jeu ne le permet pas, car il supprime progressivement les anciennes données. EMA les conserve, import après import, pour que vous puissiez suivre vos résultats sur des mois et des années."></p>
+<h3 data-i="Comment commencer"></h3>
+<ol><li data-i="Connectez-vous avec un personnage, sur la page officielle de CCP."></li><li data-i="Dans « Comptes EVE », ajoutez vos autres personnages."></li><li data-i="Cliquez sur « Import des données ». Un import automatique régulier complète ensuite votre historique."></li></ol>
+<h3 data-i="D’où viennent les chiffres"></h3>
+<p data-i="Toutes les données viennent de CCP. Les ventes, les achats et les frais sont les montants réels. La valeur du stock est une estimation, au prix moyen de CCP. Les heures sont en EVE Time."></p>
+<h3 data-i="Ce qu’il faut savoir"></h3>
+<ul><li data-i="Au premier import, CCP donne environ 90 jours d’ordres terminés et 30 jours de transactions et de frais. EMA conserve ensuite votre historique."></li><li data-i="Les ordres de corporation, les contrats et le coffre PLEX ne sont pas pris en compte."></li><li data-i="La partie « Finances » est en bêta, surtout parce qu’il faut un historique long pour valider ses chiffres et juger si ses fonctions sont vraiment utiles. Vos retours sont les bienvenus."></li></ul>
+<h3 data-i="Vos données"></h3>
+<p data-i="L’accès est en lecture seule : EMA ne peut rien modifier dans le jeu et ne voit jamais votre mot de passe. Vous pouvez exporter ou supprimer vos données à tout moment."></p>
+<p><button type="button" class="secondary" id="aboutPrivacy" data-i="Confidentialité"></button></p>
+<h3 data-i="Service gratuit et contact"></h3>
+<p data-i="EMA Cloud est un service gratuit : aucun abonnement, aucun paiement et aucune option payante."></p><p id="aboutContact"></p><p data-i="EMA Cloud est un projet indépendant, sans lien avec CCP."></p>
+</article></div></dialog>
 <dialog id="erase" aria-labelledby="eraseTitle"><form method="dialog"><h2 id="eraseTitle"></h2><p id="eraseWhat"></p>
 <div class="alert"><b data-i="Une partie de l’historique risque d’être perdue définitivement."></b><p data-i="CCP ne redonne que les 90 derniers jours d’ordres terminés, les 30 derniers jours de frais et environ 30 jours de transactions. Tout ce qui est plus ancien ne pourra pas être réimporté."></p></div>
 <p id="eraseOldest"></p><p data-i="Le prochain import, même automatique, relira ce que CCP donne encore."></p>
@@ -157,4 +191,4 @@
 <div class="gridWrap"><table id="feeRows"><thead><tr></tr></thead><tbody></tbody></table></div></div>
 <div class="row pager" id="feesPager"><button class="secondary" id="feesPrev" data-i="Précédent"></button><span id="feesNo"></span><button class="secondary" id="feesNext" data-i="Suivant"></button><label><span data-i="Lignes par page"></span><select id="feesPerPage"><option>10</option><option>50</option><option>100</option></select></label></div></dialog>
 <noscript>JavaScript is required.</noscript>
-<script src="/texts.js"></script><script src="/map.js"></script><script src="/charts.js"></script><script src="/finance.js"></script><script src="/app.js"></script></html>
+<script src="/texts.js"></script><script src="/map.js"></script><script src="/charts.js"></script><script src="/finance.js"></script><script src="/profit.js"></script><script src="/app.js"></script></html>

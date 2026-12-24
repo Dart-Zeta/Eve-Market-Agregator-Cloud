@@ -150,9 +150,9 @@ export async function dispatch(action,p,token){
  if(action==='logout-all'){await store.update(uid,x=>{x.sessions={}});return {end:true}}
  if(action==='language')return profile((await store.update(uid,x=>{guard(x);speak(x,language(p.lang))})).d,current)
  if(action==='prefs'){
-  // Display choices of the player: blocks of the Stock screen (EVE categories, -1 for the total) and rows per page.
-  requireOk([10,50,100].includes(p.rows)&&(p.blocks===null||Array.isArray(p.blocks)&&p.blocks.length<=100&&p.blocks.every(x=>Number.isSafeInteger(x)&&x>=-1&&x<1000000)))
-  const {d:saved}=await store.update(uid,x=>{guard(x);x.prefs={blocks:p.blocks&&[...new Set(p.blocks)],rows:p.rows}})
+  // Display choices of the player: blocks of the Stock screen (EVE categories, -1 for the total), rows per page and main hubs of the profit centres.
+  requireOk([10,50,100].includes(p.rows)&&(p.hubs==null||Array.isArray(p.hubs)&&p.hubs.length<=100&&p.hubs.every(x=>Number.isSafeInteger(x)&&x>0))&&(p.blocks===null||Array.isArray(p.blocks)&&p.blocks.length<=100&&p.blocks.every(x=>Number.isSafeInteger(x)&&x>=-1&&x<1000000)))
+  const {d:saved}=await store.update(uid,x=>{guard(x);const hubs=p.hubs===undefined?x.prefs?.hubs:p.hubs;x.prefs={blocks:p.blocks&&[...new Set(p.blocks)],rows:p.rows,...hubs&&{hubs:[...new Set(hubs)]}}})
   return {prefs:saved.prefs}
  }
  if(action==='rename'){

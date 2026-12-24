@@ -4,7 +4,7 @@ import {createHash,randomBytes} from 'node:crypto'
 import {files,faults,ops} from './blob.mjs'
 import {world,resetWorld,reply} from './world.mjs'
 import {resetPause,stock,whois} from '../web/lib/esi.js'
-import {readJournal,valuation,joinDay,dayOf} from '../web/lib/ledger.js'
+import {readJournal,valuation,joinDay,dayOf,offers} from '../web/lib/ledger.js'
 import {carry,link,number} from '../web/lib/clients.js'
 import {allow,limits} from '../web/lib/limit.js'
 import {seal,open,openWith,hash} from '../web/lib/util.js'
@@ -459,6 +459,11 @@ test('display choices follow the player',async()=>{
  await dispatch('prefs',{blocks:[-1,6,6,25],rows:50},x.token)
  assert.deepEqual((await login()).prefs,{blocks:[-1,6,25],rows:50})
  assert.deepEqual((await dispatch('prefs',{blocks:null,rows:10},x.token)).prefs,{blocks:null,rows:10})
+ // Hubs of the profit centres: kept when a page does not know them, removed by null.
+ assert.deepEqual((await dispatch('prefs',{blocks:null,rows:10,hubs:[60003760,1035466617946,60003760]},x.token)).prefs,{blocks:null,rows:10,hubs:[60003760,1035466617946]})
+ await dispatch('prefs',{blocks:null,rows:50},x.token);assert.deepEqual((await login()).prefs.hubs,[60003760,1035466617946])
+ await dispatch('prefs',{blocks:null,rows:10,hubs:null},x.token);assert.equal((await login()).prefs.hubs??null,null)
+ for(const hubs of ['1',[0],[-1],[1.5],['60003760'],Array(101).fill(0).map((_,i)=>i+1)])await assert.rejects(dispatch('prefs',{blocks:null,rows:10,hubs},x.token))
  for(const bad of [{blocks:null,rows:20},{blocks:['6'],rows:10},{blocks:'6',rows:10},{blocks:[-2],rows:10},{blocks:Array(101).fill(6),rows:10},{rows:10}])await assert.rejects(dispatch('prefs',bad,x.token))
 })
 test('fees: security tax and description; an older reading is completed once',async()=>{
@@ -690,7 +695,9 @@ test('finances: movements, daily values and transfers inside the profile',async(
  assert.deepEqual(l.moves.map(m=>m.slice(2)).sort(),[['market_escrow',-30],['player_donation',-100],['player_donation',7]].sort())
  const day=n=>l.days.find(d=>d[1]===dayOf(now-n*DAY))[2]
  assert.deepEqual([day(2).a,day(2).b,day(2).i,day(2).o],[1000,950,50,0]);assert.deepEqual([day(1).a,day(1).b,day(1).i,day(1).o],[950,905,0,-20])
- const {at:when,...m}=day(0).m;assert.deepEqual(m,{w:1000,e:25,o:2040,s:50,p:2000,u:1});assert(when>=now)
+ const {at:when,l:spots,...m}=day(0).m;assert.deepEqual(m,{w:1000,e:25,o:2040,s:50,p:2000,u:1});assert.equal(spots.reduce((v,[,a,b,c])=>v+a+b+c,0),115);assert(spots.every(x=>x[0]>0));assert(when>=now)
+ // The sell orders of the week, for the forecast.
+ const f=l.days.filter(d=>d[2].f);assert.equal(f.length,1);assert.deepEqual(f[0][2].f.o.map(o=>o[0]).sort((a,b)=>a-b),[34,44992]);assert(f[0][2].f.o.every(o=>o.length===5&&o[2]>0&&o[4]>now))
  // Market fees stay where they were, and nowhere else.
  assert.deepEqual((await dispatch('extras',{},token)).fees.map(f=>f.kind),['transaction_tax'])
  const known=cid(await dispatch('profile',{},token),'Ana').known;assert.equal(known.length,1);assert.equal(new Date(known[0][0]).getUTCHours(),0)
@@ -698,6 +705,8 @@ test('finances: movements, daily values and transfers inside the profile',async(
  const bo=(await add(token,'b','Second')).result
  await later(2*3600000,async()=>{await dispatch('sync',{id},token);l=await dispatch('ledger',{},token)})
  assert.deepEqual(l.moves.map(m=>m[2]).sort(),['market_escrow','own_transfer','player_donation'])
+ // Same week, unless Monday came in between: still one list.
+ assert.equal(l.days.filter(d=>d[2].f).length,Math.floor(((now+2*3600000)/DAY+3)/7)-Math.floor((now/DAY+3)/7)+1)
  // Without prices no value is written.
  resetPause();world.routes['markets/prices/']=()=>reply({},{status:503})
  await dispatch('sync',{id:cid(bo,'Bo').id},token)
@@ -710,6 +719,16 @@ test('finances: movements, daily values and transfers inside the profile',async(
  await dispatch('erase',{account:bo.accounts.find(a=>a.characters.some(c=>c.name==='Ana')).id,confirm:true},token)
  l=await dispatch('ledger',{},token);assert(!l.moves.some(m=>m[0]===id)&&!l.days.some(d=>d[0]===id))
  assert.deepEqual(cid(await dispatch('profile',{},token),'Ana').known,[])
+})
+test('finances: values per place, weekly list of sell orders',()=>{
+ const now=Date.UTC(2026,11,23,12),seen={expires:1},c={balance:5,esi:{wallet:seen,orders:seen,assets:seen}},snap={started:now,open:[],prices:{34:2},failures:[]},ok=new Set(['orders'])
+ const many=valuation(c,snap,[],Array(70).fill(0).map((_,i)=>[34,i+1,i+1]));assert.equal(many.l.length,61);assert.deepEqual(many.l.at(-1),[0,2*55,0,0]);assert.equal(many.l.reduce((v,x)=>v+x[1],0),many.s)
+ const row=(ref,buy,left,price)=>({ref,mode:'open',buy,type:34,location:7,left,price,date:new Date(now-DAY).toISOString(),days:90})
+ const rows=[row('1',false,2,5),row('2',true,9,9),row('3',false,0,5),row('4',false,3,50)]
+ assert.deepEqual(offers(c,snap,ok,rows),{at:now,o:[[34,7,3,50,now+89*DAY],[34,7,2,5,now+89*DAY]]})
+ // Wednesday to Sunday: same week. Monday: a new one, only when the orders were read.
+ assert.equal(offers(c,{...snap,started:now+4*DAY},ok,rows),null);assert.equal(offers(c,{...snap,started:now+5*DAY},new Set(),rows),null);assert(offers(c,{...snap,started:now+5*DAY},ok,rows))
+ assert.deepEqual(joinDay({f:{at:1}},{m:{at:2},f:{at:2}}),{f:{at:1},m:{at:2}})
 })
 test('finances: gaps of the journal, cut day, failed reading',()=>{
  const now=Date.UTC(2026,11,23,12),ok=new Set(['wallet/journal']),c={}

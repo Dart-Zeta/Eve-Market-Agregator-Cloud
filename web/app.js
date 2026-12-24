@@ -27,9 +27,9 @@ let book=null,page=0,sortBy='date',direction=-1,feesPage=0,feesPushed=false
 // Name of the administrator's character in the game, public at their request.
 const administrator='Dart Ofrez'
 // One address per screen, so the browser's back button and the administration return to it.
-const screens={summary:['goSummary','Synthèse'],open:['goOpen','Ordres en cours'],all:['goAll','Tous les ordres'],analysis:['goAnalysis','Analyse'],stock:['goStock','Stock'],map:['goMap','Carte'],balance:['goBalance','Bilan'],treasury:['goTreasury','Trésorerie'],accounts:['goAccounts','Comptes EVE']}
+const screens={summary:['goSummary','Synthèse'],open:['goOpen','Ordres en cours'],all:['goAll','Tous les ordres'],analysis:['goAnalysis','Analyse'],stock:['goStock','Stock'],map:['goMap','Carte'],balance:['goBalance','Bilan'],treasury:['goTreasury','Trésorerie'],centres:['goCentres','Centres de profit'],forecast:['goForecast','Prévision'],accounts:['goAccounts','Comptes EVE'],about:['goAbout','À propos']}
 let screen='summary',feesOpen=false
-const isBrief=name=>name==='summary',onBook=['summary','open','all','analysis'],onFinance=['balance','treasury']
+const isBrief=name=>name==='summary',onBook=['summary','open','all','analysis'],onFinance=['balance','treasury','centres','forecast']
 // Today's sales first on the summary, everything elsewhere: each keeps its own choice of side and period.
 const firstChoice=brief=>brief?{side:'sell',period:'day'}:{side:'',period:''}
 let otherChoice=firstChoice(false)
@@ -42,16 +42,18 @@ function readAddress(){
 }
 for(const [id,x] of Object.entries(firstChoice(true)))$(id).value=x
 readAddress()
-// Display choices, saved in the profile: rows per page, and the blocks of the Stock screen (EVE categories, -1 for the total).
+// Display choices, saved in the profile: rows per page, blocks of the Stock screen (EVE categories, -1 for the total) and main hubs of the profit centres.
 const firstBlocks=[-1,6,7,8,18,25]
-let prefs={rows:10,blocks:null},saving=0
+const firstHubs=[60003760,60008494,60011866,60004588,60005686],display=['blocks','hubs']
+let prefs={rows:10,blocks:null,hubs:null},saving=0
+function readPrefs(p){prefs={rows:p?.rows||10,blocks:p?.blocks||null,hubs:p?.hubs||null};picked.blocks=new Set(prefs.blocks||firstBlocks);picked.hubs=new Set(prefs.hubs||firstHubs)}
 function savePrefs(change){
  Object.assign(prefs,change);clearTimeout(saving)
  saving=setTimeout(async()=>{saving=0;try{await api('prefs',prefs)}catch(e){$('status').className='error';$('status').textContent=t(e.message)}},300)
 }
 const filters=['side','period','state','find','assetFind']
 // Ticked categories and items. Null means all, including what a later import brings.
-const picked={category:null,itemType:null,meta:null,place:null,assetCategory:null,assetGroup:null,assetMeta:null,assetPlace:null,mapCategory:null,mapItem:null,blocks:new Set(firstBlocks)}
+const picked={category:null,itemType:null,meta:null,place:null,assetCategory:null,assetGroup:null,assetMeta:null,assetPlace:null,mapCategory:null,mapItem:null,blocks:new Set(firstBlocks),hubs:new Set(firstHubs)}
 // CCP average prices, asked when the Stocks screen opens.
 let prices=null,pricesAt=0,asking=false,assetPage=0,assetSort='value',assetDirection=-1
 // Latest executions of the summary.
@@ -71,8 +73,8 @@ function resetFilters(){
  for(const id of ['accounts','characters',...filters])$(id).value=''
  for(const [id,x] of Object.entries(firstChoice(isBrief(screen))))$(id).value=x
  otherChoice=firstChoice(!isBrief(screen))
- // The choice of blocks is a display choice, not a filter.
- for(const id in picked){if(id!=='blocks')picked[id]=null;closePanel(id)}
+ // The choices of blocks and hubs are display choices, not filters.
+ for(const id in picked){if(!display.includes(id))picked[id]=null;closePanel(id)}
  page=assetPage=tradesPage=0
 }
 // A reset button is grey when the screen already shows its first choices.
@@ -88,9 +90,9 @@ function switchScreen(){
  document.body.classList.toggle('manage',manage)
  document.body.classList.toggle('connected',!!profile||loading||failed)
  $('book').hidden=!book||!onBook.includes(screen);$('summary').hidden=!isBrief(screen);$('ordersPart').hidden=!['open','all'].includes(screen);$('analysis').hidden=$('metaField').hidden=screen!=='analysis';$('counters').hidden=$('itemTypeField').hidden=$('findField').hidden=screen==='analysis';$('assets').hidden=$('blocksField').hidden=!book||screen!=='stock';$('mapView').hidden=!book||screen!=='map'
- $('finance').hidden=!book||!onFinance.includes(screen);for(const id of ['balanceMonth','cashStep'])if($('finance').hidden)$(id).hidden=true
+ $('finance').hidden=!book||!onFinance.includes(screen);for(const id of ['balanceMonth','cashStep','centreBy','horizon'])if($('finance').hidden)$(id).hidden=true
  for(const el of document.querySelectorAll('.mapField'))el.hidden=$('mapView').hidden
- $('management').hidden=!manage
+ $('management').hidden=!manage;$('aboutScreen').hidden=screen!=='about';for(const id of ['accounts','characters'])$(id).hidden=screen==='about'
  $('screenTitle').textContent=t(screens[screen][1])
  if(profile)sessionStorage.screen=screen
  $('menu').setAttribute('aria-label',t('Menu'))
@@ -332,7 +334,7 @@ function placeChoices(id,held){
 const placeWords=['Tous les lieux','Lieux','Aucun lieu sélectionné']
 const itemWords=['Tous les objets','Objets','Aucun objet sélectionné'],categoryWords=['Toutes les catégories','Catégories','Aucune catégorie sélectionnée']
 const metaWords=['Tous les méta-groupes','Méta-groupes','Aucun méta-groupe sélectionné']
-const words={category:categoryWords,itemType:itemWords,assetCategory:categoryWords,assetGroup:['Tous les types','Types','Aucun type sélectionné'],assetMeta:metaWords,meta:metaWords,place:placeWords,assetPlace:placeWords,mapCategory:categoryWords,mapItem:itemWords,blocks:['Tous les blocs','Blocs affichés','Aucun bloc affiché']}
+const words={category:categoryWords,itemType:itemWords,assetCategory:categoryWords,assetGroup:['Tous les types','Types','Aucun type sélectionné'],assetMeta:metaWords,meta:metaWords,place:placeWords,assetPlace:placeWords,mapCategory:categoryWords,mapItem:itemWords,blocks:['Tous les blocs','Blocs affichés','Aucun bloc affiché'],hubs:['Tous les lieux','Hubs affichés','Aucun hub affiché']}
 const lists=Object.fromEntries(Object.keys(words).map(id=>[id,[]])),everything={...lists},most=500
 // Lists where only one line can be chosen.
 const single=new Set(['mapItem'])
@@ -340,7 +342,7 @@ function choices(id,all,visible){
  everything[id]=all.map(i=>i.id)
  lists[id]=visible.map(i=>({...i,on:!picked[id]||picked[id].has(i.id)}))
  const on=lists[id].filter(i=>i.on),[every,some,none]=words[id]
- $(id).textContent=on.length===lists[id].length?t(every):!on.length?t(none):on.length===1&&id!=='blocks'?on[0].name:t(some)+' : '+count(on.length)
+ $(id).textContent=on.length===lists[id].length?t(every):!on.length?t(none):on.length===1&&!display.includes(id)?on[0].name:t(some)+' : '+count(on.length)
 }
 function closePanel(id,focus){
  if($(id+'Panel').hidden)return
@@ -349,8 +351,8 @@ function closePanel(id,focus){
 function pick(id,ids,on){
  const now=new Set(picked[id]||everything[id])
  for(const x of ids)if(on)now.add(x);else now.delete(x)
- picked[id]=id!=='blocks'&&everything[id].every(x=>now.has(x))?null:now
- if(id==='blocks')savePrefs({blocks:[...now]})
+ picked[id]=!display.includes(id)&&everything[id].every(x=>now.has(x))?null:now
+ if(display.includes(id))savePrefs({[id]:[...now]})
  page=assetPage=tradesPage=0;renderBook()
  for(const box of $(id+'Panel').querySelectorAll('input[type=checkbox]'))box.checked=!picked[id]||picked[id].has(+box.value)
 }
@@ -360,6 +362,7 @@ function openPanel(id){
  const shown=()=>{const x=plain(find.value.trim());return lists[id].filter(i=>!x||plain(i.name).includes(x))}
  node(top,'button',t('Tout sélectionner'),()=>pick(id,shown().map(i=>i.id),true))
  node(top,'button',t('Tout désélectionner'),()=>pick(id,shown().map(i=>i.id),false))
+ if(id==='hubs')node(top,'button',t('Revenir aux 5 hubs'),()=>{picked.hubs=new Set(firstHubs);savePrefs({hubs:null});closePanel(id,true);renderBook()})
  const find=node(panel,'input','');find.type='search';find.autocomplete='off';find.placeholder=t('Rechercher');find.setAttribute('aria-label',t('Rechercher'))
  const box=node(panel,'div','');box.className='ticks'
  const only=x=>{picked[id]=x==null?null:new Set([x]);closePanel(id,true);renderBook()}
@@ -450,7 +453,7 @@ function copyButton(name){
 }
 function renderBook(){
  renderResets()
- if(!profile||screen==='accounts'||!book)return
+ if(!profile||['accounts','about'].includes(screen)||!book)return
  if(screen==='stock'){renderAssets();return}
  if(screen==='map'){renderMap();return}
  if(onFinance.includes(screen)){finance.show(chosenPeople());return}
@@ -806,6 +809,8 @@ function draw(){
  document.querySelectorAll('[data-i]').forEach(n=>n.textContent=t(n.dataset.i))
  const [before,after='']=t('Pour contacter l’administrateur, écrivez à {nom} dans EVE Online.').split('{nom}');$('contact').replaceChildren(before);node($('contact'),'b',administrator).append(copyButton(administrator));$('contact').append(after)
  $('assetFind').placeholder=t('Nom anglais, même incomplet')
+ const [first,last='']=t('Pour une question ou une erreur, écrivez à {nom} dans EVE Online.').split('{nom}');$('aboutContact').replaceChildren(first);node($('aboutContact'),'b',administrator).append(copyButton(administrator));$('aboutContact').append(last)
+ placeAbout()
  $('login').hidden=!!profile||loading||failed;document.title=$('login').hidden?'EMA Cloud · '+t('Espace joueur'):'EVE Market Aggregator'
  $('retry').hidden=!(failed||profile&&!book&&!busy);$('admin').hidden=!profile?.admin;$('profile').hidden=!profile
  switchScreen()
@@ -863,9 +868,9 @@ function eraseAccount(a){
 $('eraseSure').onchange=()=>{$('eraseOk').disabled=!$('eraseSure').checked}
 $('eraseExport').onclick=async()=>{$('eraseExport').disabled=true;await run(exportData);$('eraseExport').disabled=false}
 function clearSession(){
- book=null;jobs=null;clearTimeout(saving);saving=0;prefs={rows:10,blocks:null};picked.blocks=new Set(firstBlocks);stockMap.clear();analysis.clear();finance.clear();feesSize=10;$('jobs').hidden=true;resetFilters();delete sessionStorage.screen
+ book=null;jobs=null;clearTimeout(saving);saving=0;readPrefs();stockMap.clear();analysis.clear();finance.clear();feesSize=10;$('jobs').hidden=true;resetFilters();delete sessionStorage.screen
  history.replaceState(null,'','/');readAddress()
- for(const key of ['lines','itemType','category','itemTypePanel','categoryPanel','counters','tradesDate','tradesEmpty','bars','cash','worth','nextRead','assetBlocks','assetDate','oldest','lastImport','columns','basis','mapBasis','mapDate','mapWarning','assetWarning','placePanel','assetPlacePanel','blocksPanel','place','assetPlace','blocks','remaining','orderWarning'])$(key).replaceChildren()
+ for(const key of ['lines','itemType','category','itemTypePanel','categoryPanel','counters','tradesDate','tradesEmpty','bars','cash','worth','nextRead','assetBlocks','assetDate','oldest','lastImport','columns','basis','mapBasis','mapDate','mapWarning','assetWarning','placePanel','assetPlacePanel','blocksPanel','hubsPanel','hubs','place','assetPlace','blocks','remaining','orderWarning'])$(key).replaceChildren()
  for(const id of ['assetCategory','assetGroup','assetMeta','meta','mapCategory','mapItem'])for(const x of [id,id+'Panel'])$(x).replaceChildren()
  for(const id of ['assetRows','trades','people']){$(id).tHead.rows[0].replaceChildren();$(id).tBodies[0].replaceChildren()}
  for(const id of ['fees','erase'])if($(id).open)$(id).close()
@@ -905,7 +910,7 @@ async function received(d,action){
  if(d.accounts){
   lang=d.lang;profile=d;loading=failed=false
   // A choice being saved wins over the answer to an earlier request.
-  if(d.prefs&&!saving){prefs={rows:d.prefs.rows||10,blocks:d.prefs.blocks||null};picked.blocks=new Set(prefs.blocks||firstBlocks)}
+  if(d.prefs&&!saving)readPrefs(d.prefs)
   // During an import the lists stay as they are: the new data comes at the end.
   if(importing&&action==='sync'){if(screen==='accounts')draw();return d}
   if(!book)draw() // the menu does not wait for the orders
@@ -1011,6 +1016,15 @@ $('logoutAll').onclick=()=>run(async()=>{await api('logout-all');clearSession()}
 $('remove').onclick=async()=>{
  if(await ask(t('Supprimer définitivement le profil et tout son historique ? Exportez d’abord vos données si vous souhaitez les garder.'),{danger:true}))run(async()=>{await api('delete',{confirm:true});clearSession();return t('Terminé.')})
 }
+// One text for the menu and, before the sign-in, for the link at the bottom of the page.
+function placeAbout(){
+ const home=profile?$('aboutScreen'):$('aboutPlace');if($('aboutText').parentNode!==home)home.append($('aboutText'))
+ if(profile&&$('aboutBox').open)$('aboutBox').close()
+ $('aboutOpen').hidden=loading
+}
+$('aboutOpen').onclick=()=>{if(profile){location.hash='about';scrollTo(0,0)}else $('aboutBox').showModal()}
+$('aboutClose').onclick=()=>$('aboutBox').close()
+$('aboutPrivacy').onclick=()=>$('privacy').click()
 $('privacy').onclick=()=>ask(['EMA enregistre le nom, l’identifiant et l’autorisation de lecture de vos personnages, leurs soldes, ordres, transactions, frais de marché et stocks. Aucun mot de passe n’est demandé ni conservé.',
  'Pour chaque transaction, EMA conserve aussi le nom public et la corporation du client ou du vendeur, chiffrés. Vous seul les voyez dans EMA.',
  'Pour les finances, EMA conserve aussi la date, la nature et le montant de vos autres mouvements d’ISK, ainsi que la valeur de vos avoirs à chaque import. Les textes et les noms du journal ne sont pas conservés.',
@@ -1049,7 +1063,7 @@ $('restoreFile').onchange=e=>{
    for(let n=0;n<rows.length;n+=2000)total+=(await api('restore',{id:c.id,rows:rows.slice(n,n+2000)})).restored
   }
   // Display choices of the file. An unusable one is ignored.
-  if(data.prefs)await api('prefs',{rows:data.prefs.rows,blocks:data.prefs.blocks??null}).then(d=>{prefs=d.prefs;picked.blocks=new Set(prefs.blocks||firstBlocks)}).catch(e=>{if(!profile)throw e})
+  if(data.prefs)await api('prefs',{rows:data.prefs.rows,blocks:data.prefs.blocks??null,hubs:data.prefs.hubs??null}).then(d=>readPrefs(d.prefs)).catch(e=>{if(!profile)throw e})
   await loadBook()
   return t('Lignes restaurées')+' : '+count(total)
  })

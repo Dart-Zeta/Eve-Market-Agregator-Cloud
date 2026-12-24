@@ -1,7 +1,7 @@
 import pg from 'pg'
 import {open,seal,hash,requireOk,fail,chars,identityOf} from './util.js'
 import {mergeMeta,past,forgetHistory,forgetCharacters,outdated} from './rows.js'
-import {readJournal,valuation,joinDay,dayOf} from './ledger.js'
+import {readJournal,valuation,offers,joinDay,dayOf} from './ledger.js'
 import {pendingOf,number,carry,link,linkVersion} from './clients.js'
 import {blobStore,backupPage,pack} from './blobstore.js'
 
@@ -200,11 +200,11 @@ export function pgStore(connectionString){
    c.linked=linkVersion
    if(snap.fees?.length)await insertFees(q,k,cid,snap.fees)
    if(accepted.has('assets')&&snap.stock)await insertStock(q,k,cid,snap.stock)
-   const {moves,days}=readJournal(c,snap,accepted,chars(d).map(x=>x.cid)),m=snap.prices&&valuation(c,snap,
-    (await q("select * from ema_rows where k=$1 and c=$2 and mode='open'",[k,cid])).rows.map(rowOf),(await q('select * from ema_stock where k=$1 and c=$2',[k,cid])).rows.map(stockOf))
+   const {moves,days}=readJournal(c,snap,accepted,chars(d).map(x=>x.cid)),listed=(await q("select * from ema_rows where k=$1 and c=$2 and mode='open'",[k,cid])).rows.map(rowOf)
+   const m=valuation(c,snap,listed,(await q('select * from ema_stock where k=$1 and c=$2',[k,cid])).rows.map(stockOf)),f=offers(c,snap,accepted,listed)
    await insertMoves(q,k,cid,moves)
    await mergeDays(q,k,cid,days)
-   if(m)await mergeDays(q,k,cid,[[dayOf(m.at),{m}]])
+   if(m||f)await mergeDays(q,k,cid,[[dayOf(snap.started),{...m&&{m},...f&&{f}}]])
    await save(q,k,d)
    return {d}
   }),

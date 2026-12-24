@@ -44,7 +44,7 @@ La version Web est indépendante des programmes Windows décrits plus haut. Raci
 | Dossier ou fichier | Rôle |
 | --- | --- |
 | web/index.html, app.js, app.css | Page joueur, à modifier directement |
-| web/charts.js, map.js, finance.js | Écrans Analyse, Carte, Bilan et Trésorerie |
+| web/charts.js, map.js, finance.js, profit.js | Écrans Analyse, Carte, Bilan, Trésorerie, Centres de profit et Prévision |
 | web/admin.html, admin.js | Administration : Comptes connectés et Système, sans ordre, prix ni solde |
 | web/texts.js | Textes générés par `python scripts/web_texts.py` depuis player.tsv, scripts/preview.tsv, web.tsv et web-more.tsv (islandais, néerlandais, coréen, japonais) |
 | web/api/ema.js, web/api/cron.js | Points d’entrée du serveur |

@@ -47,13 +47,17 @@ const finance=(()=>{
  const percent=v=>new Intl.NumberFormat(localeOf(lang),{style:'percent',maximumFractionDigits:1}).format(v).replace('-','−')
  const say=(box,list,cls='')=>{for(const x of list)if(x)node(box,'p',x).className=cls}
  const names=list=>list.map(p=>p.name).join(', ')
+ // List of months, the latest first. The choice is shared by the screens that use it.
+ function months(first){
+  const pick=$('balanceMonth'),{floor,after,full}=tools(),chosen=pick.value,now=Date.now();pick.replaceChildren();pick.setAttribute('aria-label',t('Période'))
+  for(let x=floor('month',first);x<=now;x=after('month',x)){const label=full('month',x);pick.prepend(new Option(label.charAt(0).toLocaleUpperCase(lang)+label.slice(1),x))}
+  pick.value=chosen;if(pick.selectedIndex<0)pick.selectedIndex=0
+ }
  function renderBalance(){
-  const measured=[...own.values()].filter(c=>c.measures.length),box=$('balanceNote'),end=$('balanceEnd'),pick=$('balanceMonth'),{floor,after,full}=tools();box.replaceChildren();end.replaceChildren()
+  const measured=[...own.values()].filter(c=>c.measures.length),box=$('balanceNote'),end=$('balanceEnd'),pick=$('balanceMonth'),{after}=tools();box.replaceChildren();end.replaceChildren()
   $('balanceBody').hidden=pick.hidden=!measured.length;$('balanceCards').replaceChildren()
   if(!measured.length){say(box,[t('Le bilan commence au prochain import : EMA enregistre alors la première valeur de vos avoirs.')]);drawn={balance:null};return}
-  const chosen=pick.value,now=Date.now();pick.replaceChildren();pick.setAttribute('aria-label',t('Période'))
-  for(let x=floor('month',Math.min(...measured.map(c=>c.measures[0].day)));x<=now;x=after('month',x)){const label=full('month',x);pick.prepend(new Option(label.charAt(0).toLocaleUpperCase(lang)+label.slice(1),x))}
-  pick.value=chosen;if(pick.selectedIndex<0)pick.selectedIndex=0
+  months(Math.min(...measured.map(c=>c.measures[0].day)))
   const from=+pick.value,to=after('month',from),s=sheet(from,to),{open:a,close:b,during:v,before:p}=s
   if(!s.ends.length){$('balanceBody').hidden=true;say(box,[t('Aucune valeur enregistrée pour cette période.')]);drawn={balance:null};return}
   const single=s.ends.every(e=>e.open===e.close)
@@ -147,10 +151,10 @@ const finance=(()=>{
  function render(chosen){
   people=chosen
   const waiting=$('financeWait'),ready=!!book.ledger;waiting.hidden=ready
-  for(const id of ['balance','treasury'])$(id).hidden=!ready||screen!==id
-  $('balanceMonth').hidden=screen!=='balance';$('cashStep').hidden=screen!=='treasury'
+  for(const id of ['balance','treasury','centres','forecast'])$(id).hidden=!ready||screen!==id
+  $('balanceMonth').hidden=!['balance','centres'].includes(screen);$('centreBy').hidden=screen!=='centres';$('horizon').hidden=screen!=='forecast';$('cashStep').hidden=screen!=='treasury'
   if(!ready){$('balanceMonth').hidden=true;waiting.textContent=t(book.ledgerFailed?'Connexion impossible':'En cours…');return}
-  gather();if(screen==='balance')renderBalance();else renderCash()
+  gather();if(screen==='balance')renderBalance();else if(screen==='treasury')renderCash();else profit.show(people)
  }
  async function load(){
   if(book.ledger||book.ledgerAsked)return
@@ -160,16 +164,18 @@ const finance=(()=>{
    for(let next=all.next;next!=null;){const part=await api('ledger',{from:next});for(const m of part.moves)all.moves.push(m);next=part.next}
    own.ledger=all
   }catch{own.ledgerFailed=true;setTimeout(()=>{own.ledgerAsked=own.ledgerFailed=false},15000)}
-  if(book===own&&profile&&['balance','treasury'].includes(screen))renderBook()
+  if(book===own&&profile&&onFinance.includes(screen))renderBook()
  }
  document.addEventListener('DOMContentLoaded',()=>{
-  $('balanceMonth').onchange=()=>render(people);$('cashStep').onchange=()=>{opened=true;render(people)}
+  $('balanceMonth').onchange=()=>renderBook();$('cashStep').onchange=()=>{opened=true;render(people)}
   new ResizeObserver(([e])=>{const now=Math.round(e.contentRect.width);if(now&&now!==widths){widths=now;if(drawn?.cash?.length&&book?.ledger&&screen==='treasury')chart(drawn.cash,$('cashStep').value)}}).observe($('cashChart'))
  })
  return {
   show(chosen){load();render(chosen)},entered(){opened=true},load,
-  clear(){people=own=drawn=null;rows=[];for(const id of ['balanceCards','balanceNote','balanceEnd','balanceMonth','cashCards','cashNote','cashChart'])$(id).replaceChildren();for(const id of ['assetSide','sourceSide','resultRows','cashRows']){$(id).tHead.rows[0].replaceChildren();$(id).tBodies[0].replaceChildren()}},
+  clear(){people=own=drawn=null;rows=[];profit.clear();for(const id of ['balanceCards','balanceNote','balanceEnd','balanceMonth','cashCards','cashNote','cashChart'])$(id).replaceChildren();for(const id of ['assetSide','sourceSide','resultRows','cashRows']){$(id).tHead.rows[0].replaceChildren();$(id).tBodies[0].replaceChildren()}},
   // For the checks: what is drawn.
-  state:()=>drawn
+  state:()=>drawn,
+  // Shared with the screens of profit.js. total: all the chosen wallets at the start of a day, null when one is unknown.
+  kit:{cards,minus,percent,say,heads,line,written,months,total(at){const all=[...own.values()].map(c=>wallet(c,at));return all.some(x=>x==null)?null:sum(all,x=>x)}}
  }
 })()

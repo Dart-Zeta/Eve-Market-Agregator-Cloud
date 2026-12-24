@@ -33,10 +33,10 @@ window.emaDemo=(()=>{
    rows.push(mode==='open'?{...row,days:90,...(i%5===1?{first:Date.now()-600000}:{})}:mode==='closed'?{...row,state}:row)
    if(mode==='trades')charge(row,i)
   }
-  // Ten months of executions for the analysis.
+  // Ten months of executions for the analysis. Most sales of an item happen in the same place.
   for(let i=0;i<210;i++){
-   const [type,p,total]=items[(i*7+i%5)%6],buy=i%5<2,amount=Math.max(1,Math.round(total*(3+i*11%9)/10)),price=Math.round(p*(buy?98:109+i%6))/100
-   const row={character:i*3%4+1,mode:'trades',ref:String(20000+i),date:new Date(Date.now()-(10+i*1.38+i*i%7/6)*86400000).toISOString(),buy,type,location:[...places,60005686,1035466617946][i*5%11%6],total:amount,left:0,price,client:i%3}
+   const n=(i*7+Math.floor(i/7))%6,[type,p,total]=items[n],buy=i%5<2,usual=!buy&&i%4>0,amount=Math.max(1,Math.round(total*(3+i*11%9)*(buy?1.7:1)/10)),price=Math.round(p*(buy?98:109+i%6))/100
+   const row={character:(usual?n:i*3)%4+1,mode:'trades',ref:String(20000+i),date:new Date(Date.now()-(10+i*1.38+i*i%7/6)*86400000).toISOString(),buy,type,location:usual?places[n%4]:[...places,60005686,1035466617946][i*5%11%6],total:amount,left:0,price,client:i%3}
    rows.push(row);charge(row,1000+i)
   }
   data={accounts:profileOf(people),rows,fees,clients:people.flatMap(p=>buyers.map((x,n)=>[p[2],n,...x])),stock:people.flatMap((p,i)=>items.map(([type,,total],n)=>[p[2],type,places[(i+n)%4],Math.ceil(total*(i+1)/5)]).filter((x,n)=>(n+i)%3).concat([[p[2],995,places[i],2+i,1+i],[p[2],[519,2048,3057,17887][i],places[i],3],[p[2],626,[60012526,60005686,60011893,1035466617946][i],2],...(i?[]:[[p[2],12005,1036000009314,1]])]))}
@@ -56,10 +56,14 @@ window.emaDemo=(()=>{
    for(let n=0;n<26;n++){const [kind,amount]=others[(n+id)%4],at=today-(n*4.6+id/2)*day,v=Math.round(amount*(1+n%5/4));moves.push([id,new Date(at).toISOString(),kind,v]);list.push([at,v])}
    list.sort((x,y)=>y[0]-x[0])
    const held=data.stock.filter(s=>s[0]===id).reduce((v,[,type,,n,copies=0])=>v+value(type,n-copies),0),offers=open.filter(r=>!r.buy).reduce((v,r)=>v+value(r.type,r.left),0),blocked=open.filter(r=>r.buy).reduce((v,r)=>v+r.left*r.price,0)
+   // Share of each place in today's stock, orders on sale and buy orders. Kept for the past days, except the stock that follows its total.
+   const spots=new Map(),spot=(place,n,v)=>{const x=spots.get(place)||[0,0,0];x[n]+=v;spots.set(place,x)}
+   for(const [who,type,place,n,copies=0] of data.stock)if(who===id)spot(place,0,value(type,n-copies))
+   for(const r of open)if(r.buy)spot(r.location,2,r.left*r.price);else spot(r.location,1,value(r.type,r.left))
    let wallet=c.balance,stock=held,n=0;const floor=c.balance*.3
    for(let x=today;x>=first;x-=day){
     const end=wallet
-    days.push([id,key(x),{b:end,a:0,i:0,o:0,m:{at:x===today?Date.now():x+day-1,w:end,e:blocked,o:offers,s:stock,p:0,u:1}}])
+    days.push([id,key(x),{b:end,a:0,i:0,o:0,m:{at:x===today?Date.now():x+day-1,w:end,e:blocked,o:offers,s:stock,p:0,u:1,l:[...spots].map(([place,v])=>[place,held?v[0]*stock/held:0,v[1],v[2]])}}])
     for(;n<list.length&&list[n][0]>=x;n++){
      const [at,v,r]=list[n];wallet-=v;if(r)days.at(-1)[2][r.buy?'o':'i']+=v
      if(r&&r.type!==44992)stock+=r.buy?-value(r.type,r.total)*.97:value(r.type,r.total)*.93
@@ -69,6 +73,12 @@ window.emaDemo=(()=>{
     days.at(-1)[2].a=wallet
    }
    c.known=[[first,Date.now()]]
+   // A forecast each Monday: about three weeks of the usual sales of the character, on sale at that time.
+   for(let at=(Math.floor((today/day+3)/7)*7-3)*day;at>first+30*day;at-=7*day){
+    const usual=new Map()
+    for(const r of mine)if(r.mode==='trades'&&!r.buy){const x=Date.parse(r.date);if(x<=at&&x>at-30*day){const k=r.type+'|'+r.location,o=usual.get(k)||[r.type,r.location,0,r.price,at+60*day];o[2]+=r.total;usual.set(k,o)}}
+    const d=days.find(x=>x[0]===id&&x[1]===key(at));if(d&&usual.size)d[2].f={at,o:[...usual.values()]}
+   }
   }
   data.ledger={moves,days,next:null}
  }
