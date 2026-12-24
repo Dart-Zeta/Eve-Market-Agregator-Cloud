@@ -132,12 +132,21 @@ const phone=(()=>{
   pair(box,ranking.ways[block].map(([way,name])=>[way,t(name)]),ranking.by[block],x=>{ranking.by[block]=x})
   const {list,lost,total}=ranking.groups(sales,block),kept=[...list.map((x,i)=>({...x,rank:i+1})),...(lost?[lost]:[])].filter(x=>found(x.name+' '+x.detail)),percent=finance.kit.percent
   const p=node(box,'p',t('Total des ventes')+' · '+t('Tout l’historique')+' : ');p.className='phoneTotal';node(p,'b',short(total)+' ISK').className='sell'
-  many(box,kept,(lines,x)=>{
-   const {a}=line(lines,(x.rank?x.rank+'. ':'')+x.name,[x.detail,x.amount].filter(Boolean).join(' · '),short(x.value),percent(x.part),'',()=>{
-    const inside=ranking.groups(x.rows,block==='who'?'what':'who'),most=[...inside.list,...(inside.lost?[inside.lost]:[])].slice(0,10)
-    detail(x.name,'','',[[t('Total des ventes'),amount(x.value)+' ISK'],[t('Part des ventes'),percent(x.part)],...most.map(y=>[y.name,short(y.value)+' · '+percent(y.part)])])
-   })
-   a.parentNode.classList.add('ranked');const bar=node(a,'i','');bar.className='share1';node(bar,'i','').style.width=100*x.value/Math.max(list[0]?.value||0,lost?.value||0,1e-9)+'%'
+  const open=x=>{
+   const inside=ranking.groups(x.rows,block==='who'?'what':'who'),most=[...inside.list,...(inside.lost?[inside.lost]:[])].slice(0,10)
+   detail(x.name,'','',[[t('Total des ventes'),amount(x.value)+' ISK'],[t('Part des ventes'),percent(x.part)],...most.map(y=>[y.name,short(y.value)+' · '+percent(y.part)])])
+  }
+  // The first three as cards, unless a name is being searched.
+  const first=$('phoneFind').value.trim()?[]:kept.splice(0,Math.min(3,list.length))
+  if(first.length){
+   const top=node(box,'div','');top.className='phonePodium'
+   for(const x of first){
+    const b=node(top,'button','',()=>open(x));b.type='button'
+    for(const [cls,text] of [['no medal'+x.rank,x.rank],['who',x.name],['detail',x.unit+x.detail||' '],['value',short(x.value)],['pct',percent(x.part)]])node(b,'span',text).className=cls
+   }
+  }
+  if(kept.length||!first.length)many(box,kept,(lines,x)=>{
+   line(lines,(x.rank?x.rank+'. ':'')+x.name,[x.unit+x.detail,x.amount.join('')].filter(Boolean).join(' · '),short(x.value),percent(x.part),'',()=>open(x))
   },sales.length?'Aucun résultat avec ces filtres':'Aucune vente enregistrée')
   warn(box,people)
  }

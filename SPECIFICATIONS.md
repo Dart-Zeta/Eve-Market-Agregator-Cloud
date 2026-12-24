@@ -259,5 +259,11 @@ Ce lot remplace, dans le lot 6, la case « Gain net » de l’Analyse quand les 
 - Vue smartphone : écran ouvert depuis Plus, un bloc à la fois, détail au toucher, sur tout l’historique.
 - Fréquentation : « Joueurs uniques » (inchangé) et « Connexions totales » par jour, sur un même graphique. Une connexion est un passage par la page de CCP ; une session encore ouverte n’en ajoute pas. Le total commence à la mise en ligne : les jours précédents restent sans mesure, et le premier jour est un minimum.
 
+### Lot 17 du 24 décembre 2026
+- Affichage seulement : aucune donnée, aucun calcul ni aucune autorisation EVE ne change.
+- Palmarès : les barres vertes sont remplacées. Les trois premiers de chaque bloc sont en cartes (podium), sur la première page seulement ; les suivants dans un tableau (nom, détail, nombre, ISK, part), sur deux lignes quand le bloc est étroit. Une carte se choisit comme une ligne. « Client inconnu » n’est jamais sur le podium. Sur smartphone, même podium puis la liste ; une recherche affiche la liste seule.
+- Fréquentation : le graphique unique du lot 16 est remplacé par deux graphiques en barres, « Joueurs uniques connectés par jour » et « Nombre total de connexions par jour », à la même échelle pour se comparer.
+- « Achats » et « Ventes » désignent des exécutions : les traductions anglaise, allemande et chinoise, qui parlaient d’ordres, sont corrigées dans `web.tsv`.
+
 ### Limites
 Les transactions que CCP ne fournit plus restent sans client. Le gain net est un flux de trésorerie : un stock acheté et non vendu compte comme une dépense. Le réglage de l’import automatique ne figure pas dans la sauvegarde : une restauration revient à un import quotidien. Les connexions sont comptées à partir de la mise en ligne de ce menu : les précédentes n’étaient pas enregistrées. Une réinitialisation ne modifie ni les sauvegardes déjà téléchargées ni les anciennes copies Blob. La limitation des requêtes est propre à chaque instance du serveur. Les structures de joueurs gardent leur numéro : leur nom exige un droit CCP supplémentaire. Le journal CCP couvre 30 jours. Après passage à PostgreSQL, un retour à Blob perdrait les nouveautés. Les anciennes copies Blob sont conservées jusqu’à la suppression du compte ou une décision de Patrick. Les traductions n’ont pas été relues par des natifs.

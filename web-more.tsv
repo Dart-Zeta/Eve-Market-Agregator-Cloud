@@ -641,7 +641,11 @@ Part des ventes|Hlutfall af sölu|Aandeel in de verkoop|판매 비중|販売の�
 Vos ventes seulement. Cliquez sur une ligne pour voir le détail dans l’autre bloc.|Aðeins þínar sölur. Smelltu á línu til að sjá nánar í hinum reitnum.|Alleen uw verkopen. Klik op een regel om de details in het andere blok te zien.|본인의 판매만 표시됩니다. 행을 클릭하면 다른 블록에 상세 내용이 표시됩니다.|自分の販売のみ。行をクリックすると、もう一方の欄に詳細が表示されます。
 Joueurs uniques|Einstakir spilarar|Unieke spelers|순 플레이어|ユニークプレイヤー
 Connexions totales|Innskráningar alls|Totaal aanmeldingen|총 로그인 수|ログイン総数
-Connexions par jour|Innskráningar á dag|Aanmeldingen per dag|일별 로그인|1 日あたりのログイン
 Joueurs uniques aujourd’hui|Einstakir spilarar í dag|Unieke spelers vandaag|오늘의 순 플레이어|本日のユニークプレイヤー
 Connexions totales aujourd’hui|Innskráningar alls í dag|Totaal aanmeldingen vandaag|오늘의 총 로그인 수|本日のログイン総数
 Connexions totales : chaque passage par la page de connexion d’EVE Online compte. Un joueur dont la session est encore ouverte n’est pas compté.|Innskráningar alls: hver ferð um innskráningarsíðu EVE Online telst. Spilari með opna lotu er ekki talinn.|Totaal aanmeldingen: elke keer via de aanmeldpagina van EVE Online telt. Een speler met een nog open sessie wordt niet geteld.|총 로그인 수: EVE Online 로그인 페이지를 거칠 때마다 집계됩니다. 세션이 아직 열려 있는 플레이어는 집계되지 않습니다.|ログイン総数：EVE Online のログインページを通るたびに数えます。セッションが有効なままのプレイヤーは数えません。
+Part|Hlutfall|Aandeel|비중|割合
+Joueurs uniques connectés par jour|Einstakir innskráðir spilarar á dag|Unieke aangemelde spelers per dag|일별 순 접속 플레이어|1 日あたりのユニークログインプレイヤー
+Nombre total de connexions par jour|Heildarfjöldi innskráninga á dag|Totaal aantal aanmeldingen per dag|일별 총 로그인 수|1 日あたりのログイン総数
+Chaque joueur compte une seule fois par jour, même après plusieurs connexions.|Hver spilari telst einu sinni á dag, jafnvel eftir margar innskráningar.|Elke speler telt één keer per dag, ook na meerdere aanmeldingen.|여러 번 로그인해도 플레이어는 하루에 한 번만 집계됩니다.|何度ログインしても、各プレイヤーは 1 日 1 回だけ数えます。
+Toutes les connexions comptent : un même joueur peut compter plusieurs fois par jour.|Allar innskráningar teljast: sami spilari getur talist oft á dag.|Elke aanmelding telt: dezelfde speler kan meerdere keren per dag tellen.|모든 로그인이 집계됩니다. 같은 플레이어가 하루에 여러 번 집계될 수 있습니다.|すべてのログインを数えます。同じプレイヤーが 1 日に複数回数えられることがあります。

@@ -3,7 +3,9 @@ const usage=(()=>{
  const day=86400000,span=92,left=46,right=16,top=14,bottom=26,blue='#338ced',pink='#e24d8b'
  const make=(parent,name,attributes,text)=>{const e=document.createElementNS('http://www.w3.org/2000/svg',name);for(const k in attributes)e.setAttribute(k,attributes[k]);if(text!=null)e.textContent=text;parent.append(e);return e}
  const series=[['registered','Joueurs inscrits',blue],['active','Actifs sur 30 jours',pink],['signed','Joueurs uniques',blue],['signins','Connexions totales',pink],['accounts','Comptes EVE',blue],['characters','Personnages',pink]]
- const charts=[['Utilisateurs',['registered','active']],['Connexions par jour',['signed','signins']],['Comptes et personnages',['accounts','characters']]]
+ const charts=[['Utilisateurs',['registered','active']],['Joueurs uniques connectés par jour',['signed'],'Chaque joueur compte une seule fois par jour, même après plusieurs connexions.'],['Nombre total de connexions par jour',['signins'],'Toutes les connexions comptent : un même joueur peut compter plusieurs fois par jour.'],['Comptes et personnages',['accounts','characters']]]
+ // The two daily counts share one scale, so that their charts can be compared.
+ const perDay=['signed','signins']
  let days=[],width=0
  const count=v=>v==null?'—':v.toLocaleString(localeOf(lang)),date=(x,options={dateStyle:'short'})=>new Date(x).toLocaleDateString(localeOf(lang),{timeZone:'UTC',...options})
  const of=key=>series.find(s=>s[0]===key)
@@ -13,17 +15,19 @@ const usage=(()=>{
   return out
  }
  function hide(){$('usageTip').hidden=true;for(const e of document.querySelectorAll('#usageCharts .here'))e.setAttribute('opacity',0)}
- function chart([title,keys],n){
+ function chart([title,keys,about],n){
   const box=node($('usageCharts'),'article',''),head=node(box,'div','');head.className='row';node(head,'h3',t(title)).id='usageTitle'+n
   if(keys.length>1){const legend=node(head,'p','');legend.className='key';for(const k of keys){const s=node(legend,'span','');node(s,'i','').style.background=of(k)[2];s.append(t(of(k)[1]))}}
+  if(about)node(head,'p',t(about)).className='about'
   const plot=node(box,'div','');plot.className='plot'
-  const height=210,w=(width-left-right)/span,ticks=scale(Math.max(0,...days.flatMap(d=>keys.map(k=>d[k]??0)))),high=ticks.at(-1)
+  const height=210,w=(width-left-right)/span,ticks=scale(Math.max(0,...days.flatMap(d=>(about?perDay:keys).map(k=>d[k]??0)))),high=ticks.at(-1)
   const x=i=>left+w*(i+.5),y=v=>top+(1-v/high)*(height-top-bottom)
   const svg=make(plot,'svg',{width,height,role:'img',tabindex:0,'aria-labelledby':'usageTitle'+n})
   for(const v of ticks){make(svg,'line',{x1:left,x2:width-right,y1:y(v),y2:y(v),stroke:v?'#1e3047':'#6d88a6'});make(svg,'text',{x:left-8,y:y(v)+4,'text-anchor':'end'},count(v))}
   const every=Math.ceil(54/w);days.forEach((d,i)=>{const back=span-1-i;if(back%every===0&&x(i)>left+16)make(svg,'text',{x:back?x(i):width-right,y:height-8,'text-anchor':back?'middle':'end'},date(d.at,{day:'2-digit',month:'2-digit'}))})
   for(const k of keys){
    const colour=of(k)[2]
+   if(about){days.forEach((d,i)=>{if(d[k])make(svg,'rect',{x:x(i)-w*.38,y:y(d[k]),width:w*.76,height:y(0)-y(d[k]),rx:Math.min(2,w*.2),fill:colour,class:'mark'})});continue}
    // A day without a measure cuts the line: it is not a zero.
    let path='';days.forEach((d,i)=>{
     if(d[k]==null)return
