@@ -350,7 +350,10 @@ try:
             for name in ('Tous les ordres','Comptes EVE','Analyse','Carte','Bilan','Trésorerie','Centres de profit','Prévision','À propos'):
                 t.tap('#goMore');t.locator('.phoneGo').filter(has_text=name).tap();t.wait_for_timeout(250);ok('smartphone : '+name,t.inner_text('#phoneTitle')==name and t.is_hidden('#phone') and t.is_visible('#phoneNav') and t.evaluate('document.documentElement.scrollWidth<=innerWidth'))
                 if width==390:snap(name.replace(' ','-'))
-            t.tap('#goMore');t.locator('button',has_text='vue complète').tap();t.wait_for_timeout(150);ok('smartphone : vue complete',t.is_visible('#menu') and t.is_hidden('#phoneNav'));t.reload();t.wait_for_selector('#menu');t.wait_for_timeout(300);t.wait_for_function(idle,timeout=15000);ok('smartphone : choix garde',t.is_hidden('#phoneNav') and t.is_visible('#phoneBack'));t.tap('#phoneBack');t.wait_for_selector('.phoneCard');ok('smartphone : retour a la vue simplifiee',t.is_visible('#phoneNav') and t.is_visible('.phoneCard'))
+            t.tap('#goMore');t.locator('button',has_text='vue complète').tap();t.wait_for_timeout(150);ok('smartphone : vue complete',t.is_visible('#menu') and t.is_hidden('#phoneNav'));t.reload();t.wait_for_selector('#menu');t.wait_for_timeout(300);t.wait_for_function(idle,timeout=15000);ok('smartphone : choix garde',t.is_hidden('#phoneNav') and t.is_visible('#phoneBack'));t.tap('#phoneBack')
+            try:t.wait_for_selector('.phoneCard')
+            except Exception:print('  ',t.evaluate("({hash:location.hash,screen,classes:document.body.className,book:!!book,profile:!!profile,on:phone.on(),view:localStorage.emaView,importing,busy,status:document.querySelector('#status').textContent,phone:document.querySelector('#phone').hidden,body:document.querySelector('#phoneBody').textContent.slice(0,200)})"))
+            ok('smartphone : retour a la vue simplifiee',t.is_visible('#phoneNav') and t.is_visible('.phoneCard'))
             if width==360:
                 for tongue in t.locator('#lang option').evaluate_all('a=>a.map(o=>o.value)'):
                     bad=[]
