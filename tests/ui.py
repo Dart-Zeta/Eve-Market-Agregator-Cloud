@@ -228,7 +228,7 @@ try:
         # Ten days ago the only sale of the 30 days before was that of day 15. The sale of day 8 came within the 7 days. No tax was known yet.
         ok('prevu et realise',len(x['past'])==1 and x['past'][0]['days']==7 and abs(x['past'][0]['planned']-20/30*7*100)<1 and abs(x['past'][0]['real']-20*100)<1);shot('prevision')
         ok('prevision : avertissement','pas une promesse' in g.inner_text('#forecastNote'));g.evaluate("void(book=keptBook,renderBook())")
-        go('goAbout');ok('a propos',all(w in g.inner_text('#aboutScreen') for w in ('vue consolidée','historique long','Dart Ofrez','Sur smartphone','vue simplifiée')) and 'ni vendues' not in g.inner_text('#aboutScreen'));shot('a-propos')
+        go('goAbout');ok('a propos',all(w in g.inner_text('#aboutScreen') for w in ('vue consolidée','historique long','Dart Ofrez','Sur smartphone','vue simplifiée')) and 'ni vendues' not in g.inner_text('#aboutScreen'));ok('a propos : code source',g.is_visible('#aboutScreen #aboutCode') and g.get_attribute('#aboutCode','href')=='https://github.com/Dart-Zeta/Eve-Market-Agregator-Cloud');shot('a-propos')
         go('goStock')
         for pilot in 'bc':
             if g.is_hidden('#add'):go('goAccounts')
