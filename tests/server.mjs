@@ -6,6 +6,8 @@ import {extname} from 'node:path'
 const port=Number(process.env.PORT||4173)
 process.env.EMA_ORIGIN='http://localhost:'+port
 const handler=(await import('../web/api/ema.js')).default
+// The browser checks click much faster than a player: the limit itself is checked in tests/*.test.mjs.
+(await import('../web/lib/limit.js')).limits.default=5000
 const config=JSON.parse(await readFile(new URL('../web/vercel.json',import.meta.url)))
 let slow=0,broken=false,extra=false
 const many=Number(process.env.ROWS||60)
