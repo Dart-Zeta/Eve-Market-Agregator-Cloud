@@ -27,7 +27,7 @@ let book=null,page=0,sortBy='date',direction=-1,feesPage=0,feesPushed=false
 // Name of the administrator's character in the game, public at their request.
 const administrator='Dart Ofrez'
 // One address per screen, so the browser's back button and the administration return to it.
-const screens={summary:['goSummary','Synthèse'],open:['goOpen','Ordres en cours'],all:['goAll','Tous les ordres'],analysis:['goAnalysis','Analyse'],stock:['goStock','Stock'],map:['goMap','Carte'],balance:['goBalance','Bilan'],treasury:['goTreasury','Trésorerie'],centres:['goCentres','Centres de profit'],forecast:['goForecast','Prévision'],accounts:['goAccounts','Comptes EVE'],about:['goAbout','À propos']}
+const screens={summary:['goSummary','Synthèse'],open:['goOpen','Ordres en cours'],all:['goAll','Tous les ordres'],analysis:['goAnalysis','Analyse'],stock:['goStock','Stock'],map:['goMap','Carte'],balance:['goBalance','Bilan'],treasury:['goTreasury','Trésorerie'],centres:['goCentres','Centres de profit'],forecast:['goForecast','Prévision'],accounts:['goAccounts','Comptes EVE'],about:['goAbout','À propos'],more:['goMore','Plus']}
 let screen='summary',feesOpen=false
 const isBrief=name=>name==='summary',onBook=['summary','open','all','analysis'],onFinance=['balance','treasury','centres','forecast']
 // Today's sales first on the summary, everything elsewhere: each keeps its own choice of side and period.
@@ -36,7 +36,8 @@ let otherChoice=firstChoice(false)
 function readAddress(){
  const [name,sub]=location.hash.slice(1).split('/')
  const before=screen
- screen=Object.hasOwn(screens,name)?name:'summary'
+ // The list of the other screens only exists in the phone view.
+ screen=Object.hasOwn(screens,name)&&(name!=='more'||!profile||phone.on())?name:'summary'
  if(isBrief(before)!==isBrief(screen))for(const id in otherChoice){const now=$(id).value;$(id).value=otherChoice[id];otherChoice[id]=now}
  feesOpen=sub==='fees'
 }
@@ -57,7 +58,7 @@ const picked={category:null,itemType:null,meta:null,place:null,assetCategory:nul
 // CCP average prices, asked when the Stocks screen opens.
 let prices=null,pricesAt=0,asking=false,assetPage=0,assetSort='value',assetDirection=-1
 // Latest executions of the summary.
-let tradesPage=0,tradesSort='date',tradesDirection=-1
+let tradesPage=0,forecastPage=0,tradesSort='date',tradesDirection=-1
 const textSort=(a,b)=>a.localeCompare(b,lang,{numeric:true,sensitivity:'base'})
 function fromUTC(period,now=new Date()){
  const y=now.getUTCFullYear(),m=now.getUTCMonth(),d=now.getUTCDate()
@@ -75,7 +76,7 @@ function resetFilters(){
  otherChoice=firstChoice(!isBrief(screen))
  // The choices of blocks and hubs are display choices, not filters.
  for(const id in picked){if(!display.includes(id))picked[id]=null;closePanel(id)}
- page=assetPage=tradesPage=0
+ page=assetPage=tradesPage=forecastPage=0
 }
 // A reset button is grey when the screen already shows its first choices.
 const shownFilters={summary:['side','period','find','category','itemType','place'],open:['side','period','find','category','itemType','place'],all:['side','period','state','find','category','itemType','place'],analysis:['side','period','category','meta','place'],stock:['assetFind','assetCategory','assetGroup','assetMeta','assetPlace'],map:['mapCategory','mapItem']}
@@ -86,6 +87,7 @@ function renderResets(){
  $('whenDay').setAttribute('aria-pressed',String($('period').value==='day'));$('whenAll').setAttribute('aria-pressed',String(!$('period').value))
 }
 function switchScreen(){
+ if(screen==='more'&&profile&&!phone.on())screen='summary'
  const manage=screen==='accounts'
  document.body.classList.toggle('manage',manage)
  document.body.classList.toggle('connected',!!profile||loading||failed)
@@ -98,6 +100,7 @@ function switchScreen(){
  $('menu').setAttribute('aria-label',t('Menu'))
  for(const [id,name] of [['mapIn','Zoomer'],['mapOut','Dézoomer'],['mapAll','Voir toute la carte']]){$(id).title=t(name);$(id).setAttribute('aria-label',t(name))}
  for(const [name,[id]] of Object.entries(screens))if(name===screen)$(id).setAttribute('aria-current','page');else $(id).removeAttribute('aria-current')
+ phone.frame()
 }
 // Public names, in English for every language: local catalogue first, then CCP names, kept in this browser.
 let catalogue={types:{},groups:{},metas:{},cats:{},stations:{}},catalogueReady=false,known={}
@@ -420,7 +423,7 @@ function renderFees(){
  if(!box.open)box.showModal()
 }
 // Page buttons and rows per page of a list. Returns the page to show.
-const pagers={trades:['tradesPager','tradesPrev','tradesNo','tradesNext'],fees:['feesPager','feesPrev','feesNo','feesNext'],orders:['pager','prev','pageNo','next'],assets:['assetPager','assetPrev','assetNo','assetNext']}
+const pagers={trades:['tradesPager','tradesPrev','tradesNo','tradesNext'],fees:['feesPager','feesPrev','feesNo','feesNext'],orders:['pager','prev','pageNo','next'],assets:['assetPager','assetPrev','assetNo','assetNext'],forecast:['forecastPager','forecastPrev','forecastNo','forecastNext']}
 // The window of the fees has its own number of rows: ten, until the page is loaded again.
 let feesSize=10
 function turn(name,at,rows){
@@ -431,7 +434,7 @@ function turn(name,at,rows){
  $(bar).parentNode.classList.toggle('ten',size===10)
  return now
 }
-for(const [name,[bar]] of Object.entries(pagers))$(bar).querySelector('select').onchange=e=>{if(name==='fees'){feesSize=+e.target.value;feesPage=0;renderFees();return}savePrefs({rows:+e.target.value});page=assetPage=tradesPage=0;renderBook()}
+for(const [name,[bar]] of Object.entries(pagers))$(bar).querySelector('select').onchange=e=>{if(name==='fees'){feesSize=+e.target.value;feesPage=0;renderFees();return}savePrefs({rows:+e.target.value});page=assetPage=tradesPage=forecastPage=0;renderBook()}
 // Item name of a list, followed by its copy button.
 function named(cell,r){
  const b=node(cell,'b',r.item);b.append(copyButton(r.item));cell.firstChild.replaceWith(b);cell.title='#'+r.type
@@ -454,6 +457,7 @@ function copyButton(name){
 function renderBook(){
  renderResets()
  if(!profile||['accounts','about'].includes(screen)||!book)return
+ if(phone.shortScreen()){phone.render();return}
  if(screen==='stock'){renderAssets();return}
  if(screen==='map'){renderMap();return}
  if(onFinance.includes(screen)){finance.show(chosenPeople());return}
@@ -554,7 +558,7 @@ function renderBook(){
   executionCell(cell(''),r,dates)
   const way=cell(t(r.buy?'Achats':'Ventes'),'',r.buy?'buy':'sell')
   // A sale found since the previous import asked by the player.
-  if(!every&&!r.buy&&!people.get(r.character).off&&r.first>people.get(r.character).fresh){const mark=node(way,'span',t('Nouveau'));mark.className='new';mark.title=t('Vu pour la première fois le')+' '+moment(r.first)}
+  if(!every&&isNew(r,people)){const mark=node(way,'span',t('Nouveau'));mark.className='new';mark.title=t('Vu pour la première fois le')+' '+moment(r.first)}
   named(cell(r.item,r.category),r)
   cell(r.person,r.account)
   cell(r.place).title=placeTitle(r.location)
@@ -574,6 +578,7 @@ function renderBook(){
  }
  document.querySelector('#book .gridWrap').scrollTop=0
 }
+const isNew=(r,people)=>!r.buy&&!people.get(r.character).off&&r.first>people.get(r.character).fresh
 // Summary: latest executions on the left, value of the stock on the right.
 function renderSummary(rows,all,people,both){
  renderCounters(rows,all,true,both,people);renderCash(people);renderStockValue(people)
@@ -622,8 +627,12 @@ function renderCash(people){
  renderReading(node(box,'p',''),'Dernier import',people,lastImport,true)
 }
 // Balance and stock at CCP's average price, for the same characters. CCP gives no such total.
+function worthOf(people,lines){
+ const all=[...people.values()],known=all.filter(c=>c.balance!=null)
+ return {known,unread:all.filter(c=>c.balance==null),cash:known.reduce((v,c)=>v+c.balance,0),stock:lines.reduce((v,r)=>v+(r.value||0),0),ready:known.length>0&&!!(prices||!lines.length)}
+}
 function renderWorth(people,lines){
- const box=$('worth'),all=[...people.values()],known=all.filter(c=>c.balance!=null),unread=all.filter(c=>c.balance==null),cash=known.reduce((v,c)=>v+c.balance,0),stock=lines.reduce((v,r)=>v+(r.value||0),0),ready=known.length>0&&(prices||!lines.length);box.replaceChildren()
+ const box=$('worth'),{known,unread,cash,stock,ready}=worthOf(people,lines);box.replaceChildren()
  const b=node(box,'strong',ready?amount(cash+stock):'—');if(ready)b.title=exact(cash+stock)+' ISK'
  if(!prices&&lines.length)node(box,'p',t(asking?'En cours…':'Prix CCP indisponibles pour le moment.'))
  else if(ready)node(box,'p',t('Portefeuille')+' '+amount(cash)+' + '+t('Stock')+' '+amount(stock))
@@ -766,7 +775,7 @@ function renderAssets(){
 $('assetPrev').onclick=()=>{assetPage--;renderAssets()}
 $('assetNext').onclick=()=>{assetPage++;renderAssets()}
 for(const [name,[id]] of Object.entries(screens))$(id).onclick=()=>{location.hash=name}
-window.onhashchange=()=>{const before=screen;readAddress();if(before!==screen){finance.entered();page=tradesPage=0;for(const id in picked)closePanel(id)}draw()}
+window.onhashchange=()=>{const before=screen;readAddress();if(before!==screen){finance.entered();phone.entered();page=tradesPage=forecastPage=0;for(const id in picked)closePanel(id)}draw()}
 $('retry').onclick=()=>location.reload()
 function closeFees(){
  if(!feesOpen)return
@@ -868,7 +877,7 @@ function eraseAccount(a){
 $('eraseSure').onchange=()=>{$('eraseOk').disabled=!$('eraseSure').checked}
 $('eraseExport').onclick=async()=>{$('eraseExport').disabled=true;await run(exportData);$('eraseExport').disabled=false}
 function clearSession(){
- book=null;jobs=null;clearTimeout(saving);saving=0;readPrefs();stockMap.clear();analysis.clear();finance.clear();feesSize=10;$('jobs').hidden=true;resetFilters();delete sessionStorage.screen
+ book=null;jobs=null;clearTimeout(saving);saving=0;readPrefs();stockMap.clear();analysis.clear();finance.clear();phone.clear();feesSize=10;$('jobs').hidden=true;resetFilters();delete sessionStorage.screen
  history.replaceState(null,'','/');readAddress()
  for(const key of ['lines','itemType','category','itemTypePanel','categoryPanel','counters','tradesDate','tradesEmpty','bars','cash','worth','nextRead','assetBlocks','assetDate','oldest','lastImport','columns','basis','mapBasis','mapDate','mapWarning','assetWarning','placePanel','assetPlacePanel','blocksPanel','hubsPanel','hubs','place','assetPlace','blocks','remaining','orderWarning'])$(key).replaceChildren()
  for(const id of ['assetCategory','assetGroup','assetMeta','meta','mapCategory','mapItem'])for(const x of [id,id+'Panel'])$(x).replaceChildren()
@@ -942,7 +951,7 @@ const jobStates={wait:'En attente',run:'Import en cours',updated:'Terminé',curr
 // Menus, filters and lists stay usable. What changes data waits for the end.
 function lock(){
  document.body.classList.toggle('importing',importing)
- for(const b of document.querySelectorAll('#sync,#logout,#add,#lang,#people button,#data button'))b.disabled=importing
+ for(const b of document.querySelectorAll('#sync,#phoneSync,#logout,#add,#lang,#people button,#data button'))b.disabled=importing
  $('admin').inert=importing
 }
 function renderJobs(){
@@ -1068,7 +1077,7 @@ $('restoreFile').onchange=e=>{
   return t('Lignes restaurées')+' : '+count(total)
  })
 }
-$('accounts').onchange=()=>{page=tradesPage=0;$('characters').value='';draw()};$('characters').onchange=()=>{page=tradesPage=0;draw()}
+$('accounts').onchange=()=>{page=tradesPage=forecastPage=0;$('characters').value='';draw()};$('characters').onchange=()=>{page=tradesPage=forecastPage=0;draw()}
 $('lang').onchange=e=>{if(profile)run(()=>api('language',{lang:e.target.value}));else{lang=e.target.value;$('status').textContent='';draw()}}
 // On a phone the sign-in button comes before the three points.
 const narrow=matchMedia('(max-width:740px)'),movePoints=()=>$(narrow.matches?'login':'welcome').append($('points'))

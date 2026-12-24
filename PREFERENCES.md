@@ -60,3 +60,5 @@ Filtres : permettre un clic direct sur les blocs du stock, le premier clic isole
 Analyse : toujours donner un gain net, quitte à compter les frais à zéro avec un message clair. Valeur totale : portefeuille et stock seulement.
 
 Finances : une présentation de bilan d’entreprise, simplifiée mais réaliste. GitHub : messages et nouveaux commentaires du code en anglais.
+
+Smartphone : une vue simplifiée qui garde l’essentiel, la synthèse et les dernières exécutions en premier, avec l’import. La vue complète pour ordinateur ne change pas.

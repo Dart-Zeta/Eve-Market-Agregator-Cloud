@@ -1,0 +1,148 @@
+// Simplified view for phones: summary, open orders and stock as short lines, the other screens inside the same frame.
+// Same data and same amounts as the full view. A computer never gets it, whatever the size of its window.
+const phone=(()=>{
+ const device=matchMedia('(pointer:coarse)').matches&&Math.min(screen.width,screen.height)<=600
+ const simple=['summary','open','stock','more'],step=20
+ let wanted=true,allDays=false,side='sell',shown=10
+ try{wanted=localStorage.emaView!=='full'}catch{}
+ const on=()=>device&&wanted&&!!profile,plainName=type=>book.types[type]?.[0]||'#'+type
+ const short=v=>Math.abs(v)<1e4?amount(v).replace('-','−'):analysis.tools.short(v),hubName=x=>hubs.find(([id])=>id===x)?.[1]||placeName(x)
+ const sum=(list,of)=>list.reduce((v,x)=>v+of(x),0)
+ function choose(full){
+  wanted=!full;try{if(full)localStorage.emaView='full';else delete localStorage.emaView}catch{}
+  if(full&&screen==='more')location.hash='summary';else draw()
+  scrollTo(0,0)
+ }
+ // Hours or days since the last import, in the player's words.
+ function since(at){
+  const minutes=Math.max(0,Math.round((Date.now()-at)/60000)),[n,unit]=minutes<60?[minutes,'minute']:minutes<2880?[Math.floor(minutes/60),'hour']:[Math.floor(minutes/1440),'day']
+  return lang==='is'?moment(at):new Intl.RelativeTimeFormat(localeOf(lang),{numeric:'auto'}).format(-n,unit)
+ }
+ // Frame of the page: called at each change of screen.
+ function frame(){
+  const now=on(),short=now&&simple.includes(screen)
+  document.body.classList.toggle('phone',now);document.body.classList.toggle('short',short);document.body.classList.toggle('notice',now&&['more','about'].includes(screen))
+  $('phoneBack').hidden=!device||wanted||!profile;$('phoneTop').hidden=$('phoneNav').hidden=!now;$('phone').hidden=!short||!book
+  if(!now)return
+  if(short)for(const id of ['book','assets'])$(id).hidden=true
+  $('phoneTitle').textContent=t(screens[screen][1])
+  const last=Math.max(0,...all().map(c=>lastImport(c)||0));$('phoneSince').textContent=demo?t('Données fictives'):last?t('Dernier import')+' : '+since(last):t('Aucun import')
+  $('phoneNav').setAttribute('aria-label',t('Menu'))
+  for(const b of $('phoneNav').querySelectorAll('button'))if(b.dataset.to===(short?screen:'more'))b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')
+ }
+ function line(box,name,detail,value,under,cls,open){
+  const b=node(box,'button','',open);b.type='button';b.className='phoneLine'
+  const a=node(b,'span','');node(a,'b',name);node(a,'small',detail)
+  const c=node(b,'span','');node(c,'b',value).className=cls||'';const last=node(c,'small',under);return {a,last}
+ }
+ // Detail of a line, from the bottom of the screen.
+ function detail(title,tag,cls,rows){
+  const box=$('phoneSheet'),list=$('phoneFacts');$('phoneName').replaceChildren(title+' ');if(tag)node($('phoneName'),'span',tag).className=cls
+  list.replaceChildren();for(const [k,v] of rows)if(v!=null&&v!==''){node(list,'dt',k);node(list,'dd',v)}
+  $('phoneCopy').replaceChildren(copyButton(title));node($('phoneCopy'),'span',t('Copier le nom'))
+  box.showModal();box.scrollTop=0 // the browser scrolls to the first button, at the bottom
+ }
+ // First lines, then more on demand: no page numbers on a phone.
+ function many(box,list,draw,none){
+  if(!list.length){node(box,'p',t(none)).className='none';return}
+  const lines=node(box,'div','');lines.className='phoneList';for(const x of list.slice(0,shown))draw(lines,x)
+  if(list.length>shown)node(box,'button',t('Afficher plus')+' ('+count(list.length-shown)+')',()=>{shown+=step;renderBook()}).className='secondary wide'
+ }
+ function pair(box,choices,now,pick){
+  const el=node(box,'div','');el.className='pair';el.setAttribute('role','group')
+  for(const [id,name] of choices)Object.assign(node(el,'button',name,()=>{pick(id);shown=10;renderBook()}),{type:'button',className:''}).setAttribute('aria-pressed',String(id===now))
+ }
+ function figures(box,list){const el=node(box,'div','');el.className='three';for(const [name,v,cls] of list){const x=node(el,'p',t(name)),b=node(x,'b',short(v));b.className=cls;b.title=exact(v)}}
+ function warn(box,people){const list=warningsOf(people);if(list.length)node(box,'p',list.join(' · ')).className='warning'}
+ function summary(box,people){
+  loadPrices()
+  const day=fromUTC('day'),own=(book.trades??=book.rows.filter(r=>r.mode==='trades')).filter(r=>people.has(r.character)),today=own.filter(r=>Date.parse(r.date)>=day),value=r=>r.total*r.price
+  const sell=sum(today.filter(r=>!r.buy),value),buy=sum(today.filter(r=>r.buy),value),fees=sum(chosenFees(people,day),f=>-f.amount),net=sell-buy-fees
+  const card=node(box,'div','');card.className='phoneCard'
+  const top=node(card,'div','');top.className='two'
+  const big=(name,v,cls)=>{const x=node(top,'p',t(name)),b=node(x,'b',v==null?'—':short(v));b.className=cls;if(v!=null)b.title=exact(v)+' ISK'}
+  const types=assetTypes(),worth=worthOf(people,book.rows.filter(r=>r.mode==='stock'&&people.has(r.character)).map(r=>assetLine(r,types,people)))
+  big('Gain net du jour',net,net<0?'loss':'sell');big('Valeur totale',worth.ready?worth.cash+worth.stock:null,'')
+  figures(card,[['Ventes',sell,'sell'],['Achats',buy,'buy'],['Frais et taxes',fees,'fee']])
+  if(worth.ready)figures(card,[['Portefeuille',worth.cash,''],['Stock',worth.stock,'']])
+  node(box,'h3',t('Dernières exécutions'))
+  pair(box,[[false,t('Aujourd’hui')],[true,t('Tout l’historique')]],allDays,x=>{allDays=x})
+  const list=(allDays?own:today).slice().sort((a,b)=>Date.parse(b.date)-Date.parse(a.date)),date=new Intl.DateTimeFormat(localeOf(lang),{timeZone:'UTC',day:'2-digit',month:'2-digit'})
+  many(box,list,(lines,r)=>{
+   const at=new Date(r.date),name=plainName(r.type),way=t(r.buy?'Achat':'Vente'),person=people.get(r.character)
+   line(lines,name,way+' × '+count(r.total)+' · '+hubName(r.location)+' · '+person.name,amount(value(r)),(allDays?date.format(at)+' ':'')+at.toISOString().slice(11,16),r.buy?'buy':'sell',()=>{
+    const who=clientsOf(r).people[0]
+    detail(name,way,r.buy?'buy':'sell',[[t('Date d’exécution'),moment(at)],[t('Quantité'),count(r.total)],[t('Prix unitaire'),exact(r.price)+' ISK'],[t('Total'),amount(value(r))+' ISK'],[t('Lieu'),placeName(r.location)],[t('Personnage'),person.name+' · '+person.account],[t('Client'),who?who.name+(who.corporation&&who.corporation!==who.name?' · '+who.corporation:''):t('Non déterminé')]])
+   })
+  },allDays?'Aucune exécution enregistrée':'Aucune exécution aujourd’hui')
+  warn(box,people)
+ }
+ const found=name=>{const words=plain($('phoneFind').value).split(/\s+/).filter(Boolean),x=plain(name);return words.every(w=>x.includes(w))}
+ function orders(box,people){
+  const own=(book.orders??=ordersOf(book.rows)).filter(r=>r.state==='open'&&people.has(r.character)),of=x=>own.filter(r=>r.buy===(x==='buy')),value=r=>r.left*r.price
+  pair(box,[['sell',t('Ventes')+' '+count(of('sell').length)],['buy',t('Achats')+' '+count(of('buy').length)]],side,x=>{side=x})
+  const list=of(side).filter(r=>found(plainName(r.type))).sort((a,b)=>value(b)-value(a)),total=node(box,'p',t('Valeur restante')+' : ');total.className='phoneTotal';node(total,'b',short(sum(list,value))+' ISK').className=side
+  many(box,list,(lines,r)=>{
+   const name=plainName(r.type),person=people.get(r.character),end=r.days?Date.parse(r.date)+r.days*86400000:0,done=1-r.left/r.total
+   const {a,last}=line(lines,name,hubName(r.location)+' · '+person.name,short(value(r)),end?remaining(end):'—','',()=>detail(name,t(r.buy?'Achat':'Vente'),side,[
+    [t('Prix unitaire'),exact(r.price)+' ISK'],[t('Restant / initial'),count(r.left)+' / '+count(r.total)],[t('Valeur restante'),amount(value(r))+' ISK'],[t('Lieu'),placeName(r.location)],[t('Personnage'),person.name+' · '+person.account],[t('Date de l’ordre'),moment(r.date)],[t('Temps restant'),end?remaining(end):'—']]))
+   if(end&&end-Date.now()<7*86400000)last.className='late'
+   if(isNew(r,people))node(a.firstChild,'em',t('Nouveau')).className='new'
+   const bar=node(a,'i','');bar.className='done '+side;bar.title=t('Exécuté / initial')+' : '+count(r.total-r.left)+' / '+count(r.total);node(bar,'i','').style.width=100*done+'%'
+  },own.length?'Aucun résultat avec ces filtres':'Aucun ordre en cours')
+  warn(box,people)
+ }
+ function stock(box,people){
+  loadPrices()
+  const types=assetTypes(),lines=book.rows.filter(r=>r.mode==='stock'&&people.has(r.character)).map(r=>assetLine(r,types,people)),cats=new Map(),items=new Map()
+  for(const r of lines){
+   if(r.value){const c=cats.get(r.cat)||{id:r.cat,name:r.category,value:0};c.value+=r.value;cats.set(r.cat,c)}
+   const k=r.type+(r.copy?'c':''),i=items.get(k)||{...r,quantity:0,value:null,parts:[]};i.quantity+=r.quantity;if(r.value!=null)i.value=(i.value||0)+r.value;i.parts.push(r);items.set(k,i)
+  }
+  const total=sum([...cats.values()],c=>c.value),card=node(box,'div','');card.className='phoneCard'
+  const p=node(card,'p',t(prices?'Valeur estimée au prix moyen de CCP':asking?'En cours…':'Prix CCP indisponibles pour le moment.')),b=node(p,'b',prices?short(total)+' ISK':'—');b.title=exact(total)+' ISK'
+  const list=[...cats.values()].sort((x,y)=>y.value-x.value),most=list.length>4?[...list.slice(0,3),{id:'x',name:t('Autres catégories'),value:sum(list.slice(3),c=>c.value)}]:list
+  if(total){
+   const bar=node(card,'div',''),key=node(card,'p','');bar.className='share';key.className='shareKey'
+   for(const c of most){const i=node(bar,'i','');i.className='c'+c.id;i.style.flexGrow=c.value/total;const k=node(key,'span','');node(k,'i','').className='c'+c.id;k.append(c.name+' '+new Intl.NumberFormat(localeOf(lang),{style:'percent',maximumFractionDigits:0}).format(c.value/total))}
+  }
+  many(box,[...items.values()].filter(i=>found(i.item)).sort((x,y)=>(y.value??-1)-(x.value??-1)||textSort(x.item,y.item)),(rows,i)=>{
+   const places=new Set(i.parts.map(r=>r.location)),where=places.size>1?count(places.size)+' '+t('lieux'):hubName(i.location)
+   line(rows,i.item,'× '+count(i.quantity)+' · '+where,i.value==null?'—':short(i.value),i.copy?t('Copie de plan'):i.category,'',()=>detail(i.item,i.copy?t('Copie de plan'):i.category,'',[
+    [t('Quantité'),count(i.quantity)],[t('Prix moyen de CCP'),i.price==null?'—':exact(i.price)+' ISK'],[t('Valeur'),i.value==null?'—':amount(i.value)+' ISK'],...i.parts.sort((x,y)=>y.quantity-x.quantity).map(r=>[r.place,count(r.quantity)+' · '+r.person])]))
+  },lines.length?'Aucun résultat avec ces filtres':'Aucun stock enregistré')
+  warn(box,people)
+ }
+ function more(box){
+  const list=()=>{const el=node(box,'div','');el.className='phoneList';return el},go=(el,to,name)=>{const b=node(el,'button',name||t(screens[to][1]),()=>{location.hash=to});b.type='button';b.className='phoneGo'}
+  const first=list();if(!demo)go(first,'accounts');go(first,'all');go(first,'about')
+  const row=node(first,'label',t('Langue'));row.className='phoneGo';const pick=node(row,'select','');for(const [k,v] of Object.entries(labels))pick.add(new Option(v,k));pick.value=lang;pick.disabled=importing;pick.onchange=()=>{$('lang').value=pick.value;$('lang').onchange({target:$('lang')})}
+  node(box,'h3',t('Écrans détaillés'));const second=list();for(const x of ['analysis','map','balance','treasury','centres','forecast'])go(second,x)
+  if(profile.admin){const a=node(second,'a',t('Administration'));a.href='/admin.html';a.className='phoneGo'}
+  node(box,'button',t('Passer à la vue complète'),()=>choose(true)).className='secondary wide'
+  if(!demo){const out=node(box,'button',t('Se déconnecter'),()=>$('logout').click());out.className='secondary wide';out.disabled=importing}
+ }
+ // One choice for accounts and characters, shared with the detailed screens.
+ function people(){
+  const el=$('phoneWho');el.setAttribute('aria-label',t('Tous les personnages'));el.replaceChildren(new Option(t('Tous les personnages'),''))
+  for(const a of profile.accounts){const g=document.createElement('optgroup');g.label=a.label;if(a.characters.length>1)g.append(new Option(t('Compte')+' '+a.label,'a'+a.id));for(const c of a.characters)g.append(new Option(c.name,'c'+c.id));el.append(g)}
+  el.value=$('characters').value?'c'+$('characters').value:$('accounts').value?'a'+$('accounts').value:'';if(el.selectedIndex<0)el.selectedIndex=0
+ }
+ function render(){
+  const box=$('phoneBody'),chosen=chosenPeople();box.replaceChildren();people()
+  $('phoneWho').hidden=screen==='more';$('phoneFind').hidden=!['open','stock'].includes(screen);$('phoneFind').placeholder=t('Rechercher');$('phoneFind').setAttribute('aria-label',t('Rechercher'))
+  if(screen==='summary')summary(box,chosen);else if(screen==='open')orders(box,chosen);else if(screen==='stock')stock(box,chosen);else more(box)
+ }
+ document.addEventListener('DOMContentLoaded',()=>{
+  for(const b of $('phoneNav').querySelectorAll('button'))b.onclick=()=>{location.hash=b.dataset.to}
+  $('phoneSync').onclick=()=>$('sync').click();$('phoneBack').onclick=()=>choose(false)
+  $('phoneClose').onclick=()=>$('phoneSheet').close()
+  // A tap outside the sheet closes it.
+  $('phoneSheet').onclick=e=>{if(e.target===$('phoneSheet'))$('phoneSheet').close()}
+  $('phoneWho').onchange=()=>{const v=$('phoneWho').value;shown=10;$('accounts').value=v[0]==='a'?v.slice(1):'';$('characters').value='';draw();if(v[0]==='c'){$('characters').value=v.slice(1);draw()}}
+  let typing;$('phoneFind').oninput=()=>{clearTimeout(typing);typing=setTimeout(()=>{shown=10;renderBook()},180)}
+ })
+ return {on,frame,render,shortScreen:()=>on()&&simple.includes(screen),
+  entered(){shown=10;$('phoneFind').value='';if($('phoneSheet').open)$('phoneSheet').close();if(on())scrollTo(0,0)},
+  clear(){allDays=false;side='sell';shown=10;$('phoneFind').value='';$('phoneBody').replaceChildren();$('phoneWho').replaceChildren();$('phoneFacts').replaceChildren();$('phoneName').replaceChildren();$('phoneCopy').replaceChildren();if($('phoneSheet').open)$('phoneSheet').close()}}
+})()

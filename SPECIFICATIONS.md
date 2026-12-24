@@ -226,5 +226,14 @@ Ce lot remplace, dans le lot 6, la case « Gain net » de l’Analyse quand les 
 - À propos : texte dans `web/index.html`, bouton vers le texte de confidentialité, inchangé. Contact : celui du pied de page.
 - Retour à une version antérieure : possible, elle ignore les nouveaux champs.
 
+### Lot 13 du 24 décembre 2026
+- Aucun changement du serveur, des données ni des autorisations EVE. Retour à une version antérieure possible.
+- Prévision : graphique et « ISK attendu » sur la même ligne, l’un sous l’autre sous 1150 px. Liste « Ordre par ordre » par pages de 10, 50 ou 100 (réglage commun `prefs.rows`), tri sur chaque colonne, valeurs inconnues toujours en dernier.
+- Centres de profit : colonne « Dont ordres en cours » = objets en vente + ISK des ordres d’achat, sans le stock, moyenne du mois comme le total. Barre bleue en deux teintes. « Rendement » reste calculé sur tout l’ISK immobilisé.
+- Trésorerie : glisser sur le graphique pour zoomer sur des colonnes entières (`web/finance.js`). Détail par jour jusqu’à 31 jours, par semaine jusqu’à 190, sinon par mois. Cartes, graphique et tableau suivent la période. « Vue globale », un autre pas ou un autre écran effacent le zoom ; Échap annule le geste.
+- Vue simplifiée (`web/mobile.js`) : automatique sur un écran tactile dont le petit côté fait 600 px au plus, jamais sur un ordinateur, même dans une fenêtre étroite. Barre Synthèse, Ordres, Stock, Plus. Mêmes données et mêmes calculs que la vue complète. Les écrans détaillés s’ouvrent dans le même cadre. « Passer à la vue complète » est gardé sur l’appareil (`localStorage.emaView`).
+- « Importer » sur le téléphone lance le même import que « Import des données » : la page doit rester ouverte.
+- À propos : partie « Sur smartphone ».
+
 ### Limites
 Les transactions que CCP ne fournit plus restent sans client. Le gain net est un flux de trésorerie : un stock acheté et non vendu compte comme une dépense. Le réglage de l’import automatique ne figure pas dans la sauvegarde : une restauration revient à un import quotidien. Les connexions sont comptées à partir de la mise en ligne de ce menu : les précédentes n’étaient pas enregistrées. Une réinitialisation ne modifie ni les sauvegardes déjà téléchargées ni les anciennes copies Blob. La limitation des requêtes est propre à chaque instance du serveur. Les structures de joueurs gardent leur numéro : leur nom exige un droit CCP supplémentaire. Le journal CCP couvre 30 jours. Après passage à PostgreSQL, un retour à Blob perdrait les nouveautés. Les anciennes copies Blob sont conservées jusqu’à la suppression du compte ou une décision de Patrick. Les traductions n’ont pas été relues par des natifs.

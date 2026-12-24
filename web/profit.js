@@ -1,13 +1,14 @@
 // Finances screens built on the executions: profit centres and cash forecast. Shares the tables and the wallet history of finance.js.
 const profit=(()=>{
- const day=86400000,plex=44992,ranked=50,drawn=12,shownOrders=100
+ const day=86400000,plex=44992,ranked=50,drawn=12
+ let orderSort='want',orderDirection=-1
  let people=null,state={},widths={},allPlaces=false
  const kit=()=>finance.kit,tools=()=>analysis.tools,keyOf=(type,place)=>type+'|'+place
  const isHub=x=>hubs.find(([id])=>id===x)
  const placeLabel=x=>x?isHub(x)?.[1]||placeName(x):t('Autres lieux')
  const brief=(text,most)=>text.length>most?text.slice(0,most-1).trimEnd()+'…':text
  function info(parent){
-  const b=node(parent,'button','i',()=>ask([t('ISK immobilisé'),t('C’est l’argent déjà engagé dans votre commerce, que vous ne pouvez pas dépenser tout de suite. Il additionne :'),['la valeur de votre stock','la valeur de vos objets en vente','l’ISK bloqué dans vos ordres d’achat'].map(x=>'• '+t(x)).join('\n'),t('Le stock et les objets en vente sont estimés au prix moyen de CCP. L’ISK de votre portefeuille n’est pas compté, car il reste disponible.')].join('\n\n'),{notice:true}))
+  const b=node(parent,'button','i',()=>ask([t('ISK immobilisé'),t('C’est l’argent déjà engagé dans votre commerce, que vous ne pouvez pas dépenser tout de suite. Il additionne :'),['la valeur de votre stock','la valeur de vos objets en vente','l’ISK bloqué dans vos ordres d’achat'].map(x=>'• '+t(x)).join('\n'),t('« Dont ordres en cours » ne compte que les objets en vente et l’ISK de vos ordres d’achat, sans le stock.'),t('Le stock et les objets en vente sont estimés au prix moyen de CCP. L’ISK de votre portefeuille n’est pas compté, car il reste disponible.')].join('\n\n'),{notice:true}))
   b.type='button';b.className='info';b.title=t('Explication');b.setAttribute('aria-label',t('Explication')+' : '+t('ISK immobilisé'))
  }
  // What each sale cost, at the moving average price paid by the whole profile. known: part of the sale whose purchase was seen.
@@ -36,7 +37,7 @@ const profit=(()=>{
  function centres(by,from,to){
   const {sales,fees}=study(),rows=new Map(),inside=x=>x.at>=from&&x.at<to&&people.has(x.id)
   const own=(id,place)=>by==='character'?id:by==='account'?people.get(id).account:allPlaces||place===null||picked.hubs.has(place)?place:0
-  const row=key=>{if(!rows.has(key))rows.set(key,{key,sell:0,unknown:0,cost:0,fee:0,tied:0});return rows.get(key)}
+  const row=key=>{if(!rows.has(key))rows.set(key,{key,sell:0,unknown:0,cost:0,fee:0,tied:0,busy:0});return rows.get(key)}
   if(by!=='place')for(const [id] of people)row(own(id))
   else if(!allPlaces)for(const x of picked.hubs)row(x)
   const parts=new Map()
@@ -49,14 +50,15 @@ const profit=(()=>{
   for(const [id] of people){
    const days=book.ledger.days.filter(([c,k,v])=>c===id&&v.m&&Date.parse(k)>=from&&Date.parse(k)<to).map(x=>x[2].m),fine=days.filter(m=>m.l),used=fine.length?fine:days
    if(used.length)measured++;if(fine.length)placed++
-   for(const m of used)if(by!=='place')row(own(id)).tied+=(m.s+m.o+m.e-m.p)/used.length
-    else for(const [place,...v] of m.l||[])row(own(id,place)).tied+=(v[0]+v[1]+v[2])/used.length
+   // busy: the part held by open orders. Before the values per place, PLEX on sale cannot be told from PLEX in stock.
+   for(const m of used)if(by!=='place'){const r=row(own(id)),all=m.s+m.o+m.e-m.p;r.tied+=all/used.length;r.busy+=(m.l?m.l.reduce((v,x)=>v+x[2]+x[3],0):Math.min(all,m.o+m.e))/used.length}
+    else for(const [place,...v] of m.l||[]){const r=row(own(id,place));r.tied+=(v[0]+v[1]+v[2])/used.length;r.busy+=(v[1]+v[2])/used.length}
   }
   const seen=by==='place'?placed:measured,loose=rows.get(null);rows.delete(null)
   let list=[...rows.values()];for(const r of [...list,...loose?[loose]:[]])r.result=r.sell-r.unknown-r.cost+r.fee
   list.sort((x,y)=>(x.key===0)-(y.key===0)||y.result-x.result||y.tied-x.tied)
-  if(list.length>ranked){const kept=list.filter(r=>r.key!==0).sort((x,y)=>Math.abs(y.result)+y.tied-Math.abs(x.result)-x.tied).slice(0,ranked-1),rest={key:0,sell:0,unknown:0,cost:0,fee:0,tied:0,result:0};for(const r of list)if(!kept.includes(r))for(const k in rest)if(k!=='key')rest[k]+=r[k];list=[...list.filter(r=>kept.includes(r)),rest]}
-  const total={sell:0,unknown:0,cost:0,fee:0,tied:0,result:0};for(const r of [...list,...loose?[loose]:[]])for(const k in total)total[k]+=r[k]
+  if(list.length>ranked){const kept=list.filter(r=>r.key!==0).sort((x,y)=>Math.abs(y.result)+y.tied-Math.abs(x.result)-x.tied).slice(0,ranked-1),rest={key:0,sell:0,unknown:0,cost:0,fee:0,tied:0,busy:0,result:0};for(const r of list)if(!kept.includes(r))for(const k in rest)if(k!=='key')rest[k]+=r[k];list=[...list.filter(r=>kept.includes(r)),rest]}
+  const total={sell:0,unknown:0,cost:0,fee:0,tied:0,busy:0,result:0};for(const r of [...list,...loose?[loose]:[]])for(const k in total)total[k]+=r[k]
   return {by,list,loose,total,left,tied:seen>0,missing:people.size-seen}
  }
  function renderCentres(){
@@ -79,7 +81,7 @@ const profit=(()=>{
   if(total.sell&&known/total.sell<.7)say(note,[t('Une grande partie des ventes a un coût d’achat inconnu. Cette part diminue à mesure que votre historique grandit.')],'warn')
   if(!c.tied)say(note,[t('ISK immobilisé : aucune valeur enregistrée pour cette période. EMA l’enregistre à chaque import.')],'warn')
   else if(c.missing)say(note,[t('ISK immobilisé : certains personnages ne sont pas encore mesurés.')],'warn')
-  const body=heads('centreRows',['Ventes','Dont coût inconnu','Coût d’achat','Frais et taxes','Résultat','Marge','ISK immobilisé','Rendement'].map(x=>t(x))),head=$('centreRows').tHead.rows[0]
+  const body=heads('centreRows',['Ventes','Dont coût inconnu','Coût d’achat','Frais et taxes','Résultat','Marge','ISK immobilisé','Dont ordres en cours','Rendement'].map(x=>t(x))),head=$('centreRows').tHead.rows[0]
   head.cells[0].textContent=t({place:allPlaces?'Station':'Hub',account:'Compte',character:'Personnage'}[by]);info(head.cells[7])
   function put(name,why,r,cls='',loose){
    const tr=node(body,'tr',''),th=node(tr,'th','');tr.className=cls;th.scope='row';node(th,'b',name);if(why)node(th,'small',why)
@@ -87,7 +89,7 @@ const profit=(()=>{
    for(const v of [r.sell,-r.unknown,-r.cost])if(loose)node(tr,'td','—');else money(v)
    money(r.fee);money(r.result)
    node(tr,'td',sure>=1&&!loose?percent(r.result/sure):'—')
-   if(c.tied&&!loose)money(r.tied);else node(tr,'td','—')
+   for(const v of [r.tied,r.busy])if(c.tied&&!loose)money(v);else node(tr,'td','—')
    node(tr,'td',!loose&&rate(r)!=null?percent(rate(r)):'—')
   }
   for(const r of list)put(title(r),under(r),r)
@@ -97,7 +99,7 @@ const profit=(()=>{
    t('Chaque vente est comptée là où l’objet est vendu, même s’il a été acheté ailleurs ou par un autre de vos personnages.'),
    t('ISK immobilisé : moyenne des valeurs enregistrées pendant la période.')+' '+t('Le PLEX n’est pas compté.'),
    t('Ce résultat diffère de celui du Bilan, qui compte aussi les changements de prix du stock.')])
-  bars(list.slice(0,drawn).map(r=>({name:title(r),tied:tiedShare(r),share:share(r)})),list.length)
+  bars(list.slice(0,drawn).map(r=>({name:title(r),tied:tiedShare(r),busy:c.tied&&total.tied?r.busy/total.tied:0,share:share(r)})),list.length)
  }
  function bars(list,all){
   const box=$('centreChart'),{put,scale}=tools(),{percent}=kit(),width=box.clientWidth;box.replaceChildren();$('centreMore').textContent=all>list.length?'+ '+count(all-list.length):'';if(!width||!list.length)return
@@ -106,12 +108,14 @@ const profit=(()=>{
   for(const v of ticks){put(svg,'line',{x1:x(v),x2:x(v),y1:2,y2:height-22,stroke:Math.abs(v)<1e-9?'#6d88a6':'#1e3047'});put(svg,'text',{x:x(v),y:height-6,'text-anchor':'middle'},percent(Math.abs(v)<1e-9?0:v))}
   list.forEach((r,i)=>{
    const y=i*step+6;put(svg,'text',{x:left-10,y:y+20,'text-anchor':'end',class:'name'},brief(r.name.split(' - ')[0],Math.floor(left/8)))
-   for(const [n,v,fill] of [[0,r.tied,'#7db0ff'],[1,r.share,r.share<0?'#ff9f8e':'#64e3bb']]){
+   for(const [n,v,fill] of [[0,r.tied,'#476a9e'],[1,r.share,r.share<0?'#ff9f8e':'#64e3bb']]){
     const a=Math.min(x(0),x(v)),b=Math.max(x(0),x(v))
     if(b-a>.3)put(svg,'rect',{x:a,y:y+n*16,width:b-a,height:14,rx:3,fill})
     put(svg,'text',{x:b+6,y:y+n*16+11},percent(Math.abs(v)<.0005?0:v))
+    // The part of the open orders, over the bar of the total.
+    if(!n&&x(Math.min(r.busy,v))-x(0)>.3)put(svg,'rect',{x:x(0),y,width:x(Math.min(r.busy,v))-x(0),height:14,rx:3,fill:'#7db0ff'})
    }
-   put(put(svg,'rect',{x:0,y:y-4,width,height:step-4,fill:'transparent'}),'title',{},r.name+'\n'+t('Part de l’ISK immobilisé')+' : '+percent(r.tied)+'\n'+t('Part du résultat')+' : '+percent(r.share))
+   put(put(svg,'rect',{x:0,y:y-4,width,height:step-4,fill:'transparent'}),'title',{},r.name+'\n'+t('Part de l’ISK immobilisé')+' : '+percent(r.tied)+'\n'+t('Dont ordres en cours')+' : '+percent(r.busy)+'\n'+t('Part du résultat')+' : '+percent(r.share))
   })
  }
  // Sales of the 30 days before a moment, per item and place, for the whole profile.
@@ -189,21 +193,29 @@ const profit=(()=>{
    ['Solde estimé',known.length?about(balance+want):'—',inDays(days)+' · '+t('Sans nouvel achat ni nouvel ordre'),'',known.length?balance+want:null],
    ['Ordres non comptés',minus(blind.reduce((v,l)=>v+l.o.left*l.o.price,0)),t('Sans rythme de vente connu')+' : '+count(blind.length),'',blind.reduce((v,l)=>v+l.o.left*l.o.price,0)]])
   const note=$('forecastNote');note.replaceChildren();node(note,'b',t('Estimation, pas une promesse.'));note.append(' '+t('EMA suppose que vos ordres se vendent au rythme de vos 30 derniers jours, au prix affiché. Un concurrent moins cher ou un changement du marché peut tout modifier.')+(width.fixed?' '+t('Votre historique est encore court : l’écart entre prudent et favorable est fixé à 50 %.'):''))
-  const body=heads('outlookRows',[7,30,90].map(inDays)),put=(name,why,lines,cls)=>line(body,t(name),t(why),[7,30,90].map(d=>income(lines,d)),cls)
+  const body=heads('outlookRows',[7,30,90].map(n=>t('{n} jours').replace('{n}',n))),put=(name,why,lines,cls)=>line(body,t(name),t(why),[7,30,90].map(d=>income(lines,d)),cls)
   put('Prudent','Rythme de vos semaines les plus lentes',low);put('Probable','Rythme moyen de vos ventes',mid,'sum');put('Favorable','Rythme de vos meilleures semaines',high)
-  const rows=heads('forecastRows',['Reste à vendre','Valeur au prix affiché','Rythme de vente','Tout vendu dans','ISK attendu','Fiabilité'].map(x=>t(x)))
-  $('forecastRows').tHead.rows[0].cells[0].textContent=t('Objet')
-  own.sort((x,y)=>y.sold(days)*y.o.net-x.sold(days)*x.o.net||y.o.left*y.o.price-x.o.left*x.o.price)
-  for(const l of own.slice(0,shownOrders)){
-   const o=l.o,tr=node(rows,'tr',''),th=node(tr,'th',''),unsold=o.left-l.most;th.scope='row';node(th,'b',book.types[o.type]?.[0]||'#'+o.type);node(th,'small',placeLabel(o.place)+(people.size>1?' · '+people.get(o.id).name:''))
+  // Null: not known for this order. Those lines stay at the end, both ways.
+  const item=l=>book.types[l.o.type]?.[0]||'#'+l.o.type,late=l=>l.o.left-l.most>=.5
+  const columns={item:['Objet',item],left:['Reste à vendre',l=>l.o.left],value:['Valeur au prix affiché',l=>l.o.left*l.o.price],pace:['Rythme de vente',l=>l.o.pace||null],end:['Tout vendu dans',l=>l.o.pace?late(l)?l.o.until:l.stop:null],want:['ISK attendu',l=>l.o.pace?l.sold(days)*l.o.net:null],trust:['Fiabilité',l=>l.o.trust||null]}
+  const rows=heads('forecastRows',[]),head=$('forecastRows').tHead.rows[0];head.replaceChildren();head.hidden=false
+  for(const [key,[name]] of Object.entries(columns)){
+   const th=node(head,'th',''),on=key===orderSort;th.scope='col';if(on)th.setAttribute('aria-sort',orderDirection===1?'ascending':'descending')
+   node(th,'button',t(name)+(on?orderDirection===1?' ↑':' ↓':''),()=>{orderDirection=on?-orderDirection:['item','end'].includes(key)?1:-1;orderSort=key;forecastPage=0;renderBook()}).className=''
+  }
+  const of=columns[orderSort][1],worth=l=>l.o.left*l.o.price
+  own.sort((x,y)=>{const a=of(x),b=of(y);return (a==null)-(b==null)||(a==null?0:orderDirection*(typeof a==='string'?textSort(a,b):a-b))||worth(y)-worth(x)})
+  forecastPage=turn('forecast',forecastPage,own.length);state.order=own.map(l=>of(l))
+  for(const l of own.slice(forecastPage*prefs.rows,(forecastPage+1)*prefs.rows)){
+   const o=l.o,tr=node(rows,'tr',''),th=node(tr,'th',''),unsold=o.left-l.most;th.scope='row';node(th,'b',item(l));node(th,'small',placeLabel(o.place)+(people.size>1?' · '+people.get(o.id).name:''))
    node(tr,'td',count(o.left));node(tr,'td',minus(o.left*o.price)).title=exact(o.left*o.price);node(tr,'td',o.pace?rhythm(o.pace):'—')
    const when=node(tr,'td','')
    if(!o.pace)when.textContent='—'
-   else if(unsold>=.5){node(when,'span',lasting('Expire dans {n} j',o.until)).className='late';node(when,'small',t('Invendus estimés')+' : '+count(Math.round(unsold)))}
+   else if(late(l)){node(when,'span',lasting('Expire dans {n} j',o.until)).className='late';node(when,'small',t('Invendus estimés')+' : '+count(Math.round(unsold)))}
    else when.textContent=lasting('≈ {n} j',l.stop)
    node(tr,'td',o.pace?minus(l.sold(days)*o.net):t('Non compté'));node(node(tr,'td',''),'span',t(['Inconnue','Faible','Moyenne','Bonne'][o.trust])).className='trust t'+o.trust
   }
-  $('forecastMore').textContent=own.length>shownOrders?'+ '+count(own.length-shownOrders):'';$('forecastEmpty').hidden=own.length>0;$('forecastEmpty').textContent=t('Aucun ordre de vente en cours.');$('forecastRows').hidden=!own.length
+  $('forecastEmpty').hidden=own.length>0;$('forecastEmpty').textContent=t('Aucun ordre de vente en cours.');$('forecastRows').hidden=!own.length
   const checks=past(),table=heads('pastRows',checks.length?['Durée','Prévu','Réel','Écart'].map(x=>t(x)):[]);state.past=checks
   if(checks.length)$('pastRows').tHead.rows[0].cells[0].textContent=t('Prévision du')
   for(const c of checks){const tr=node(table,'tr','');node(node(tr,'th',''),'b',written(c.at));node(tr,'td',t('{n} jours').replace('{n}',c.days));node(tr,'td',minus(c.planned));node(tr,'td',minus(c.real));node(tr,'td',c.planned>=1?(c.real>c.planned?'+':'')+percent(c.real/c.planned-1):'—')}
@@ -230,6 +242,7 @@ const profit=(()=>{
  function render(){if(screen==='centres')renderCentres();else renderForecast()}
  document.addEventListener('DOMContentLoaded',()=>{
   for(const id of ['centreBy','horizon'])$(id).onchange=()=>renderBook()
+  $('forecastPrev').onclick=()=>{forecastPage--;renderBook()};$('forecastNext').onclick=()=>{forecastPage++;renderBook()}
   for(const [id,x] of [['hubMain',false],['hubAll',true]])$(id).onclick=()=>{allPlaces=x;renderBook()}
   const seen=new ResizeObserver(list=>{for(const e of list){const now=Math.round(e.contentRect.width),id=e.target.id;if(now&&now!==widths[id]){widths[id]=now;if(book?.ledger&&people&&screen===(id==='centreChart'?'centres':'forecast'))render()}}})
   for(const id of ['centreChart','forecastChart'])seen.observe($(id))
@@ -237,8 +250,8 @@ const profit=(()=>{
  return {
   show(chosen){people=chosen;render();if(screen==='centres'){$('legendInfo').replaceChildren();info($('legendInfo'))}},
   clear(){
-   people=null;state={};allPlaces=false;$('centreBy').value='place';$('horizon').value='30'
-   for(const id of ['centreCards','centreNote','centreEnd','centreChart','centreMore','forecastCards','forecastNote','forecastEnd','forecastChart','forecastMore'])$(id).replaceChildren()
+   people=null;state={};allPlaces=false;orderSort='want';orderDirection=-1;$('centreBy').value='place';$('horizon').value='30'
+   for(const id of ['centreCards','centreNote','centreEnd','centreChart','centreMore','forecastCards','forecastNote','forecastEnd','forecastChart'])$(id).replaceChildren()
    for(const id of ['centreRows','outlookRows','forecastRows','pastRows']){$(id).tHead.rows[0].replaceChildren();$(id).tBodies[0].replaceChildren()}
   },
   // For the checks: what is drawn.

@@ -1,6 +1,6 @@
 <!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>EMA Cloud</title>
 <meta name="referrer" content="no-referrer"><link rel="stylesheet" href="/app.css">
-<body class="connected"><header><strong>EMA <small>CLOUD</small></strong><label><span data-i="Langue"></span><select id="lang"></select></label></header>
+<body class="connected"><header><strong>EMA <small>CLOUD</small></strong><label><span data-i="Langue"></span><select id="lang"></select></label><button class="secondary" id="phoneBack" data-i="Vue simplifiée" hidden></button></header>
 <main><aside id="welcome"><h1>EVE Market Aggregator</h1>
 <p class="lead" data-i="Tous vos comptes et personnages EVE Online au même endroit. Suivez vos ordres, vos échanges, vos frais et vos stocks sans changer de personnage."></p>
 <ul id="points"><li><h2 data-i="Vos comptes consolidés"></h2><p data-i="Reliez les personnages de tous vos comptes EVE. EMA additionne leurs résultats, et vous pouvez toujours regarder un seul compte ou personnage."></p></li>
@@ -32,6 +32,7 @@
 <a id="admin" href="/admin.html" data-i="Administration" hidden></a>
 </nav>
 <div class="content">
+<div id="phoneTop" hidden><div><h2 id="phoneTitle"></h2><p id="phoneSince"></p></div><button id="phoneSync" data-i="Importer"></button></div>
 <div class="row head"><h2 id="screenTitle"></h2>
 <div class="row" id="scopeLeft"><select id="accounts"></select><select id="characters"></select>
 <div class="pair" id="when" role="group" hidden><button type="button" id="whenDay" data-i="Aujourd’hui"></button><button type="button" id="whenAll" data-i="Tout l’historique"></button></div>
@@ -42,6 +43,7 @@
 <div class="row"><button id="sync" data-i="Import des données"></button><button class="secondary" id="logout" data-i="Se déconnecter"></button></div></div>
 <p id="said" role="status"></p>
 <div id="jobs" hidden><div class="row"><b id="jobsTitle" aria-live="polite"></b><button class="secondary" id="jobsMore" hidden></button><button class="secondary" id="jobsClose" data-i="Fermer"></button></div><progress id="jobsBar" aria-labelledby="jobsTitle"></progress><ul id="jobsList"></ul><p id="jobsHint" data-i="Gardez cette page ouverte jusqu’à la fin. Vous pouvez changer d’écran dans EMA."></p></div>
+<div id="phone" hidden><div id="phoneTools"><select id="phoneWho"></select><input id="phoneFind" type="search" autocomplete="off" spellcheck="false"></div><div id="phoneBody"></div></div>
 <div id="book">
  <div id="totals"></div>
  <div id="counters" aria-live="polite"></div>
@@ -132,19 +134,20 @@
   <div class="part"><div class="row title"><h3 data-i="Passif : d’où vient cette valeur"></h3><span>ISK</span></div><div class="gridWrap" tabindex="0"><table id="sourceSide" class="ledger"><thead><tr></tr></thead><tbody></tbody></table></div></div></div>
   <div class="part"><div class="row title"><h3 data-i="Compte de résultat"></h3><span>ISK</span></div><div class="gridWrap" tabindex="0"><table id="resultRows" class="ledger"><thead><tr></tr></thead><tbody></tbody></table></div></div><div id="balanceEnd" class="say"></div></div></div>
  <div id="treasury" hidden><div id="cashCards" class="cards"></div><div id="cashNote" class="say"></div>
-  <div id="cashBody"><div class="part"><div class="row title"><h3 id="cashTitle" data-i="Entrées, sorties et solde"></h3><p class="key"><span><i class="in"></i><span data-i="Encaissé"></span></span><span><i class="out"></i><span data-i="Dépensé"></span></span><span><i class="end"></i><span data-i="Solde de fin"></span></span></p></div><div id="cashChart"></div></div>
+  <div id="cashBody"><div class="part"><div class="row title"><h3 id="cashTitle" data-i="Entrées, sorties et solde"></h3><p id="cashZoom"><span id="cashSpan"></span><button type="button" class="secondary" id="cashReset" data-i="Vue globale" hidden></button></p><p class="key"><span><i class="in"></i><span data-i="Encaissé"></span></span><span><i class="out"></i><span data-i="Dépensé"></span></span><span><i class="end"></i><span data-i="Solde de fin"></span></span></p></div><div id="cashChart"></div></div>
   <div class="part"><div class="row title"><h3 data-i="Tableau de trésorerie"></h3><span>ISK · EVE Time</span></div><div class="gridWrap" tabindex="0"><table id="cashRows" class="ledger"><thead><tr></tr></thead><tbody></tbody></table></div></div></div></div>
  <div id="centres" hidden>
   <div class="row" id="hubBar"><div class="pair" role="group"><button type="button" id="hubMain" data-i="Hubs principaux"></button><button type="button" id="hubAll" data-i="Toutes les stations"></button></div>
    <div class="field" id="hubsField"><button type="button" class="choice" id="hubs" aria-expanded="false"></button><div class="panel" id="hubsPanel" role="group" aria-labelledby="hubs" hidden></div></div></div>
   <div id="centreCards" class="cards"></div><div id="centreNote" class="say"></div>
-  <div class="part"><div class="row title"><h3 id="centreTitle" data-i="Où travaille votre argent"></h3><p class="key"><span><i class="out"></i><span data-i="Part de l’ISK immobilisé"></span></span><span id="legendInfo"></span><span><i class="in"></i><span data-i="Part du résultat"></span></span></p><span id="centreMore"></span></div><div id="centreChart" class="draw"></div></div>
+  <div class="part"><div class="row title"><h3 id="centreTitle" data-i="Où travaille votre argent"></h3><p class="key"><span data-i="Part de l’ISK immobilisé"></span><span id="legendInfo"></span><span><i class="busy"></i><span data-i="Ordres en cours"></span></span><span><i class="stock"></i><span data-i="Stock"></span></span><span><i class="in"></i><span data-i="Part du résultat"></span></span></p><span id="centreMore"></span></div><div id="centreChart" class="draw"></div></div>
   <div class="part"><div class="row title"><h3 data-i="Résultat par centre de profit"></h3><span>ISK · EVE Time</span></div><div class="gridWrap" tabindex="0"><table id="centreRows" class="ledger"><thead><tr></tr></thead><tbody></tbody></table></div></div>
   <div id="centreEnd" class="say"></div></div>
  <div id="forecast" hidden><div id="forecastCards" class="cards"></div><p id="forecastNote"></p>
-  <div class="part"><div class="row title"><h3 id="forecastTitle" data-i="Solde du portefeuille"></h3><p class="key"><span><i class="end"></i><span data-i="Solde réel"></span></span><span><i class="plan"></i><span data-i="Prévision"></span></span><span><i class="span"></i><span data-i="Entre prudent et favorable"></span></span></p></div><div id="forecastChart" class="draw"></div></div>
-  <div class="part"><div class="row title"><h3 data-i="ISK attendu de vos ordres de vente"></h3><span>ISK</span></div><div class="gridWrap" tabindex="0"><table id="outlookRows" class="ledger"><thead><tr></tr></thead><tbody></tbody></table></div></div>
-  <div class="part"><div class="row title"><h3 data-i="Ordre par ordre"></h3><p id="forecastMore"></p><span>ISK</span></div><div class="gridWrap" tabindex="0"><table id="forecastRows" class="ledger"><thead><tr></tr></thead><tbody></tbody></table></div><p id="forecastEmpty" class="none" hidden></p></div>
+  <div id="forecastTop"><div class="part"><div class="row title"><h3 id="forecastTitle" data-i="Solde du portefeuille"></h3><p class="key"><span><i class="end"></i><span data-i="Solde réel"></span></span><span><i class="plan"></i><span data-i="Prévision"></span></span><span><i class="span"></i><span data-i="Entre prudent et favorable"></span></span></p></div><div id="forecastChart" class="draw"></div></div>
+  <div class="part"><div class="row title"><h3 data-i="ISK attendu de vos ordres de vente"></h3><span>ISK</span></div><div class="gridWrap" tabindex="0"><table id="outlookRows" class="ledger"><thead><tr></tr></thead><tbody></tbody></table></div></div></div>
+  <div class="part"><div class="row title"><h3 data-i="Ordre par ordre"></h3><span>ISK</span></div><div class="gridWrap" tabindex="0"><table id="forecastRows" class="ledger"><thead><tr></tr></thead><tbody></tbody></table></div><p id="forecastEmpty" class="none" hidden></p>
+   <div class="row pager" id="forecastPager"><button class="secondary" id="forecastPrev" data-i="Précédent"></button><span id="forecastNo"></span><button class="secondary" id="forecastNext" data-i="Suivant"></button><label><span data-i="Lignes par page"></span><select id="forecastPerPage"><option>10</option><option>50</option><option>100</option></select></label></div></div>
   <div class="part"><div class="row title"><h3 data-i="Prévu et réalisé"></h3><span>ISK</span></div><div class="gridWrap" tabindex="0"><table id="pastRows" class="ledger"><thead><tr></tr></thead><tbody></tbody></table></div><p id="pastEmpty" class="none" hidden></p></div>
   <div id="forecastEnd" class="say"></div></div>
 </div>
@@ -170,6 +173,9 @@
 <p data-i="Il construit aussi un historique dans la durée. Le jeu ne le permet pas, car il supprime progressivement les anciennes données. EMA les conserve, import après import, pour que vous puissiez suivre vos résultats sur des mois et des années."></p>
 <h3 data-i="Comment commencer"></h3>
 <ol><li data-i="Connectez-vous avec un personnage, sur la page officielle de CCP."></li><li data-i="Dans « Comptes EVE », ajoutez vos autres personnages."></li><li data-i="Cliquez sur « Import des données ». Un import automatique régulier complète ensuite votre historique."></li></ol>
+<h3 data-i="Sur smartphone"></h3>
+<p data-i="Sur un téléphone, EMA affiche automatiquement une vue simplifiée : la synthèse avec les dernières exécutions, les ordres en cours et le stock. Touchez une ligne pour voir son détail."></p>
+<p data-i="Le bouton « Importer » est en haut de l’écran : gardez la page ouverte pendant l’import. Le menu « Plus » donne accès aux autres écrans et à la vue complète."></p>
 <h3 data-i="D’où viennent les chiffres"></h3>
 <p data-i="Toutes les données viennent de CCP. Les ventes, les achats et les frais sont les montants réels. La valeur du stock est une estimation, au prix moyen de CCP. Les heures sont en EVE Time."></p>
 <h3 data-i="Ce qu’il faut savoir"></h3>
@@ -190,5 +196,7 @@
 <div class="feesBody" tabindex="0"><div class="gridWrap"><table id="feeTypes"><thead><tr></tr></thead><tbody></tbody></table></div>
 <div class="gridWrap"><table id="feeRows"><thead><tr></tr></thead><tbody></tbody></table></div></div>
 <div class="row pager" id="feesPager"><button class="secondary" id="feesPrev" data-i="Précédent"></button><span id="feesNo"></span><button class="secondary" id="feesNext" data-i="Suivant"></button><label><span data-i="Lignes par page"></span><select id="feesPerPage"><option>10</option><option>50</option><option>100</option></select></label></div></dialog>
+<nav id="phoneNav" hidden><button data-to="summary"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-7 9 7v9H3z"/><path d="M10 20v-6h4v6"/></svg><span data-i="Synthèse"></span></button><button data-to="open"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10"/></svg><span data-i="Ordres"></span></button><button data-to="stock"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8l9-5 9 5v8l-9 5-9-5z"/><path d="M3 8l9 5 9-5M12 13v8"/></svg><span data-i="Stock"></span></button><button data-to="more" id="goMore"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h.01M12 12h.01M19 12h.01"/></svg><span data-i="Plus"></span></button></nav>
+<dialog id="phoneSheet" aria-labelledby="phoneName"><h2 id="phoneName"></h2><dl id="phoneFacts"></dl><p id="phoneCopy"></p><button class="secondary" id="phoneClose" data-i="Fermer"></button></dialog>
 <noscript>JavaScript is required.</noscript>
-<script src="/texts.js"></script><script src="/map.js"></script><script src="/charts.js"></script><script src="/finance.js"></script><script src="/profit.js"></script><script src="/app.js"></script></html>
+<script src="/texts.js"></script><script src="/map.js"></script><script src="/charts.js"></script><script src="/finance.js"></script><script src="/profit.js"></script><script src="/mobile.js"></script><script src="/app.js"></script></html>

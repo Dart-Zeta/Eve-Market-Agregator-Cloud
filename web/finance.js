@@ -2,6 +2,8 @@
 const finance=(()=>{
  const day=86400000,plex=44992,gifts=new Set(['player_donation','player_trading','corporation_account_withdrawal','gm_cash_transfer','inheritance']),most=12
  let people=null,own=null,rows=[],drawn=null,widths=0,opened=true
+ // zoom: period chosen on the chart of the cash flow, {from,to}. area: the columns as drawn, for the pointer.
+ let zoom=null,area=null,drag=null
  const minus=v=>amount(Math.abs(v)<.5?0:Math.round(v)).replace('-','−'),tools=()=>analysis.tools
  const written=x=>tools().full('day',x),start=x=>Date.parse(x),sum=(list,of)=>list.reduce((v,x)=>v+of(x),0)
  // Every ISK movement of the chosen characters: time, character, line of the tables, amount.
@@ -90,31 +92,39 @@ const finance=(()=>{
   const inside=c.days.filter(d=>d.day>=part[0]&&d.day<=part[1]),before=inside.filter(d=>d.day<at).at(-1),next=inside.find(d=>d.day>=at)
   return before?before.b:next?next.a:part===last?person.balance:null
  }
+ // Detail that suits a period, never coarser than the step chosen above the chart.
+ function detail(base){
+  if(!zoom)return base
+  const days=(zoom.to-zoom.from)/day,order=['day','week','month','year'],fit=days<=31?'day':days<=190?'week':days<=800?'month':'year'
+  return order[Math.min(order.indexOf(base),order.indexOf(fit))]
+ }
  function cash(step){
   const {floor,after}=tools(),now=Date.now(),list=[...own.values()],columns=[]
   if(!rows.length)return columns
-  const first=rows.reduce((v,r)=>Math.min(v,r.at),now),starts=[]
-  for(let x=floor(step,first);x<=now;x=after(step,x))starts.push(x)
-  for(const from of starts.slice(-most)){
-   const to=after(step,from),v=flows(r=>r.at>=from&&r.at<to),ends=[from,Math.min(to,now)].map((at,i)=>{const all=list.map(c=>i&&to>now?people.get(c.id).balance??null:wallet(c,at));return all.some(x=>x==null)?null:sum(all,x=>x)})
+  const first=zoom?zoom.from:rows.reduce((v,r)=>Math.min(v,r.at),now),limit=zoom?Math.min(now,zoom.to-1):now,starts=[]
+  for(let x=floor(step,first);x<=limit;x=after(step,x))starts.push(x)
+  // A zoom cuts its first and last columns at its own limits.
+  for(const start of zoom?starts:starts.slice(-most)){
+   const from=zoom?Math.max(start,zoom.from):start,to=zoom?Math.min(after(step,start),zoom.to):after(step,start),v=flows(r=>r.at>=from&&r.at<to),ends=[from,Math.min(to,now)].map((at,i)=>{const all=list.map(c=>i&&to>now?people.get(c.id).balance??null:wallet(c,at));return all.some(x=>x==null)?null:sum(all,x=>x)})
    const whole=ends[0]!=null&&ends[1]!=null
    // A purchase paid from the ISK already blocked: depending on the journal it has its own entry or none.
    if(whole){const paid=sum(list,c=>sum(c.days.filter(d=>d.day>=from&&d.day<to),d=>d.o||0));v.held+=Math.max(0,-(v.buy+v.plexBuy)+paid)}
    v.in=v.sell+v.more;v.out=v.buy+v.fee+v.less;v.other=v.held+v.gift+v.plex+v.own
-   columns.push({from,open:to>now,begin:ends[0],end:ends[1],whole,...v,gap:whole?ends[1]-ends[0]-v.in-v.out-v.other:null})
+   columns.push({from,to,open:to>now,begin:ends[0],end:ends[1],whole,...v,gap:whole?ends[1]-ends[0]-v.in-v.out-v.other:null})
   }
   return columns
  }
  function renderCash(){
-  const step=$('cashStep').value,columns=cash(step),box=$('cashNote'),{full}=tools();box.replaceChildren()
+  const step=detail($('cashStep').value),columns=cash(step),box=$('cashNote'),{full}=tools();box.replaceChildren()
   $('cashBody').hidden=!columns.length;$('cashCards').replaceChildren()
-  drawn={cash:columns}
+  drawn={cash:columns,step,zoom}
+  $('cashReset').hidden=!zoom;$('cashSpan').textContent=zoom?written(zoom.from)+' – '+written(Math.min(zoom.to-1,Date.now())):columns.length>1?t('Glissez sur le graphique pour zoomer sur une période.'):''
   if(!columns.length){say(box,[t('Aucun mouvement enregistré')]);return}
-  const whole=columns.filter(c=>c.whole),known=[...people.values()].filter(p=>p.balance!=null),balance=sum(known,p=>p.balance),since=t('Depuis le')+' '+written(columns[0].from),total=k=>sum(columns,c=>c[k]),change=whole.length?whole.at(-1).end-whole[0].begin:null
+  const whole=columns.filter(c=>c.whole),known=[...people.values()].filter(p=>p.balance!=null),balance=sum(known,p=>p.balance),since=zoom?$('cashSpan').textContent:t('Depuis le')+' '+written(columns[0].from),total=k=>sum(columns,c=>c[k]),change=whole.length?whole.at(-1).end-whole[0].begin:null
   cards($('cashCards'),[
    ['Solde actuel',known.length?minus(balance):'—',t('Portefeuille réel au dernier import'),'',known.length?balance:null],
    ['Encaissé',minus(total('in')),since,'',total('in')],['Dépensé',minus(total('out')),since,'',total('out')],
-   ['Évolution du solde',change==null?'—':(change>0?'+':'')+minus(change),whole.length?t('Depuis le')+' '+written(whole[0].from):t('Solde de départ inconnu'),change==null?'':change<0?'loss':'gain',change]])
+   ['Évolution du solde',change==null?'—':(change>0?'+':'')+minus(change),whole.length?zoom&&whole.length===columns.length?since:t('Depuis le')+' '+written(whole[0].from):t('Solde de départ inconnu'),change==null?'':change<0?'loss':'gain',change]])
   if(whole.length<columns.length)say(box,[t('Périodes incomplètes : EMA n’en connaît que les ventes, les achats et les frais. Les soldes et les autres mouvements sont enregistrés depuis la première lecture complète du journal.')])
   const body=heads('cashRows',[...columns.map(c=>{const x=full(step,c.from);return x.charAt(0).toLocaleUpperCase(lang)+x.slice(1)+(c.open?' · '+t('en cours'):'')+(c.whole?'':' · '+t('incomplet'))}),t('Total')])
   const put=(name,why,k,cls)=>line(body,t(name),why&&t(why),[...columns.map(c=>c[k]),total(k)],cls),seen=k=>columns.some(c=>Math.abs(c[k]||0)>=1)
@@ -131,11 +141,13 @@ const finance=(()=>{
   const wrap=$('cashRows').parentElement;if(opened){wrap.scrollLeft=wrap.scrollWidth;opened=false}
  }
  function chart(columns,step){
-  const box=$('cashChart'),{put,scale,short,mark,full}=tools(),width=box.clientWidth,height=250,left=66,right=14,top=14,bottom=26;box.replaceChildren();if(!width)return
+  const box=$('cashChart'),{put,scale,short,mark,full}=tools(),width=box.clientWidth,height=250,left=66,right=14,top=14,bottom=26;box.replaceChildren();area=drag=null;if(!width)return
   const values=columns.flatMap(c=>[c.in,c.out,c.end||0]),ticks=scale(Math.min(0,...values),Math.max(0,...values)),low=ticks[0],high=ticks.at(-1),w=(width-left-right)/columns.length,bar=Math.min(w*.6,110)
   const y=v=>top+(high-v)/(high-low)*(height-top-bottom),x=i=>left+w*(i+.5),svg=put(box,'svg',{width,height,role:'img','aria-labelledby':'cashTitle'})
   for(const v of ticks){put(svg,'line',{x1:left,x2:width-right,y1:y(v),y2:y(v),stroke:v?'#1e3047':'#6d88a6'});put(svg,'text',{x:left-8,y:y(v)+4,'text-anchor':'end'},short(v))}
   const every=Math.ceil((['month','year'].includes(step)?64:46)/w)
+  // Under the columns: the period being chosen.
+  area={left,w,columns,base:$('cashStep').value,mark:put(svg,'rect',{x:0,y:top,width:0,height:height-top-bottom,fill:'#7de0fc',opacity:.2,class:'chosen'})}
   columns.forEach((c,i)=>{
    for(const [v,fill] of [[c.in,'#64e3bb'],[c.out,'#7db0ff']])if(v)put(svg,'rect',{x:x(i)-bar/2,y:Math.min(y(0),y(v))+(v<0?1:0),width:bar,height:Math.max(.8,Math.abs(y(0)-y(v))-1),rx:3,fill,...(c.open?{opacity:.62}:{})})
    if((columns.length-1-i)%every===0)put(svg,'text',{x:i===columns.length-1&&w<50?width-right:x(i),y:height-8,'text-anchor':i===columns.length-1&&w<50?'end':'middle'},mark(step,c.from))
@@ -147,6 +159,27 @@ const finance=(()=>{
    const zone=put(svg,'rect',{x:left+w*i,y:top,width:w,height:height-top-bottom,fill:'transparent'})
    put(zone,'title',{},[full(step,c.from),t('Encaissé')+' : '+minus(c.in),t('Dépensé')+' : '+minus(c.out),t('Solde de fin')+' : '+(c.end==null?'—':minus(c.end))].join('\n'))
   })
+ }
+ // Drag over the chart: whole columns are taken, then shown in more detail.
+ function pointed(e){const x=e.clientX-$('cashChart').querySelector('svg').getBoundingClientRect().left;return Math.max(0,Math.min(area.columns.length-1,Math.floor((x-area.left)/area.w)))}
+ function show(){const [a,b]=[drag.a,drag.b].sort((x,y)=>x-y);area.mark.setAttribute('x',area.left+a*area.w);area.mark.setAttribute('width',drag.moved?(b-a+1)*area.w:0);return [a,b]}
+ function drop(){if(!drag)return;drag=null;area?.mark.setAttribute('width',0)}
+ function choosePeriod(){
+  const box=$('cashChart')
+  box.onpointerdown=e=>{if(!area||area.columns.length<2||e.button)return;drag={a:pointed(e),b:pointed(e),x:e.clientX,moved:false};box.setPointerCapture(e.pointerId)}
+  box.onpointermove=e=>{if(!drag)return;drag.moved||=Math.abs(e.clientX-drag.x)>6;drag.b=pointed(e);show()}
+  box.onpointercancel=drop
+  box.onpointerup=()=>{
+   if(!drag)return
+   const [a,b]=show(),{moved}=drag,list=area.columns,before=zoom,step=drawn.step;drop()
+   if(!moved)return
+   zoom={from:list[a].from,to:list[b].to}
+   // Everything taken and nothing more to show: the view stays.
+   if(b-a+1===list.length&&detail($('cashStep').value)===step){zoom=before;return}
+   opened=true;render(people)
+  }
+  document.addEventListener('keydown',e=>{if(e.key==='Escape')drop()})
+  $('cashReset').onclick=()=>{zoom=null;opened=true;render(people)}
  }
  function render(chosen){
   people=chosen
@@ -167,12 +200,12 @@ const finance=(()=>{
   if(book===own&&profile&&onFinance.includes(screen))renderBook()
  }
  document.addEventListener('DOMContentLoaded',()=>{
-  $('balanceMonth').onchange=()=>renderBook();$('cashStep').onchange=()=>{opened=true;render(people)}
-  new ResizeObserver(([e])=>{const now=Math.round(e.contentRect.width);if(now&&now!==widths){widths=now;if(drawn?.cash?.length&&book?.ledger&&screen==='treasury')chart(drawn.cash,$('cashStep').value)}}).observe($('cashChart'))
+  $('balanceMonth').onchange=()=>renderBook();$('cashStep').onchange=()=>{zoom=null;opened=true;render(people)};choosePeriod()
+  new ResizeObserver(([e])=>{const now=Math.round(e.contentRect.width);if(now&&now!==widths){widths=now;if(drawn?.cash?.length&&book?.ledger&&screen==='treasury')chart(drawn.cash,drawn.step)}}).observe($('cashChart'))
  })
  return {
-  show(chosen){load();render(chosen)},entered(){opened=true},load,
-  clear(){people=own=drawn=null;rows=[];profit.clear();for(const id of ['balanceCards','balanceNote','balanceEnd','balanceMonth','cashCards','cashNote','cashChart'])$(id).replaceChildren();for(const id of ['assetSide','sourceSide','resultRows','cashRows']){$(id).tHead.rows[0].replaceChildren();$(id).tBodies[0].replaceChildren()}},
+  show(chosen){load();render(chosen)},entered(){opened=true;zoom=null},load,
+  clear(){people=own=drawn=zoom=area=drag=null;rows=[];profit.clear();for(const id of ['balanceCards','balanceNote','balanceEnd','balanceMonth','cashCards','cashNote','cashChart','cashSpan'])$(id).replaceChildren();for(const id of ['assetSide','sourceSide','resultRows','cashRows']){$(id).tHead.rows[0].replaceChildren();$(id).tBodies[0].replaceChildren()}},
   // For the checks: what is drawn.
   state:()=>drawn,
   // Shared with the screens of profit.js. total: all the chosen wallets at the start of a day, null when one is unknown.
