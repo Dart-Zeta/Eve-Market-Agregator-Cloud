@@ -251,5 +251,13 @@ Ce lot remplace, dans le lot 6, la case « Gain net » de l’Analyse quand les 
 - Comptes connectés : tri sur chaque colonne, dernière connexion en premier à l’ouverture, valeurs inconnues toujours en dernier ; liste « Trier par » sur téléphone.
 - Texte de confidentialité : l’administrateur voit aussi la corporation des personnages.
 
+### Lot 16 du 24 décembre 2026
+- Aucune nouvelle autorisation EVE. Une colonne ajoutée : `ema_usage.signins`.
+- Palmarès (`web/ranking.js`, `#ranking`), dernier écran du groupe Ordres : ventes du joueur seulement, sur ses transactions. À gauche, ses clients, par nom ou par corporation ; à droite, ses objets vendus en ISK, par objet, catégorie ou vendeur (son personnage qui a vendu). Bandeau, compteurs et filtres de la Synthèse, sans le sens ; tout l’historique par défaut.
+- Une ligne choisie filtre l’autre bloc ; un second clic, la croix ou « Réinitialiser les filtres » annule. Les pourcentages d’un bloc filtré portent sur ses seules ventes.
+- Un client est reconnu par son numéro CCP, jamais par son nom. Sa corporation est celle de l’import de chaque vente : un client qui en a changé compte une fois par nom, et dans chacune par corporation. Ligne « Client inconnu » hors classement, toujours visible, comprise dans le total.
+- Vue smartphone : écran ouvert depuis Plus, un bloc à la fois, détail au toucher, sur tout l’historique.
+- Fréquentation : « Joueurs uniques » (inchangé) et « Connexions totales » par jour, sur un même graphique. Une connexion est un passage par la page de CCP ; une session encore ouverte n’en ajoute pas. Le total commence à la mise en ligne : les jours précédents restent sans mesure, et le premier jour est un minimum.
+
 ### Limites
 Les transactions que CCP ne fournit plus restent sans client. Le gain net est un flux de trésorerie : un stock acheté et non vendu compte comme une dépense. Le réglage de l’import automatique ne figure pas dans la sauvegarde : une restauration revient à un import quotidien. Les connexions sont comptées à partir de la mise en ligne de ce menu : les précédentes n’étaient pas enregistrées. Une réinitialisation ne modifie ni les sauvegardes déjà téléchargées ni les anciennes copies Blob. La limitation des requêtes est propre à chaque instance du serveur. Les structures de joueurs gardent leur numéro : leur nom exige un droit CCP supplémentaire. Le journal CCP couvre 30 jours. Après passage à PostgreSQL, un retour à Blob perdrait les nouveautés. Les anciennes copies Blob sont conservées jusqu’à la suppression du compte ou une décision de Patrick. Les traductions n’ont pas été relues par des natifs.

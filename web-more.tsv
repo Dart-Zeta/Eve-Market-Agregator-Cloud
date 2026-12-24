@@ -402,9 +402,6 @@ Fréquentation|Notkun|Gebruik|이용 현황|利用状況
 Utilisateurs|Notendur|Gebruikers|사용자|ユーザー
 Joueurs inscrits|Skráðir leikmenn|Geregistreerde spelers|등록된 플레이어|登録プレイヤー
 Actifs sur 30 jours|Virkir á 30 dögum|Actief in 30 dagen|30일간 활성|30日間のアクティブ
-Connectés dans la journée|Innskráðir þann dag|Die dag ingelogd|당일 로그인|当日のログイン
-Connectés par jour|Innskráðir á dag|Ingelogd per dag|일별 로그인|1日ごとのログイン
-Connectés aujourd’hui|Innskráðir í dag|Vandaag ingelogd|오늘 로그인|本日のログイン
 Comptes et personnages|Reikningar og persónur|Accounts en personages|계정 및 캐릭터|アカウントとキャラクター
 Mesuré depuis le|Mælt frá|Gemeten sinds|측정 시작일|計測開始日
 Aucune mesure ce jour|Engin mæling þann dag|Geen meting op die dag|해당 날짜 측정값 없음|この日の計測なし
@@ -626,3 +623,25 @@ Total des lignes trouvées|Samtals fyrir fundnar línur|Totaal van de gevonden r
 Corporation|Fyrirtæki|Corporatie|코퍼레이션|コーポレーション
 Trier par|Raða eftir|Sorteren op|정렬 기준|並べ替え
 Solde de fin (échelle de droite)|Lokastaða (kvarði til hægri)|Eindsaldo (schaal rechts)|기말 잔액 (오른쪽 눈금)|期末残高（右の目盛り）
+Palmarès|Topplisti|Ranglijst|순위|ランキング
+Meilleurs clients|Bestu viðskiptavinir|Beste klanten|최고의 고객|上位の顧客
+Objets les plus vendus|Mest seldu hlutir|Bestverkochte items|가장 많이 팔린 아이템|よく売れたアイテム
+Par nom|Eftir nafni|Op naam|이름별|名前別
+Par corporation|Eftir fyrirtæki|Op corporatie|코퍼레이션별|コーポレーション別
+Vendeur|Seljandi|Verkoper|판매자|売り手
+Cumuler|Flokka eftir|Groeperen op|그룹 기준|集計方法
+Client inconnu|Óþekktur viðskiptavinur|Onbekende klant|알 수 없는 고객|不明な顧客
+Corporation inconnue|Óþekkt fyrirtæki|Onbekende corporatie|알 수 없는 코퍼레이션|不明なコーポレーション
+CCP ne donne plus le client de ces ventes|CCP gefur ekki lengur upp viðskiptavin þessara sölu|CCP geeft de klant van deze verkopen niet meer|CCP가 이 판매의 고객 정보를 더 이상 제공하지 않습니다|CCP はこれらの販売の顧客を提供しなくなりました
+Aucune vente enregistrée|Engin sala skráð|Geen verkopen geregistreerd|기록된 판매 없음|販売の記録はありません
+Acheté par|Keypt af|Gekocht door|구매자:|購入者：
+Acheteurs de|Kaupendur að|Kopers van|구매 대상:|購入対象：
+Tout afficher|Sýna allt|Alles tonen|모두 표시|すべて表示
+Part des ventes|Hlutfall af sölu|Aandeel in de verkoop|판매 비중|販売の割合
+Vos ventes seulement. Cliquez sur une ligne pour voir le détail dans l’autre bloc.|Aðeins þínar sölur. Smelltu á línu til að sjá nánar í hinum reitnum.|Alleen uw verkopen. Klik op een regel om de details in het andere blok te zien.|본인의 판매만 표시됩니다. 행을 클릭하면 다른 블록에 상세 내용이 표시됩니다.|自分の販売のみ。行をクリックすると、もう一方の欄に詳細が表示されます。
+Joueurs uniques|Einstakir spilarar|Unieke spelers|순 플레이어|ユニークプレイヤー
+Connexions totales|Innskráningar alls|Totaal aanmeldingen|총 로그인 수|ログイン総数
+Connexions par jour|Innskráningar á dag|Aanmeldingen per dag|일별 로그인|1 日あたりのログイン
+Joueurs uniques aujourd’hui|Einstakir spilarar í dag|Unieke spelers vandaag|오늘의 순 플레이어|本日のユニークプレイヤー
+Connexions totales aujourd’hui|Innskráningar alls í dag|Totaal aanmeldingen vandaag|오늘의 총 로그인 수|本日のログイン総数
+Connexions totales : chaque passage par la page de connexion d’EVE Online compte. Un joueur dont la session est encore ouverte n’est pas compté.|Innskráningar alls: hver ferð um innskráningarsíðu EVE Online telst. Spilari með opna lotu er ekki talinn.|Totaal aanmeldingen: elke keer via de aanmeldpagina van EVE Online telt. Een speler met een nog open sessie wordt niet geteld.|총 로그인 수: EVE Online 로그인 페이지를 거칠 때마다 집계됩니다. 세션이 아직 열려 있는 플레이어는 집계되지 않습니다.|ログイン総数：EVE Online のログインページを通るたびに数えます。セッションが有効なままのプレイヤーは数えません。

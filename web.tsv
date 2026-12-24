@@ -309,9 +309,6 @@ Fréquentation|Usage|Посещаемость|使用情况|Utilização|Utilizzo
 Utilisateurs|Users|Пользователи|用户|Utilizadores|Utenti|Nutzer|Usuarios
 Joueurs inscrits|Registered players|Зарегистрированные игроки|注册玩家|Jogadores registados|Giocatori registrati|Registrierte Spieler|Jugadores registrados
 Actifs sur 30 jours|Active over 30 days|Активные за 30 дней|30 天内活跃|Ativos em 30 dias|Attivi in 30 giorni|Aktiv in 30 Tagen|Activos en 30 días
-Connectés dans la journée|Signed in that day|Вошли за день|当日登录|Ligados no dia|Connessi nella giornata|An dem Tag angemeldet|Conectados en el día
-Connectés par jour|Signed in per day|Входы по дням|每日登录人数|Ligados por dia|Connessi al giorno|Angemeldet pro Tag|Conectados por día
-Connectés aujourd’hui|Signed in today|Вошли сегодня|今日登录|Ligados hoje|Connessi oggi|Heute angemeldet|Conectados hoy
 Comptes et personnages|Accounts and characters|Аккаунты и персонажи|账号与角色|Contas e personagens|Account e personaggi|Accounts und Charaktere|Cuentas y personajes
 Mesuré depuis le|Measured since|Измеряется с|统计开始于|Medido desde|Misurato dal|Gemessen seit|Medido desde el
 Aucune mesure ce jour|No measure that day|Нет данных за этот день|当日无数据|Sem medição neste dia|Nessuna misura in questo giorno|Keine Messung an diesem Tag|Sin medición ese día
@@ -533,3 +530,25 @@ Total des lignes trouvées|Total of the lines found|Итого по найден
 Corporation|Corporation|Корпорация|军团|Corporação|Corporazione|Corporation|Corporación
 Trier par|Sort by|Сортировать по|排序方式|Ordenar por|Ordina per|Sortieren nach|Ordenar por
 Solde de fin (échelle de droite)|Closing balance (right scale)|Конечный остаток (шкала справа)|期末余额（右侧刻度）|Saldo final (escala da direita)|Saldo finale (scala a destra)|Endsaldo (rechte Skala)|Saldo final (escala derecha)
+Palmarès|Rankings|Рейтинг|排行榜|Classificação|Classifica|Bestenliste|Clasificación
+Meilleurs clients|Best customers|Лучшие клиенты|最佳客户|Melhores clientes|Migliori clienti|Beste Kunden|Mejores clientes
+Objets les plus vendus|Best-selling items|Самые продаваемые предметы|最畅销物品|Itens mais vendidos|Oggetti più venduti|Meistverkaufte Gegenstände|Objetos más vendidos
+Par nom|By name|По имени|按名称|Por nome|Per nome|Nach Name|Por nombre
+Par corporation|By corporation|По корпорации|按军团|Por corporação|Per corporazione|Nach Corporation|Por corporación
+Vendeur|Seller|Продавец|卖家|Vendedor|Venditore|Verkäufer|Vendedor
+Cumuler|Group by|Группировать|汇总方式|Agrupar por|Raggruppa per|Gruppieren nach|Agrupar por
+Client inconnu|Unknown customer|Неизвестный клиент|未知客户|Cliente desconhecido|Cliente sconosciuto|Unbekannter Kunde|Cliente desconocido
+Corporation inconnue|Unknown corporation|Неизвестная корпорация|未知军团|Corporação desconhecida|Corporazione sconosciuta|Unbekannte Corporation|Corporación desconocida
+CCP ne donne plus le client de ces ventes|CCP no longer provides the customer of these sales|CCP больше не сообщает клиента этих продаж|CCP 不再提供这些销售的客户|A CCP já não indica o cliente destas vendas|CCP non fornisce più il cliente di queste vendite|CCP nennt den Kunden dieser Verkäufe nicht mehr|CCP ya no indica el cliente de estas ventas
+Aucune vente enregistrée|No sales recorded|Продаж пока нет|没有销售记录|Nenhuma venda registada|Nessuna vendita registrata|Keine Verkäufe erfasst|Ninguna venta registrada
+Acheté par|Bought by|Куплено:|购买者：|Comprado por|Acquistato da|Gekauft von|Comprado por
+Acheteurs de|Buyers of|Покупатели:|以下物品的买家：|Compradores de|Acquirenti di|Käufer von|Compradores de
+Tout afficher|Show all|Показать всё|全部显示|Mostrar tudo|Mostra tutto|Alles anzeigen|Mostrar todo
+Part des ventes|Share of sales|Доля продаж|销售占比|Parte das vendas|Quota delle vendite|Anteil am Verkauf|Parte de las ventas
+Vos ventes seulement. Cliquez sur une ligne pour voir le détail dans l’autre bloc.|Your sales only. Click a row to see its details in the other block.|Только ваши продажи. Нажмите на строку, чтобы увидеть подробности в другом блоке.|仅包含您的销售。点击一行可在另一栏查看明细。|Apenas as suas vendas. Clique numa linha para ver o detalhe no outro bloco.|Solo le tue vendite. Clicca su una riga per vedere il dettaglio nell’altro blocco.|Nur Ihre Verkäufe. Klicken Sie auf eine Zeile, um die Details im anderen Block zu sehen.|Solo sus ventas. Haga clic en una línea para ver el detalle en el otro bloque.
+Joueurs uniques|Unique players|Уникальные игроки|独立玩家|Jogadores únicos|Giocatori unici|Einzelne Spieler|Jugadores únicos
+Connexions totales|Total sign-ins|Всего входов|登录总次数|Total de inícios de sessão|Accessi totali|Anmeldungen insgesamt|Inicios de sesión totales
+Connexions par jour|Sign-ins per day|Входы по дням|每日登录|Inícios de sessão por dia|Accessi al giorno|Anmeldungen pro Tag|Inicios de sesión por día
+Joueurs uniques aujourd’hui|Unique players today|Уникальные игроки сегодня|今日独立玩家|Jogadores únicos hoje|Giocatori unici oggi|Einzelne Spieler heute|Jugadores únicos hoy
+Connexions totales aujourd’hui|Total sign-ins today|Всего входов сегодня|今日登录总次数|Total de inícios de sessão hoje|Accessi totali oggi|Anmeldungen heute insgesamt|Inicios de sesión totales hoy
+Connexions totales : chaque passage par la page de connexion d’EVE Online compte. Un joueur dont la session est encore ouverte n’est pas compté.|Total sign-ins: every pass through the EVE Online sign-in page counts. A player whose session is still open is not counted.|Всего входов: учитывается каждый проход через страницу входа EVE Online. Игрок с ещё открытой сессией не учитывается.|登录总次数：每次通过 EVE Online 登录页面都计入。会话仍然有效的玩家不计入。|Total de inícios de sessão: conta cada passagem pela página de início de sessão do EVE Online. Um jogador com a sessão ainda aberta não é contado.|Accessi totali: conta ogni passaggio dalla pagina di accesso di EVE Online. Un giocatore con la sessione ancora aperta non viene contato.|Anmeldungen insgesamt: Jeder Durchgang über die Anmeldeseite von EVE Online zählt. Ein Spieler mit noch offener Sitzung wird nicht gezählt.|Inicios de sesión totales: cuenta cada paso por la página de inicio de sesión de EVE Online. Un jugador con la sesión aún abierta no se cuenta.

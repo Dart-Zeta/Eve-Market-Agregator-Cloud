@@ -28,6 +28,7 @@ do $$ begin
  if not exists(select from information_schema.columns where table_schema=current_schema() and table_name='ema_fees' and column_name='note') then alter table ema_fees add column note text; end if;
  if not exists(select from information_schema.columns where table_schema=current_schema() and table_name='ema_stock' and column_name='copies') then alter table ema_stock add column copies bigint; end if;
  if not exists(select from information_schema.columns where table_schema=current_schema() and table_name='ema_usage' and column_name='measured') then alter table ema_usage add column measured timestamptz; end if;
+ if not exists(select from information_schema.columns where table_schema=current_schema() and table_name='ema_usage' and column_name='signins') then alter table ema_usage add column signins int; end if;
 end $$;
 `
 // Tables holding lines of a character: they leave with it.
@@ -170,9 +171,11 @@ export function pgStore(connectionString){
    return r.rowCount?open(purpose(k),r.rows[0].doc):(await locked(q,uid)).d
   }),
   update:(uid,change,fresh)=>tx(async q=>{
-   const {k,d}=await locked(q,uid,fresh),before=d.seen,out=change(d)
+   const {k,d}=await locked(q,uid,fresh),before=d.seen,times=d.signins||0,out=change(d)
    // First sign-in of the day: one more in the daily count, which holds no player reference.
    if(d.seen!==before&&dayOf(d.seen)!==dayOf(before||0))await q('insert into ema_usage(day,signed) values($1,1) on conflict(day) do update set signed=ema_usage.signed+1',[dayOf(d.seen)])
+   // Every sign-in of the day. On the day this count starts, the players already seen count once each.
+   if(d.seen!==before&&(d.signins||0)>times)await q('update ema_usage set signins=greatest(coalesce(signins,signed-$2)+1,signed) where day=$1',[dayOf(d.seen),dayOf(d.seen)!==dayOf(before||0)?1:0])
    if(out!==false)await save(q,k,d)
    // Rows of an unlinked character leave with it.
    for(const table of own)await q('delete from '+table+' where k=$1 and not c=any($2::int[])',[k,chars(d).map(c=>c.id)])
@@ -318,15 +321,15 @@ export function pgStore(connectionString){
     from=rows.at(-1).k
    }
    // The sign-ins made before the first measure of the day are not lost, and a removed profile does not lower the count.
-   await q(`insert into ema_usage(day,registered,active,accounts,characters,signed,measured) values($1,$2,$3,$4,$5,$6,$7) on conflict(day) do update
-    set registered=excluded.registered,active=excluded.active,accounts=excluded.accounts,characters=excluded.characters,signed=greatest(ema_usage.signed,excluded.signed),measured=excluded.measured`,[today,n.registered,n.active,n.accounts,n.characters,n.signed,new Date(now).toISOString()])
+   await q(`insert into ema_usage(day,registered,active,accounts,characters,signed,signins,measured) values($1,$2,$3,$4,$5,$6,$6,$7) on conflict(day) do update
+    set registered=excluded.registered,active=excluded.active,accounts=excluded.accounts,characters=excluded.characters,signed=greatest(ema_usage.signed,excluded.signed),signins=greatest(ema_usage.signins,ema_usage.signed,excluded.signed),measured=excluded.measured`,[today,n.registered,n.active,n.accounts,n.characters,n.signed,new Date(now).toISOString()])
    await q('delete from ema_usage where day<$1::date-400',[today])
   }),
   usage:()=>tx(async q=>{
    const today=dayOf(Date.now())
    const {since,measured}=(await q('select min(day)::text since,max(measured) measured from ema_usage')).rows[0]
    return {since,measured:measured&&measured.getTime(),
-    days:(await q('select day::text,registered,active,accounts,characters,signed from ema_usage where day>$1::date-92 and day<=$1::date order by day',[today])).rows}
+    days:(await q('select day::text,registered,active,accounts,characters,signed,signins from ema_usage where day>$1::date-92 and day<=$1::date order by day',[today])).rows}
   }),
   event:code=>tx(q=>q('insert into ema_events(code) values($1) on conflict(day,code) do update set n=ema_events.n+1',[String(code).slice(0,60)])).catch(()=>{}),
   // Copies every profile of the previous storage. Safe to repeat.

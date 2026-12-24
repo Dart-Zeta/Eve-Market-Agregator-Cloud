@@ -2,8 +2,8 @@
 const usage=(()=>{
  const day=86400000,span=92,left=46,right=16,top=14,bottom=26,blue='#338ced',pink='#e24d8b'
  const make=(parent,name,attributes,text)=>{const e=document.createElementNS('http://www.w3.org/2000/svg',name);for(const k in attributes)e.setAttribute(k,attributes[k]);if(text!=null)e.textContent=text;parent.append(e);return e}
- const series=[['registered','Joueurs inscrits',blue],['active','Actifs sur 30 jours',pink],['signed','Connectés dans la journée',blue],['accounts','Comptes EVE',blue],['characters','Personnages',pink]]
- const charts=[['Utilisateurs',['registered','active']],['Connectés par jour',['signed'],true],['Comptes et personnages',['accounts','characters']]]
+ const series=[['registered','Joueurs inscrits',blue],['active','Actifs sur 30 jours',pink],['signed','Joueurs uniques',blue],['signins','Connexions totales',pink],['accounts','Comptes EVE',blue],['characters','Personnages',pink]]
+ const charts=[['Utilisateurs',['registered','active']],['Connexions par jour',['signed','signins']],['Comptes et personnages',['accounts','characters']]]
  let days=[],width=0
  const count=v=>v==null?'—':v.toLocaleString(localeOf(lang)),date=(x,options={dateStyle:'short'})=>new Date(x).toLocaleDateString(localeOf(lang),{timeZone:'UTC',...options})
  const of=key=>series.find(s=>s[0]===key)
@@ -13,7 +13,7 @@ const usage=(()=>{
   return out
  }
  function hide(){$('usageTip').hidden=true;for(const e of document.querySelectorAll('#usageCharts .here'))e.setAttribute('opacity',0)}
- function chart([title,keys,bars],n){
+ function chart([title,keys],n){
   const box=node($('usageCharts'),'article',''),head=node(box,'div','');head.className='row';node(head,'h3',t(title)).id='usageTitle'+n
   if(keys.length>1){const legend=node(head,'p','');legend.className='key';for(const k of keys){const s=node(legend,'span','');node(s,'i','').style.background=of(k)[2];s.append(t(of(k)[1]))}}
   const plot=node(box,'div','');plot.className='plot'
@@ -24,7 +24,6 @@ const usage=(()=>{
   const every=Math.ceil(54/w);days.forEach((d,i)=>{const back=span-1-i;if(back%every===0&&x(i)>left+16)make(svg,'text',{x:back?x(i):width-right,y:height-8,'text-anchor':back?'middle':'end'},date(d.at,{day:'2-digit',month:'2-digit'}))})
   for(const k of keys){
    const colour=of(k)[2]
-   if(bars){days.forEach((d,i)=>{if(d[k])make(svg,'rect',{x:x(i)-w*.38,y:y(d[k]),width:w*.76,height:y(0)-y(d[k]),rx:Math.min(2,w*.2),fill:colour,class:'mark'})});continue}
    // A day without a measure cuts the line: it is not a zero.
    let path='';days.forEach((d,i)=>{
     if(d[k]==null)return
@@ -74,7 +73,7 @@ const usage=(()=>{
   $('usageNone').hidden=!!r.days;$('usageBody').hidden=!r.days;if(!r.days)return
   days=Array.from({length:span},(_,i)=>{const at=today-(span-1-i)*day;return {...known.get(at),at}})
   $('usageTotals').replaceChildren()
-  for(const [key,name] of series){const box=node($('usageTotals'),'div','');node(box,'span',t(key==='signed'?'Connectés aujourd’hui':name));node(box,'b',count(days.at(-1)[key]))}
+  for(const [key,name] of series){const box=node($('usageTotals'),'div','');node(box,'span',t({signed:'Joueurs uniques aujourd’hui',signins:'Connexions totales aujourd’hui'}[key]||name));node(box,'b',count(days.at(-1)[key]))}
   $('usageSince').textContent=t('Mesuré depuis le')+' '+date(Date.parse(r.since))+(r.measured?' · '+t('Mis à jour à')+' '+new Date(r.measured).toLocaleTimeString(localeOf(lang),{timeZone:'UTC',hour:'2-digit',minute:'2-digit'}):'')+' EVE Time'
   draw();table()
  }}

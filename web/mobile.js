@@ -2,8 +2,8 @@
 // Same data and same amounts as the full view. A computer never gets it, whatever the size of its window.
 const phone=(()=>{
  const device=matchMedia('(pointer:coarse)').matches&&Math.min(screen.width,screen.height)<=600
- const simple=['summary','open','stock','more'],step=20
- let wanted=true,allDays=false,side='sell',shown=10
+ const simple=['summary','open','stock','ranking','more'],step=20
+ let wanted=true,allDays=false,side='sell',shown=10,block='who'
  try{wanted=localStorage.emaView!=='full'}catch{}
  const on=()=>device&&wanted&&!!profile,plainName=type=>book.types[type]?.[0]||'#'+type
  const short=v=>Math.abs(v)<1e4?amount(v).replace('-','−'):analysis.tools.short(v),hubName=x=>hubs.find(([id])=>id===x)?.[1]||placeName(x)
@@ -28,7 +28,7 @@ const phone=(()=>{
   $('phoneTitle').textContent=t(screens[screen][1])
   const last=Math.max(0,...all().map(c=>lastImport(c)||0));$('phoneSince').textContent=demo?t('Données fictives'):last?t('Dernier import')+' : '+since(last):t('Aucun import')
   $('phoneNav').setAttribute('aria-label',t('Menu'))
-  for(const b of $('phoneNav').querySelectorAll('button'))if(b.dataset.to===(short?screen:'more'))b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')
+  for(const b of $('phoneNav').querySelectorAll('button'))if(b.dataset.to===(short&&screen!=='ranking'?screen:'more'))b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')
  }
  function line(box,name,detail,value,under,cls,open){
   const b=node(box,'button','',open);b.type='button';b.className='phoneLine'
@@ -123,9 +123,27 @@ const phone=(()=>{
   },lines.length?'Aucun résultat avec ces filtres':'Aucun stock enregistré')
   warn(box,people)
  }
+ // Same totals as the full view, one block at a time, on the whole history.
+ function ranks(box,people){
+  const types=assetTypes(),sales=(book.trades??=book.rows.filter(r=>r.mode==='trades')).filter(r=>!r.buy&&people.has(r.character)).map(r=>{
+   const i=types.get(r.type),p=people.get(r.character);return {...r,item:plainName(r.type),cat:i?.cat??0,category:i?.category||'',person:p.name,account:p.account,clients:clientsOf(r),value:r.total*r.price}
+  })
+  pair(box,[['who',t('Clients')],['what',t('Objets')]],block,x=>{block=x})
+  pair(box,ranking.ways[block].map(([way,name])=>[way,t(name)]),ranking.by[block],x=>{ranking.by[block]=x})
+  const {list,lost,total}=ranking.groups(sales,block),kept=[...list.map((x,i)=>({...x,rank:i+1})),...(lost?[lost]:[])].filter(x=>found(x.name+' '+x.detail)),percent=finance.kit.percent
+  const p=node(box,'p',t('Total des ventes')+' · '+t('Tout l’historique')+' : ');p.className='phoneTotal';node(p,'b',short(total)+' ISK').className='sell'
+  many(box,kept,(lines,x)=>{
+   const {a}=line(lines,(x.rank?x.rank+'. ':'')+x.name,[x.detail,x.amount].filter(Boolean).join(' · '),short(x.value),percent(x.part),'',()=>{
+    const inside=ranking.groups(x.rows,block==='who'?'what':'who'),most=[...inside.list,...(inside.lost?[inside.lost]:[])].slice(0,10)
+    detail(x.name,'','',[[t('Total des ventes'),amount(x.value)+' ISK'],[t('Part des ventes'),percent(x.part)],...most.map(y=>[y.name,short(y.value)+' · '+percent(y.part)])])
+   })
+   a.parentNode.classList.add('ranked');const bar=node(a,'i','');bar.className='share1';node(bar,'i','').style.width=100*x.value/Math.max(list[0]?.value||0,lost?.value||0,1e-9)+'%'
+  },sales.length?'Aucun résultat avec ces filtres':'Aucune vente enregistrée')
+  warn(box,people)
+ }
  function more(box){
   const list=()=>{const el=node(box,'div','');el.className='phoneList';return el},go=(el,to,name)=>{const b=node(el,'button',name||t(screens[to][1]),()=>{location.hash=to});b.type='button';b.className='phoneGo'}
-  const first=list();if(!demo)go(first,'accounts');go(first,'all');go(first,'about')
+  const first=list();if(!demo)go(first,'accounts');go(first,'all');go(first,'ranking');go(first,'about')
   const row=node(first,'label',t('Langue'));row.className='phoneGo';const pick=node(row,'select','');for(const [k,v] of Object.entries(labels))pick.add(new Option(v,k));pick.value=lang;pick.disabled=importing;pick.onchange=()=>{$('lang').value=pick.value;$('lang').onchange({target:$('lang')})}
   node(box,'h3',t('Écrans détaillés'));const second=list();for(const x of ['analysis','map','balance','treasury','centres','forecast'])go(second,x)
   if(profile.admin){const a=node(second,'a',t('Administration'));a.href='/admin.html';a.className='phoneGo'}
@@ -140,8 +158,8 @@ const phone=(()=>{
  }
  function render(){
   const box=$('phoneBody'),chosen=chosenPeople();box.replaceChildren();people()
-  $('phoneWho').hidden=screen==='more';$('phoneFind').hidden=!['open','stock'].includes(screen);$('phoneFind').placeholder=t('Rechercher');$('phoneFind').setAttribute('aria-label',t('Rechercher'))
-  if(screen==='summary')summary(box,chosen);else if(screen==='open')orders(box,chosen);else if(screen==='stock')stock(box,chosen);else more(box)
+  $('phoneWho').hidden=screen==='more';$('phoneFind').hidden=!['open','stock','ranking'].includes(screen);$('phoneFind').placeholder=t('Rechercher');$('phoneFind').setAttribute('aria-label',t('Rechercher'))
+  if(screen==='summary')summary(box,chosen);else if(screen==='open')orders(box,chosen);else if(screen==='stock')stock(box,chosen);else if(screen==='ranking')ranks(box,chosen);else more(box)
  }
  document.addEventListener('DOMContentLoaded',()=>{
   for(const b of $('phoneNav').querySelectorAll('button'))b.onclick=()=>{location.hash=b.dataset.to}
@@ -154,5 +172,5 @@ const phone=(()=>{
  })
  return {on,frame,render,shortScreen:()=>on()&&simple.includes(screen),
   entered(){shown=10;$('phoneFind').value='';if($('phoneSheet').open)$('phoneSheet').close();if(on())scrollTo(0,0)},
-  clear(){allDays=false;side='sell';shown=10;$('phoneFind').value='';$('phoneBody').replaceChildren();$('phoneWho').replaceChildren();$('phoneFacts').replaceChildren();$('phoneName').replaceChildren();$('phoneCopy').replaceChildren();if($('phoneSheet').open)$('phoneSheet').close()}}
+  clear(){block='who';allDays=false;side='sell';shown=10;$('phoneFind').value='';$('phoneBody').replaceChildren();$('phoneWho').replaceChildren();$('phoneFacts').replaceChildren();$('phoneName').replaceChildren();$('phoneCopy').replaceChildren();if($('phoneSheet').open)$('phoneSheet').close()}}
 })()

@@ -20,7 +20,8 @@
 <div role="group" aria-labelledby="menuOrders"><span id="menuOrders" data-i="Ordres"></span>
 <button id="goOpen" data-i="Ordres en cours"></button>
 <button id="goAll" data-i="Historique"></button>
-<button id="goAnalysis" data-i="Analyse"></button></div>
+<button id="goAnalysis" data-i="Analyse"></button>
+<button id="goRanking" data-i="Palmarès"></button></div>
 <div role="group" aria-labelledby="menuStock"><span id="menuStock" data-i="Stock"></span>
 <button id="goStock" data-i="Mes stocks"></button>
 <button id="goMap" data-i="Carte"></button></div>
@@ -90,6 +91,15 @@
   <div class="parts"><div class="duo"><div class="part"><div class="row title"><h3 data-i="Portefeuille total"></h3><span>ISK</span></div><div id="cash"></div></div>
   <div class="part"><div class="row title"><h3 data-i="Valeur totale"></h3><span>ISK</span></div><div id="worth"></div></div></div>
   <div class="part"><div class="row title"><h3 data-i="Valeur du stock par catégorie"></h3><span>ISK</span></div><div id="bars"></div></div></div>
+ </div>
+ <div id="ranking" hidden>
+  <div class="row sub"><p data-i="Vos ventes seulement. Cliquez sur une ligne pour voir le détail dans l’autre bloc."></p><button class="secondary" id="rankingReset" data-i="Réinitialiser les filtres"></button></div>
+  <div class="ranks">
+  <div class="part"><div class="row title"><h3 data-i="Meilleurs clients"></h3><span>ISK</span><div class="pair" role="group" id="whoBy"></div></div><p class="only" id="whoOnly" role="status" hidden></p><div id="whoLines"></div>
+   <div class="row pager" id="whoPager"><button class="secondary" id="whoPrev" data-i="Précédent"></button><span id="whoNo"></span><button class="secondary" id="whoNext" data-i="Suivant"></button><label><span data-i="Lignes par page"></span><select id="whoPerPage"><option>10</option><option>50</option><option>100</option></select></label></div></div>
+  <div class="part"><div class="row title"><h3 data-i="Objets les plus vendus"></h3><span>ISK</span><div class="pair" role="group" id="whatBy"></div></div><p class="only" id="whatOnly" role="status" hidden></p><div id="whatLines"></div>
+   <div class="row pager" id="whatPager"><button class="secondary" id="whatPrev" data-i="Précédent"></button><span id="whatNo"></span><button class="secondary" id="whatNext" data-i="Suivant"></button><label><span data-i="Lignes par page"></span><select id="whatPerPage"><option>10</option><option>50</option><option>100</option></select></label></div></div>
+  </div>
  </div>
  <div id="analysis" hidden>
   <div class="row tune"><label><span data-i="Afficher par"></span><select id="step"><option value="day" data-i="Jour" selected></option><option value="week" data-i="Semaine"></option><option value="month" data-i="Mois"></option><option value="year" data-i="Année"></option></select></label>
@@ -202,4 +212,4 @@
 <nav id="phoneNav" hidden><button data-to="summary"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-7 9 7v9H3z"/><path d="M10 20v-6h4v6"/></svg><span data-i="Synthèse"></span></button><button data-to="open"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10"/></svg><span data-i="Ordres"></span></button><button data-to="stock"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8l9-5 9 5v8l-9 5-9-5z"/><path d="M3 8l9 5 9-5M12 13v8"/></svg><span data-i="Stock"></span></button><button data-to="more" id="goMore"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h.01M12 12h.01M19 12h.01"/></svg><span data-i="Plus"></span></button></nav>
 <dialog id="phoneSheet" aria-labelledby="phoneName"><h2 id="phoneName"></h2><dl id="phoneFacts"></dl><p id="phoneCopy"></p><button class="secondary" id="phoneClose" data-i="Fermer"></button></dialog>
 <noscript>JavaScript is required.</noscript>
-<script src="/texts.js"></script><script src="/demo.js"></script><script src="/map.js"></script><script src="/charts.js"></script><script src="/finance.js"></script><script src="/profit.js"></script><script src="/mobile.js"></script><script src="/app.js"></script></html>
+<script src="/texts.js"></script><script src="/demo.js"></script><script src="/map.js"></script><script src="/charts.js"></script><script src="/finance.js"></script><script src="/profit.js"></script><script src="/ranking.js"></script><script src="/mobile.js"></script><script src="/app.js"></script></html>

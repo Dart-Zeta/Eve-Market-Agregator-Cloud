@@ -29,9 +29,9 @@ let book=null,page=0,feesPage=0,feesPushed=false
 // Name of the administrator's character in the game, public at their request.
 const administrator='Dart Ofrez'
 // One address per screen, so the browser's back button and the administration return to it.
-const screens={summary:['goSummary','Synthèse'],open:['goOpen','Ordres en cours'],all:['goAll','Historique'],analysis:['goAnalysis','Analyse'],stock:['goStock','Mes stocks'],map:['goMap','Carte'],balance:['goBalance','Bilan'],treasury:['goTreasury','Trésorerie'],centres:['goCentres','Centres de profit'],forecast:['goForecast','Prévision'],accounts:['goAccounts','Comptes EVE'],about:['goAbout','À propos'],more:['goMore','Plus']}
+const screens={summary:['goSummary','Synthèse'],open:['goOpen','Ordres en cours'],all:['goAll','Historique'],analysis:['goAnalysis','Analyse'],ranking:['goRanking','Palmarès'],stock:['goStock','Mes stocks'],map:['goMap','Carte'],balance:['goBalance','Bilan'],treasury:['goTreasury','Trésorerie'],centres:['goCentres','Centres de profit'],forecast:['goForecast','Prévision'],accounts:['goAccounts','Comptes EVE'],about:['goAbout','À propos'],more:['goMore','Plus']}
 let screen='summary',feesOpen=false
-const isBrief=name=>name==='summary',onBook=['summary','open','all','analysis'],onFinance=['balance','treasury','centres','forecast']
+const isBrief=name=>name==='summary',onBook=['summary','open','all','analysis','ranking'],onFinance=['balance','treasury','centres','forecast']
 // Today's sales first on the summary, everything elsewhere: each keeps its own choice of side and period.
 const firstChoice=brief=>brief?{side:'sell',period:'day'}:{side:'',period:''}
 let otherChoice=firstChoice(false)
@@ -78,14 +78,14 @@ function resetFilters(){
  otherChoice=firstChoice(!isBrief(screen))
  // The choices of blocks and hubs are display choices, not filters.
  for(const id in picked){if(!display.includes(id))picked[id]=null;closePanel(id)}
- page=assetPage=tradesPage=forecastPage=0
+ page=assetPage=tradesPage=forecastPage=0;ranking.clear()
 }
 // A reset button is grey when the screen already shows its first choices.
-const shownFilters={summary:['side','period','find','category','itemType','place'],open:['side','period','find','category','itemType','place'],all:['side','period','state','find','category','itemType','place'],analysis:['side','period','category','meta','place'],stock:['assetFind','assetCategory','assetGroup','assetMeta','assetPlace'],map:['mapCategory','mapItem']}
+const shownFilters={summary:['side','period','find','category','itemType','place'],open:['side','period','find','category','itemType','place'],all:['side','period','state','find','category','itemType','place'],analysis:['side','period','category','meta','place'],ranking:['period','find','category','itemType','place'],stock:['assetFind','assetCategory','assetGroup','assetMeta','assetPlace'],map:['mapCategory','mapItem']}
 function renderResets(){
- const first=firstChoice(isBrief(screen)),changed=['accounts','characters',...(shownFilters[screen]||[])].some(id=>Object.hasOwn(picked,id)?picked[id]:$(id).value!==(first[id]||''))
+ const first=firstChoice(isBrief(screen)),changed=['accounts','characters',...(shownFilters[screen]||[])].some(id=>Object.hasOwn(picked,id)?picked[id]:$(id).value!==(first[id]||''))||screen==='ranking'&&!!ranking.chosen()
  for(const id of resets)$(id).disabled=!changed
- $('when').hidden=!isBrief(screen);$('when').title=t('Période')+' · EVE Time'
+ $('when').hidden=!isBrief(screen)&&screen!=='ranking';$('when').title=t('Période')+' · EVE Time'
  $('whenDay').setAttribute('aria-pressed',String($('period').value==='day'));$('whenAll').setAttribute('aria-pressed',String(!$('period').value))
 }
 function switchScreen(){
@@ -93,7 +93,7 @@ function switchScreen(){
  const manage=screen==='accounts'
  document.body.classList.toggle('manage',manage)
  document.body.classList.toggle('connected',!!profile||loading||failed)
- $('book').hidden=!book||!onBook.includes(screen);$('summary').hidden=!isBrief(screen);$('ordersPart').hidden=!['open','all'].includes(screen);$('analysis').hidden=$('metaField').hidden=screen!=='analysis';$('counters').hidden=$('itemTypeField').hidden=$('findField').hidden=screen==='analysis';$('assets').hidden=$('blocksField').hidden=!book||screen!=='stock';$('mapView').hidden=!book||screen!=='map'
+ $('book').hidden=!book||!onBook.includes(screen);$('summary').hidden=!isBrief(screen);$('ordersPart').hidden=!['open','all'].includes(screen);$('ranking').hidden=screen!=='ranking';$('side').parentNode.hidden=screen==='ranking';$('analysis').hidden=$('metaField').hidden=screen!=='analysis';$('counters').hidden=$('itemTypeField').hidden=$('findField').hidden=screen==='analysis';$('assets').hidden=$('blocksField').hidden=!book||screen!=='stock';$('mapView').hidden=!book||screen!=='map'
  $('finance').hidden=!book||!onFinance.includes(screen);for(const id of ['balanceMonth','cashStep','centreBy','horizon'])if($('finance').hidden)$(id).hidden=true
  for(const el of document.querySelectorAll('.mapField'))el.hidden=$('mapView').hidden
  $('management').hidden=!manage;$('aboutScreen').hidden=screen!=='about';for(const id of ['accounts','characters'])$(id).hidden=screen==='about'
@@ -189,7 +189,7 @@ function ordersOf(rows){
  return [...all.values()]
 }
 // The summary shows sales first: its amounts ignore the side, or purchases and net gain would be missing.
-const itemFilter=()=>(isBrief(screen)?['find']:screen==='analysis'?['side']:['side','find']).some(id=>$(id).value.trim())||[lists.category,screen==='analysis'?lists.meta:lists.itemType,lists.place].some(l=>l.length&&!l.every(i=>i.on))
+const itemFilter=()=>(isBrief(screen)||screen==='ranking'?['find']:screen==='analysis'?['side']:['side','find']).some(id=>$(id).value.trim())||[lists.category,screen==='analysis'?lists.meta:lists.itemType,lists.place].some(l=>l.length&&!l.every(i=>i.on))
 // Clients of a line: one per person, largest quantity first. Null when no client is known.
 const clientCache=new WeakMap()
 function clientsOf(r){
@@ -200,7 +200,7 @@ function clientsOf(r){
   const who=n==null?null:list[n]
   linked+=quantity;guessed||=!!guess
   if(!who)continue
-  const x=people.get(who[0])||{id:who[0],name:who[1]||'#'+who[0],corporation:who[3]||'',quantity:0,guess:false}
+  const x=people.get(who[0])||{id:who[0],name:who[1]||'#'+who[0],corporation:who[3]||'',firm:who[2],quantity:0,guess:false}
   x.quantity+=quantity;x.guess||=!!guess;known+=quantity
   people.set(who[0],x)
  }
@@ -425,7 +425,7 @@ function renderFees(){
  if(!box.open)box.showModal()
 }
 // Page buttons and rows per page of a list. Returns the page to show.
-const pagers={trades:['tradesPager','tradesPrev','tradesNo','tradesNext'],fees:['feesPager','feesPrev','feesNo','feesNext'],orders:['pager','prev','pageNo','next'],assets:['assetPager','assetPrev','assetNo','assetNext'],forecast:['forecastPager','forecastPrev','forecastNo','forecastNext']}
+const pagers={trades:['tradesPager','tradesPrev','tradesNo','tradesNext'],fees:['feesPager','feesPrev','feesNo','feesNext'],orders:['pager','prev','pageNo','next'],assets:['assetPager','assetPrev','assetNo','assetNext'],forecast:['forecastPager','forecastPrev','forecastNo','forecastNext'],who:['whoPager','whoPrev','whoNo','whoNext'],what:['whatPager','whatPrev','whatNo','whatNext']}
 // The window of the fees has its own number of rows: ten, until the page is loaded again.
 let feesSize=10
 function turn(name,at,rows){
@@ -436,7 +436,7 @@ function turn(name,at,rows){
  $(bar).parentNode.classList.toggle('ten',size===10)
  return now
 }
-for(const [name,[bar]] of Object.entries(pagers))$(bar).querySelector('select').onchange=e=>{if(name==='fees'){feesSize=+e.target.value;feesPage=0;renderFees();return}savePrefs({rows:+e.target.value});page=assetPage=tradesPage=forecastPage=0;renderBook()}
+for(const [name,[bar]] of Object.entries(pagers))$(bar).querySelector('select').onchange=e=>{if(name==='fees'){feesSize=+e.target.value;feesPage=0;renderFees();return}savePrefs({rows:+e.target.value});page=assetPage=tradesPage=forecastPage=0;ranking.first();renderBook()}
 // Item name of a list, followed by its copy button.
 function named(cell,r){
  const b=node(cell,'b',r.item);b.append(copyButton(r.item));cell.firstChild.replaceWith(b);cell.title='#'+r.type
@@ -499,12 +499,17 @@ function renderBook(){
   }
   return out
  }
- const orders=book.orders??=ordersOf(book.rows),trades=select(book.trades??=book.rows.filter(r=>r.mode==='trades'),'trades',brief?'':side)
+ const orders=book.orders??=ordersOf(book.rows),trades=select(book.trades??=book.rows.filter(r=>r.mode==='trades'),'trades',brief||screen==='ranking'?'':side)
  const source=every?orders:orders.filter(r=>r.state==='open')
  const late=renderTotals(trades,people,start)
  const warnings=warningsOf(people)
  $('orderWarning').hidden=!warnings.length;$('orderWarning').textContent=warnings.join(' · ')
  if(brief){$('stateFilter').hidden=true;renderSummary(trades.filter(r=>!side||r.buy===(side==='buy')),book.trades.filter(r=>people.has(r.character)).length,people,trades);return}
+ if(screen==='ranking'){
+  $('stateFilter').hidden=true
+  const own=book.trades.filter(r=>people.has(r.character)),sales=trades.filter(r=>!r.buy);renderCounters(sales,own.length,true,trades,people);ranking.show(sales,own.some(r=>!r.buy))
+  return
+ }
  if(charts){
   $('stateFilter').hidden=true
   const partial=itemFilter()
@@ -800,7 +805,7 @@ $('feesNext').onclick=()=>{feesPage++;renderFees()}
 $('prev').onclick=()=>{page--;renderBook()}
 $('next').onclick=()=>{page++;renderBook()}
 function resetAll(){resetFilters();draw()}
-const resets=['reset','tradesReset','assetReset','analysisReset','mapReset']
+const resets=['reset','tradesReset','assetReset','analysisReset','rankingReset','mapReset']
 for(const id of resets)$(id).onclick=resetAll
 for(const [id,period] of [['whenDay','day'],['whenAll','']])$(id).onclick=()=>{$('period').value=period;tradesPage=0;renderBook()}
 $('tradesPrev').onclick=()=>{tradesPage--;renderBook()}
@@ -808,7 +813,7 @@ $('tradesNext').onclick=()=>{tradesPage++;renderBook()}
 let typing
 for(const key of filters)$(key).addEventListener(['find','assetFind'].includes(key)?'input':'change',()=>{
  clearTimeout(typing)
- typing=setTimeout(()=>{page=tradesPage=assetPage=0;renderBook()},['find','assetFind'].includes(key)?180:0)
+ typing=setTimeout(()=>{page=tradesPage=assetPage=0;ranking.first();renderBook()},['find','assetFind'].includes(key)?180:0)
 })
 // One dialog for questions, names and notices. Resolves to null when cancelled.
 function ask(text,{value,notice,danger}={}){
