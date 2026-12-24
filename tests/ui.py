@@ -207,9 +207,14 @@ try:
         ok('centres : cout inconnu signale','coût d’achat inconnu' in g.inner_text('#centreNote') and 'Frais non rattachés' in g.inner_text('#centreRows'));shot('centres')
         g.click('#legendInfo .info');ok('explication de l’ISK immobilise','la valeur de votre stock' in g.inner_text('#dialogText'));g.keyboard.press('Escape');g.wait_for_timeout(100);ok('explication fermee',g.is_hidden('#dialogText'))
         g.click('#hubAll');g.wait_for_timeout(100);ok('centres : toutes les stations',g.locator('#centreRows tbody tr').count()==4 and g.is_hidden('#hubsField'));g.click('#hubMain')
-        g.evaluate("void(book=keptBook,book.study=null,renderBook())");g.click('#hubs');g.locator('#hubsPanel input[type=checkbox]:checked').first.click();settle();ok('choix des hubs','4' in g.inner_text('#hubs'));shot('centres-choix')
+        g.evaluate("void(book=keptBook,book.study=null,renderBook())");g.click('#hubs')
+        # The choice is sent 300 ms after the last click: reload only once it is saved.
+        with g.expect_response(lambda r:'action=prefs' in r.url):g.locator('#hubsPanel input[type=checkbox]:checked').first.click()
+        settle();ok('choix des hubs','4' in g.inner_text('#hubs'));shot('centres-choix')
         g.keyboard.press('Escape');g.reload();g.wait_for_selector('#profile:not([hidden])');settle();g.wait_for_timeout(300);ok('choix des hubs garde','4' in g.inner_text('#hubs') and g.evaluate('prefs.hubs.length')==4)
-        g.click('#hubs');g.locator('#hubsPanel button').filter(has_text='Revenir aux 5 hubs').click();settle();ok('retour aux 5 hubs','5' in g.inner_text('#hubs') and g.evaluate('prefs.hubs')is None)
+        g.click('#hubs')
+        with g.expect_response(lambda r:'action=prefs' in r.url):g.locator('#hubsPanel button').filter(has_text='Revenir aux 5 hubs').click()
+        settle();ok('retour aux 5 hubs','5' in g.inner_text('#hubs') and g.evaluate('prefs.hubs')is None)
         # Forecast: 60 sold in the last 30 known days at 100, 100 left, so 2 a day.
         go('goForecast');g.wait_for_timeout(200)
         x=g.evaluate("""()=>{const id=all()[0].id,day=86400000,now=Date.now(),iso=t=>new Date(t).toISOString();window.keptBook=book;const T=(ago,total)=>({mode:'trades',character:id,buy:false,location:7,total,left:0,price:100,date:iso(now-ago*day),type:34,ref:'y'+ago})
