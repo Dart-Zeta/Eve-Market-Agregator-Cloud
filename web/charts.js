@@ -18,10 +18,16 @@ const analysis=(()=>{
  const full=(step,x)=>step==='year'?written(x,{year:'numeric'}):step==='month'?written(x,monthForm(false)):(step==='week'?t('Semaine du')+' ':'')+plainDate(x)
  const signed=v=>amount(Math.round(v)).replace('-','−')
  const units=[[1e12,'bn.'],[1e9,'ma.'],[1e6,'m.'],[1e3,'þ.']]
- function short(v){
+ function short(v,digits=1){
   const size=Math.abs(v),sign=v<0?'−':''
-  if(lang==='is'){const [unit,name]=units.find(([u])=>size>=u)||[1,''];return sign+(size/unit).toLocaleString('de',{maximumFractionDigits:1})+(name&&' '+name)}
-  return sign+new Intl.NumberFormat(localeOf(lang),{notation:'compact',maximumFractionDigits:1}).format(size)
+  if(lang==='is'){const [unit,name]=units.find(([u])=>size>=u)||[1,''];return sign+(size/unit).toLocaleString('de',{maximumFractionDigits:digits})+(name&&' '+name)}
+  return sign+new Intl.NumberFormat(localeOf(lang),{notation:'compact',maximumFractionDigits:digits}).format(size)
+ }
+ // Labels of a scale, with just enough decimals to tell close values apart.
+ function marks(ticks){
+  const write=d=>ticks.map(v=>short(v,d)),all=write(8).join()
+  let digits=1;while(digits<8&&write(digits).join()!==all)digits++
+  return write(digits)
  }
  // Series of the chosen breakdown, and the one each transaction belongs to.
  function split(by){
@@ -193,7 +199,7 @@ const analysis=(()=>{
  })
  return {
   // Shared with the Finances screens.
-  tools:{floor,after,full,mark,short,scale,put},
+  tools:{floor,after,full,mark,short,marks,scale,put},
   show(data){given=data;draw(true)},
   clear(){given=null;steps=[];series=[];for(const id of ['chart1','chart2','chart3','chartKey','chartTip','chartNote','chartEmpty'])$(id).replaceChildren();$('chartTip').hidden=true;$('figureRows').tHead.rows[0].replaceChildren();$('figureRows').tBodies[0].replaceChildren()},
   // For the checks: what is drawn.

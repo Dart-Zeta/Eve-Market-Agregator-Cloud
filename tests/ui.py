@@ -63,7 +63,7 @@ try:
         g.click('.bar');g.wait_for_timeout(200);ok('categorie vers le stock',g.url.endswith('#stock') and g.inner_text('#assetCategory')=='Material' and g.locator('#assetRows tbody tr').count()==1);g.click('#assetReset')
         go('goOpen')
         ok('connexion et ordres',g.locator('#lines tr').count()==4 and 'Tritanium' in g.inner_text('#lines') and 'Caldari Navy' in g.inner_text('#lines'))
-        ok('menu joueur',g.inner_text('#menu').split()==['Synthèse','Ordres','Ordres','en','cours','Tous','les','ordres','Analyse','Stock','Liste','Carte','Finances','(Beta)','Bilan','Trésorerie','Centres','de','profit','Prévision','Comptes','EVE','À','propos','Administration'] and g.get_attribute('#goOpen','aria-current')=='page' and g.locator('#menu').bounding_box()['x']<g.locator('.content').bounding_box()['x']);shot('ordres')
+        ok('menu joueur',g.inner_text('#menu').split()==['Synthèse','Ordres','Ordres','en','cours','Historique','Analyse','Stock','Mes','stocks','Carte','Finances','(Beta)','Bilan','Trésorerie','Centres','de','profit','Prévision','Comptes','EVE','À','propos','Administration'] and g.get_attribute('#goOpen','aria-current')=='page' and g.locator('#menu').bounding_box()['x']<g.locator('.content').bounding_box()['x']);shot('ordres')
         ok('session invisible pour la page','ema' not in g.evaluate('document.cookie+JSON.stringify(sessionStorage)').lower().replace('emasso',''))
         band=lambda:[x.replace('\u202f',' ').replace('\xa0',' ') for x in g.locator('#totals b').all_inner_texts()]
         # 60 trades at 5.25: purchases 590 units, sales 1240 units, two debits.
@@ -162,6 +162,11 @@ try:
         g.click('#assetMetaPanel button:nth-child(2)');ok('aucun meta-groupe','Aucun méta-groupe sélectionné' in g.inner_text('#assetEmpty'));g.keyboard.press('Escape');g.locator('#assetEmpty button').click()
         g.click('#assetCategory');g.click('#assetCategoryPanel button:nth-child(2)');g.locator('#assetCategoryPanel label').filter(has_text='Ship').click();g.click('#screenTitle');ok('categorie seule',cells(1)==['Vexor'] and g.inner_text('#assetGroup')=='Tous les types');g.click('#assetReset')
         g.fill('#assetFind','II gyro');g.wait_for_timeout(400);ok('recherche libre dans le stock',cells(1)==['Gyrostabilizer II'] and g.evaluate("document.activeElement.id")=='assetFind' and g.locator('#assetName').count()==0);shot('stocks-recherche')
+        def total_line():
+            g.wait_for_timeout(350);return g.evaluate("(()=>{const n=x=>Number(x.replace(/[^0-9]/g,'')),q=document.querySelectorAll('#assetRows tbody tr'),f=document.querySelector('#assetRows tfoot tr');return {hidden:f.hidden,cells:[...f.cells].map(c=>c.textContent),lines:q.length,quantity:[...q].reduce((v,r)=>v+n(r.cells[6].textContent),0),value:[...q].reduce((v,r)=>v+n(r.cells[7].textContent),0)}})()")
+        g.fill('#assetFind','e');x=total_line();digits=lambda v:int(''.join(ch for ch in v if ch.isdigit()) or 0);print('  ',x)
+        ok('stock : total des lignes trouvees',not x['hidden'] and 'Total des lignes trouvées' in x['cells'][0] and x['lines']<10 and digits(x['cells'][1])==x['quantity']>0 and abs(digits(x['cells'][2])-x['value'])<=x['lines']);shot('stocks-total')
+        g.fill('#assetFind','');ok('stock : pas de total sans nom',total_line()['hidden'])
         g.fill('#assetFind','zzz');g.wait_for_timeout(400);ok('recherche sans resultat','Aucun' in g.inner_text('#assetEmpty'));g.click('#assetReset');ok('recherche videe',g.input_value('#assetFind')=='')
         ok('stocks reinitialises',g.locator('#assetRows tbody tr').count()==5 and g.locator('#assetBlocks button').count()==7)
         g.click('#assetPlace');ok('hub des stocks',g.locator('#assetPlacePanel label').all_inner_texts()[:5]==['Amarr','Jita','Dodixie','Hek','Rens']);g.locator('#assetPlacePanel label').filter(has_text='Jita').click();ok('stocks sans Jita',g.locator('#assetRows tbody tr').count()<5);g.click('#screenTitle');g.click('#assetReset')
@@ -194,6 +199,14 @@ try:
          renderBook();const s=finance.state().balance,rows=()=>['assetSide','sourceSide'].map(i=>[...document.querySelectorAll('#'+i+' .sum td')].map(e=>e.textContent).join()),even=rows(),gap=document.querySelector('#sourceSide').innerText.includes('Écart')
          book.ledger.days[1][2].m.w+=5000;renderBook();return {result:s.during.result,want:T+F+700+200,given:s.during.given,g:s.during.gap,even:even[0]===even[1],gap,later:rows()[0]===rows()[1],shown:document.querySelector('#sourceSide').innerText.includes('Écart')}}""");print('  ',x)
         ok('bilan : actif egal au passif',abs(x['result']-x['want'])<.01 and x['given']==-300 and abs(x['g'])<.01 and x['even'] and not x['gap'] and x['later'] and x['shown']);g.evaluate("void(book.ledger=keptLedger,renderBook())")
+        # A purchase paid from blocked ISK counts once, also when the journal starts inside the period. Before the journal, only the purchase is known.
+        go('goTreasury');x=g.evaluate("""()=>{const c=all()[0],now=Date.now(),day=86400000,iso=t=>new Date(t).toISOString(),start=Date.parse(iso(now).slice(0,10)),keep=[book,c.known,c.balance]
+         const T=(at,v)=>({mode:'trades',character:c.id,buy:true,location:7,total:1,left:0,price:v,date:iso(at),type:34,ref:'e'+at})
+         c.known=[[start,now]];c.balance=5e12;book={...book,study:null,trades:undefined,orders:undefined,rows:[T(now-1000,100),T(now-70*day,40)],fees:[],ledger:{moves:[[c.id,iso(now-1000),'market_escrow',-100],[c.id,iso(now-70*day),'market_escrow',-40]],days:[[c.id,iso(now).slice(0,10),{a:5e12+100,b:5e12,i:0,o:0}]]}}
+         const read=step=>{$('cashStep').value=step;renderBook();return finance.state().cash.map(v=>[v.whole,v.held,v.buy])},year=read('year'),month=read('month'),bars=[...document.querySelectorAll('#cashChart rect.out')].map(e=>+e.getAttribute('height')),names=[...document.querySelectorAll('#cashChart text.name')].map(e=>e.textContent)
+         ;[book,c.known,c.balance]=keep;$('cashStep').value='month';renderBook();return {year,month,bars,names}}""");print('  ',x)
+        ok('tresorerie : achat bloque compte une fois',all(not v[1] for v in x['year']+x['month']) and x['month'][0]==[False,None,-40] and sum(v[2] for v in x['month'])==-140)
+        ok('tresorerie : mouvements visibles a cote d’un grand solde',max(x['bars'])>50 and len(x['names'])==2 and 'ne part pas de zéro' in x['names'][1])
         # Profit centres: a known sale, exact to the ISK, the same total in the three views.
         go('goCentres');g.wait_for_timeout(200)
         x=g.evaluate("""()=>{const id=all()[0].id,now=Date.now(),[at,later,alone]=[0,60000,120000].map(n=>new Date(now-n).toISOString()),before=new Date(now-86400000*40).toISOString(),day=at.slice(0,10),T=(character,buy,location,total,price,date,type=34)=>({mode:'trades',character,buy,location,total,left:0,price,date,type,ref:'x'+Math.random()})
@@ -344,10 +357,11 @@ try:
             t.locator('#phone .pair button').nth(1).tap();ok('smartphone : dernieres executions',0<t.locator('.phoneLine').count()<=10);t.locator('.phoneLine').first.tap();ok('smartphone : detail',t.is_visible('#phoneSheet') and 'Prix unitaire' in t.inner_text('#phoneFacts') and t.locator('#phoneCopy .copy').count()==1);snap('detail');t.tap('#phoneClose')
             tab('open');ok('smartphone : ordres',t.locator('.phoneLine').count()>0 and t.get_attribute('#phoneNav [data-to=open]','aria-current')=='page' and fits());snap('ordres')
             t.fill('#phoneFind','zzzz');t.wait_for_timeout(350);ok('smartphone : recherche',t.locator('.phoneLine').count()==0 and 'Aucun résultat' in t.inner_text('#phone'));tab('stock');ok('smartphone : stock',t.input_value('#phoneFind')=='' and t.locator('.phoneLine').count()>0 and fits());snap('stock')
+            t.fill('#phoneFind','e');t.wait_for_timeout(350);ok('smartphone : total du stock trouve','Total des lignes trouvées' in t.inner_text('.phoneTotal') and 'ISK' in t.inner_text('.phoneTotal') and fits());snap('stock-total');t.fill('#phoneFind','');t.wait_for_timeout(350);ok('smartphone : pas de total sans nom',t.locator('.phoneTotal').count()==0)
             who=t.locator('#phoneWho option').evaluate_all("a=>a.map(o=>o.value).filter(v=>v[0]==='c')");t.select_option('#phoneWho',who[0]);t.wait_for_timeout(100);ok('smartphone : un personnage',t.input_value('#characters')==who[0][1:] and t.input_value('#phoneWho')==who[0]);t.select_option('#phoneWho','')
             t.tap('#phoneSync');t.wait_for_function("()=>document.querySelector('#jobs').textContent||document.querySelector('#status').textContent");t.wait_for_function(idle,timeout=15000);ok('smartphone : import',t.is_visible('#jobs') or t.is_visible('#status'));ok('smartphone : import sans debordement',fits());snap('import')
             t.tap('#goMore');t.wait_for_timeout(150);ok('smartphone : plus',all(x in t.inner_text('#phone') for x in ('Comptes EVE','Langue','Se déconnecter','Trésorerie')) and fits());snap('plus')
-            for name in ('Tous les ordres','Comptes EVE','Analyse','Carte','Bilan','Trésorerie','Centres de profit','Prévision','À propos'):
+            for name in ('Historique','Comptes EVE','Analyse','Carte','Bilan','Trésorerie','Centres de profit','Prévision','À propos'):
                 t.tap('#goMore');t.locator('.phoneGo').filter(has_text=name).tap();t.wait_for_timeout(250);ok('smartphone : '+name,t.inner_text('#phoneTitle')==name and t.is_hidden('#phone') and t.is_visible('#phoneNav') and t.evaluate('document.documentElement.scrollWidth<=innerWidth'))
                 if width==390:snap(name.replace(' ','-'))
             t.tap('#goMore');t.locator('button',has_text='vue complète').tap();t.wait_for_timeout(150);ok('smartphone : vue complete',t.is_visible('#menu') and t.is_hidden('#phoneNav'));t.reload();t.wait_for_selector('#menu');t.wait_for_timeout(300);t.wait_for_function(idle,timeout=15000);ok('smartphone : choix garde',t.is_hidden('#phoneNav') and t.is_visible('#phoneBack'));t.tap('#phoneBack')
@@ -399,7 +413,7 @@ try:
         ok('frais : vendeur sans frais nomme',note("b=>({fees:b.fees.filter(f=>f.character!==1)})")=='Frais absents pour Aris')
         ok('frais : aucun',note("b=>({fees:[],trades:b.trades.filter(r=>r.buy)})")=='Aucun prélèvement enregistré')
         g.set_input_files('#import',str(root/'web/modele.csv'));settle();go('goAll');ok('demonstration CSV',g.locator('#lines tr').count()==2 and 'Jita' in g.inner_text('#lines') and 'Vexor' in g.inner_text('#lines') and 'importées' in g.inner_text('#preview'))
-        g.select_option('#lang','de');settle();ok('demonstration en allemand',g.get_attribute('html','lang')=='de' and 'Alle Aufträge' in g.inner_text('#menu'))
+        g.select_option('#lang','de');settle();ok('demonstration en allemand',g.get_attribute('html','lang')=='de' and 'Verlauf' in g.inner_text('#menu'))
         b.close()
 finally:server.terminate()
 if errors:print(*errors,sep='\n')

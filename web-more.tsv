@@ -154,7 +154,7 @@ Dernière réinitialisation|Síðast hreinsað|Laatst gewist|마지막 초기화
 Historique réinitialisé.|Saga hreinsuð.|Geschiedenis gewist.|기록을 초기화했습니다.|履歴をリセットしました。
 Effacer les exécutions, les ordres clôturés et les frais enregistrés pour ce joueur ? Cette action est irréversible. Ses personnages, ordres en cours, stocks et soldes sont conservés. Le prochain import ne récupérera que les données récentes encore fournies par CCP.|Eyða skráðum viðskiptum, lokuðum pöntunum og gjöldum þessa leikmanns? Þetta er ekki hægt að afturkalla. Persónur, opnar pantanir, eignir og stöður haldast. Næsti innflutningur sækir aðeins nýleg gögn sem CCP veitir enn.|De opgeslagen uitvoeringen, gesloten orders en kosten van deze speler wissen? Dit kan niet ongedaan worden gemaakt. Personages, lopende orders, bezittingen en saldi blijven bewaard. De volgende import haalt alleen de recente gegevens op die CCP nog geeft.|이 플레이어의 저장된 체결, 종료된 주문, 수수료를 지울까요? 되돌릴 수 없습니다. 캐릭터, 진행 중인 주문, 자산, 잔액은 유지됩니다. 다음 가져오기에서는 CCP가 아직 제공하는 최근 데이터만 받습니다.|このプレイヤーの保存済みの約定、終了した注文、手数料を消去しますか？この操作は元に戻せません。キャラクター、進行中の注文、資産、残高は残ります。次回のインポートでは、CCP がまだ提供している最近のデータのみ取得されます。
 L’administrateur du site voit le nom des comptes et des personnages, les connexions et la date des mises à jour. Il peut effacer un historique. Ses écrans n’affichent ni ordres, ni prix, ni soldes.|Stjórnandi vefsins sér heiti reikninga og persóna, innskráningar og dagsetningar uppfærslna. Hann getur eytt sögu. Skjáir hans sýna hvorki pantanir, verð né stöður.|De beheerder van de site ziet de namen van accounts en personages, de aanmeldingen en de data van updates, en kan een geschiedenis wissen. De beheerschermen tonen geen orders, prijzen of saldi.|사이트 관리자는 계정과 캐릭터 이름, 로그인, 갱신 날짜를 볼 수 있고 기록을 지울 수 있습니다. 관리 화면에는 주문, 가격, 잔액이 표시되지 않습니다.|サイト管理者は、アカウント名とキャラクター名、ログイン、更新日時を確認でき、履歴を消去できます。管理画面に注文、価格、残高は表示されません。
-Tous les ordres|Allar pantanir|Alle orders|모든 주문|すべての注文
+Historique|Saga|Geschiedenis|기록|履歴
 État|Staða|Status|상태|状態
 Tous les états|Allar stöður|Alle statussen|모든 상태|すべての状態
 En cours|Opin|Lopend|진행 중|進行中
@@ -267,7 +267,7 @@ Joueur inactif depuis plus de 60 jours|Leikmaður óvirkur í meira en 60 daga|S
 Pas encore traité|Ekki unnið enn|Nog niet verwerkt|아직 처리되지 않음|未処理
 Compte|Reikningur|Account|계정|アカウント
 Stock|Birgðir|Voorraad|재고|在庫
-Liste|Listi|Lijst|목록|一覧
+Mes stocks|Birgðirnar mínar|Mijn voorraad|내 재고|自分の在庫
 Carte|Kort|Kaart|지도|マップ
 Nom|Heiti|Naam|이름|名前
 Nouveau|Nýtt|Nieuw|신규|新規
@@ -620,3 +620,6 @@ Sur un téléphone, EMA affiche automatiquement une vue simplifiée : la synthè
 Le bouton « Importer » est en haut de l’écran : gardez la page ouverte pendant l’import. Le menu « Plus » donne accès aux autres écrans et à la vue complète.|Hnappurinn „Flytja inn“ er efst á skjánum: hafðu síðuna opna á meðan innflutningur stendur yfir. Valmyndin „Meira“ opnar hina skjáina og fullt yfirlit.|De knop ‘Importeren’ staat bovenaan het scherm: houd de pagina open tijdens het importeren. Het menu ‘Meer’ geeft toegang tot de andere schermen en de volledige weergave.|‘가져오기’ 버튼은 화면 위쪽에 있습니다. 가져오는 동안 페이지를 열어 두세요. ‘더보기’ 메뉴에서 다른 화면과 전체 보기로 이동할 수 있습니다.|「インポート」ボタンは画面の上部にあります。インポート中はページを開いたままにしてください。「その他」メニューから、ほかの画面と完全表示に移動できます。
 EMA Cloud est open source, sous licence MIT : tout le monde peut lire, modifier et réutiliser son code.|EMA Cloud er opinn hugbúnaður með MIT-leyfi: allir geta lesið, breytt og endurnýtt kóðann.|EMA Cloud is open source, onder de MIT-licentie: iedereen mag de code lezen, wijzigen en hergebruiken.|EMA Cloud는 MIT 라이선스의 오픈 소스입니다. 누구나 코드를 읽고, 수정하고, 재사용할 수 있습니다.|EMA Cloud は MIT ライセンスのオープンソースです。誰でもコードを読み、変更し、再利用できます。
 Voir le code sur GitHub|Skoða kóðann á GitHub|Bekijk de code op GitHub|GitHub에서 코드 보기|GitHub でコードを見る
+Encaissé et dépensé|Inn og út|Ontvangen en uitgegeven|수입과 지출|入金と出金
+Solde de fin · échelle qui ne part pas de zéro|Lokastaða · kvarðinn byrjar ekki á núlli|Eindsaldo · schaal begint niet bij nul|기말 잔액 · 눈금은 0에서 시작하지 않음|期末残高 · 目盛りは0から始まりません
+Total des lignes trouvées|Samtals fyrir fundnar línur|Totaal van de gevonden regels|찾은 줄 합계|見つかった行の合計

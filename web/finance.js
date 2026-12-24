@@ -108,7 +108,10 @@ const finance=(()=>{
    const from=zoom?Math.max(start,zoom.from):start,to=zoom?Math.min(after(step,start),zoom.to):after(step,start),v=flows(r=>r.at>=from&&r.at<to),ends=[from,Math.min(to,now)].map((at,i)=>{const all=list.map(c=>i&&to>now?people.get(c.id).balance??null:wallet(c,at));return all.some(x=>x==null)?null:sum(all,x=>x)})
    const whole=ends[0]!=null&&ends[1]!=null
    // A purchase paid from the ISK already blocked: depending on the journal it has its own entry or none.
-   if(whole){const paid=sum(list,c=>sum(c.days.filter(d=>d.day>=from&&d.day<to),d=>d.o||0));v.held+=Math.max(0,-(v.buy+v.plexBuy)+paid)}
+   // In an incomplete period, only the days whose journal was read count: before them, a purchase would be taken twice.
+   const read=(id,at)=>(people.get(id).known||[]).some(([a,b],i,all)=>at>=a&&(at<=b||i===all.length-1)),inside=whole?v:flows(r=>r.at>=from&&r.at<to&&read(r.id,r.at))
+   const paid=sum(list,c=>sum(c.days.filter(d=>d.day>=from&&d.day<to&&(whole||read(c.id,d.day))),d=>d.o||0))
+   v.held=whole||list.some(c=>(people.get(c.id).known||[]).some(([a,b])=>a<to&&b>=from))?inside.held+Math.max(0,-(inside.buy+inside.plexBuy)+paid):null
    v.in=v.sell+v.more;v.out=v.buy+v.fee+v.less;v.other=v.held+v.gift+v.plex+v.own
    columns.push({from,to,open:to>now,begin:ends[0],end:ends[1],whole,...v,gap:whole?ends[1]-ends[0]-v.in-v.out-v.other:null})
   }
@@ -140,23 +143,40 @@ const finance=(()=>{
   // The latest period first in view.
   const wrap=$('cashRows').parentElement;if(opened){wrap.scrollLeft=wrap.scrollWidth;opened=false}
  }
+ // Balance scale: close to its values, or its changes would not show beside a large wallet. From zero when the values are close to it.
+ function near(values){
+  const least=Math.min(...values),high=Math.max(...values),room=Math.max(high-least,Math.abs(high)*1e-4,1)
+  if(least>=0&&least<high/2)return [0,high]
+  const middle=(least+high)/2;return [middle-room*.55,middle+room*.55]
+ }
+ // Two charts on the same dates, each with its own scale: money in and out, then the balance.
  function chart(columns,step){
-  const box=$('cashChart'),{put,scale,short,mark,full}=tools(),width=box.clientWidth,height=250,left=66,right=14,top=14,bottom=26;box.replaceChildren();area=drag=null;if(!width)return
-  const values=columns.flatMap(c=>[c.in,c.out,c.end||0]),ticks=scale(Math.min(0,...values),Math.max(0,...values)),low=ticks[0],high=ticks.at(-1),w=(width-left-right)/columns.length,bar=Math.min(w*.6,110)
-  const y=v=>top+(high-v)/(high-low)*(height-top-bottom),x=i=>left+w*(i+.5),svg=put(box,'svg',{width,height,role:'img','aria-labelledby':'cashTitle'})
-  for(const v of ticks){put(svg,'line',{x1:left,x2:width-right,y1:y(v),y2:y(v),stroke:v?'#1e3047':'#6d88a6'});put(svg,'text',{x:left-8,y:y(v)+4,'text-anchor':'end'},short(v))}
-  const every=Math.ceil((['month','year'].includes(step)?64:46)/w)
-  // Under the columns: the period being chosen.
-  area={left,w,columns,base:$('cashStep').value,mark:put(svg,'rect',{x:0,y:top,width:0,height:height-top-bottom,fill:'#7de0fc',opacity:.2,class:'chosen'})}
+  const box=$('cashChart'),{put,scale,marks,mark,full}=tools(),width=box.clientWidth;box.replaceChildren();area=drag=null;if(!width)return
+  const ends=columns.map(c=>c.end).filter(v=>v!=null),flow=columns.flatMap(c=>[c.in,c.out]),right=14,bottom=26
+  const parts=[{name:t('Encaissé et dépensé'),ticks:scale(Math.min(0,...flow),Math.max(0,...flow)),top:28,tall:150}]
+  if(ends.length){const ticks=scale(...near(ends));parts.push({name:t(ticks[0]===0?'Solde de fin':'Solde de fin · échelle qui ne part pas de zéro'),ticks,top:28+150+42,tall:130})}
+  for(const p of parts){p.names=marks(p.ticks);p.y=v=>p.top+(p.ticks.at(-1)-v)/(p.ticks.at(-1)-p.ticks[0])*p.tall}
+  const last=parts.at(-1),height=last.top+last.tall+bottom,svg=put(box,'svg',{width,height,role:'img','aria-labelledby':'cashTitle'}),lines=[]
+  for(const p of parts)p.ticks.forEach((v,i)=>lines.push([p,v,put(svg,'text',{y:p.y(v)+4,'text-anchor':'end'},p.names[i])]))
+  // The widest amount decides where both charts start.
+  const left=Math.ceil(Math.max(58,...lines.map(([,,e])=>e.getBBox().width))+8),w=(width-left-right)/columns.length,bar=Math.min(w*.6,110),x=i=>left+w*(i+.5)
+  for(const [p,v,e] of lines){e.setAttribute('x',left-8);put(svg,'line',{x1:left,x2:width-right,y1:p.y(v),y2:p.y(v),stroke:v||p!==parts[0]?'#1e3047':'#6d88a6'})}
+  for(const p of parts)put(svg,'text',{x:left,y:p.top-12,class:'name'},p.name)
+  const every=Math.ceil((['month','year'].includes(step)?64:46)/w),shape={y:parts[0].top,height:height-bottom-parts[0].top}
+  // Under the columns: the period being chosen, over both charts.
+  area={left,w,columns,base:$('cashStep').value,mark:put(svg,'rect',{x:0,width:0,...shape,fill:'#7de0fc',opacity:.2,class:'chosen'})}
+  const y=parts[0].y
   columns.forEach((c,i)=>{
-   for(const [v,fill] of [[c.in,'#64e3bb'],[c.out,'#7db0ff']])if(v)put(svg,'rect',{x:x(i)-bar/2,y:Math.min(y(0),y(v))+(v<0?1:0),width:bar,height:Math.max(.8,Math.abs(y(0)-y(v))-1),rx:3,fill,...(c.open?{opacity:.62}:{})})
+   for(const [v,fill,cls] of [[c.in,'#64e3bb','in'],[c.out,'#7db0ff','out']])if(v)put(svg,'rect',{x:x(i)-bar/2,y:Math.min(y(0),y(v))+(v<0?1:0),width:bar,height:Math.max(.8,Math.abs(y(0)-y(v))-1),rx:3,fill,class:cls,...(c.open?{opacity:.62}:{})})
    if((columns.length-1-i)%every===0)put(svg,'text',{x:i===columns.length-1&&w<50?width-right:x(i),y:height-8,'text-anchor':i===columns.length-1&&w<50?'end':'middle'},mark(step,c.from))
   })
-  const at=i=>x(i).toFixed(1)+' '+y(columns[i].end).toFixed(1)
-  for(let i=1;i<columns.length;i++)if(columns[i].end!=null&&columns[i-1].end!=null)for(const [stroke,size] of [['#0d1828',5],['#fff',2.2]])put(svg,'path',{d:'M'+at(i-1)+'L'+at(i),fill:'none',stroke,'stroke-width':size,...(columns[i].open&&stroke==='#fff'?{'stroke-dasharray':'4 4'}:{})})
+  if(ends.length){
+   const at=i=>x(i).toFixed(1)+' '+last.y(columns[i].end).toFixed(1)
+   for(let i=1;i<columns.length;i++)if(columns[i].end!=null&&columns[i-1].end!=null)put(svg,'path',{d:'M'+at(i-1)+'L'+at(i),fill:'none',stroke:'#fff','stroke-width':2.2,...(columns[i].open?{'stroke-dasharray':'4 4'}:{})})
+   columns.forEach((c,i)=>{if(c.end!=null)put(svg,'circle',{cx:x(i),cy:last.y(c.end),r:w<14?3:4.5,fill:'#fff',stroke:'#0d1828','stroke-width':1.5})})
+  }
   columns.forEach((c,i)=>{
-   if(c.end!=null)put(svg,'circle',{cx:x(i),cy:y(c.end),r:4.5,fill:'#fff',stroke:'#0d1828','stroke-width':1.5})
-   const zone=put(svg,'rect',{x:left+w*i,y:top,width:w,height:height-top-bottom,fill:'transparent'})
+   const zone=put(svg,'rect',{x:left+w*i,width:w,...shape,fill:'transparent'})
    put(zone,'title',{},[full(step,c.from),t('Encaissé')+' : '+minus(c.in),t('Dépensé')+' : '+minus(c.out),t('Solde de fin')+' : '+(c.end==null?'—':minus(c.end))].join('\n'))
   })
  }

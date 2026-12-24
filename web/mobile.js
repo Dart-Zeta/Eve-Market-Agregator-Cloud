@@ -106,7 +106,14 @@ const phone=(()=>{
    const bar=node(card,'div',''),key=node(card,'p','');bar.className='share';key.className='shareKey'
    for(const c of most){const i=node(bar,'i','');i.className='c'+c.id;i.style.flexGrow=c.value/total;const k=node(key,'span','');node(k,'i','').className='c'+c.id;k.append(c.name+' '+new Intl.NumberFormat(localeOf(lang),{style:'percent',maximumFractionDigits:0}).format(c.value/total))}
   }
-  many(box,[...items.values()].filter(i=>found(i.item)).sort((x,y)=>(y.value??-1)-(x.value??-1)||textSort(x.item,y.item)),(rows,i)=>{
+  const kept=[...items.values()].filter(i=>found(i.item))
+  // With a name typed: total of every line found, even those not shown yet.
+  if(kept.length&&$('phoneFind').value.trim()){
+   const priced=kept.filter(i=>i.value!=null),missing=sum(kept,i=>i.parts.filter(r=>r.value==null).length),line=node(box,'p',t('Total des lignes trouvées')+' : ');line.className='phoneTotal'
+   const b=node(line,'b','× '+count(sum(kept,i=>i.quantity))+' · '+(priced.length?short(sum(priced,i=>i.value))+' ISK':'—'));if(priced.length)b.title=exact(sum(priced,i=>i.value))+' ISK'
+   if(prices&&missing)line.append(' · '+t('Lignes sans prix')+' : '+count(missing))
+  }
+  many(box,kept.sort((x,y)=>(y.value??-1)-(x.value??-1)||textSort(x.item,y.item)),(rows,i)=>{
    const places=new Set(i.parts.map(r=>r.location)),where=places.size>1?count(places.size)+' '+t('lieux'):hubName(i.location)
    line(rows,i.item,'× '+count(i.quantity)+' · '+where,i.value==null?'—':short(i.value),i.copy?t('Copie de plan'):i.category,'',()=>detail(i.item,i.copy?t('Copie de plan'):i.category,'',[
     [t('Quantité'),count(i.quantity)],[t('Prix moyen de CCP'),i.price==null?'—':exact(i.price)+' ISK'],[t('Valeur'),i.value==null?'—':amount(i.value)+' ISK'],...i.parts.sort((x,y)=>y.quantity-x.quantity).map(r=>[r.place,count(r.quantity)+' · '+r.person])]))

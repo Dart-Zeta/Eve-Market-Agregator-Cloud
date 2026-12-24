@@ -27,7 +27,7 @@ let book=null,page=0,sortBy='date',direction=-1,feesPage=0,feesPushed=false
 // Name of the administrator's character in the game, public at their request.
 const administrator='Dart Ofrez'
 // One address per screen, so the browser's back button and the administration return to it.
-const screens={summary:['goSummary','Synthèse'],open:['goOpen','Ordres en cours'],all:['goAll','Tous les ordres'],analysis:['goAnalysis','Analyse'],stock:['goStock','Stock'],map:['goMap','Carte'],balance:['goBalance','Bilan'],treasury:['goTreasury','Trésorerie'],centres:['goCentres','Centres de profit'],forecast:['goForecast','Prévision'],accounts:['goAccounts','Comptes EVE'],about:['goAbout','À propos'],more:['goMore','Plus']}
+const screens={summary:['goSummary','Synthèse'],open:['goOpen','Ordres en cours'],all:['goAll','Historique'],analysis:['goAnalysis','Analyse'],stock:['goStock','Mes stocks'],map:['goMap','Carte'],balance:['goBalance','Bilan'],treasury:['goTreasury','Trésorerie'],centres:['goCentres','Centres de profit'],forecast:['goForecast','Prévision'],accounts:['goAccounts','Comptes EVE'],about:['goAbout','À propos'],more:['goMore','Plus']}
 let screen='summary',feesOpen=false
 const isBrief=name=>name==='summary',onBook=['summary','open','all','analysis'],onFinance=['balance','treasury','centres','forecast']
 // Today's sales first on the summary, everything elsewhere: each keeps its own choice of side and period.
@@ -765,6 +765,13 @@ function renderAssets(){
   cell(r.meta||'—');cell(r.category);cell(r.group);cell(r.person,r.account);cell(r.place,'','place').title=placeTitle(r.location)
   cell(count(r.quantity),'','num');cell(r.value==null?'—':amount(r.value),'','num').title=r.value==null?'':exact(r.price)+' × '+count(r.quantity)
  }
+ // With a name typed: total of every line found, on all the pages.
+ const foot=$('assetRows').tFoot.rows[0];foot.replaceChildren();foot.hidden=!typed.length||!rows.length
+ if(!foot.hidden){
+  const add=(value,label,cls)=>{const td=node(foot,'td',value);td.className=cls;td.dataset.label=label;return td},priced=rows.filter(r=>r.value!=null),name=add(t('Total des lignes trouvées'),'','')
+  name.colSpan=6;if(prices&&priced.length<rows.length)node(name,'span',t('Lignes sans prix')+' : '+count(rows.length-priced.length))
+  add(count(sum(rows,'quantity')),t('Quantité'),'num');add(priced.length?amount(sum(priced,'value')):'—',t('Valeur'),'num').title=priced.length?exact(sum(priced,'value'))+' ISK':''
+ }
  $('assetEmpty').hidden=rows.length>0;$('assetEmpty').replaceChildren()
  if(!rows.length){
   const none=['assetCategory','assetGroup','assetMeta','assetPlace'].find(id=>lists[id].length&&!lists[id].some(i=>i.on))
@@ -881,6 +888,7 @@ function clearSession(){
  history.replaceState(null,'','/');readAddress()
  for(const key of ['lines','itemType','category','itemTypePanel','categoryPanel','counters','tradesDate','tradesEmpty','bars','cash','worth','nextRead','assetBlocks','assetDate','oldest','lastImport','columns','basis','mapBasis','mapDate','mapWarning','assetWarning','placePanel','assetPlacePanel','blocksPanel','hubsPanel','hubs','place','assetPlace','blocks','remaining','orderWarning'])$(key).replaceChildren()
  for(const id of ['assetCategory','assetGroup','assetMeta','meta','mapCategory','mapItem'])for(const x of [id,id+'Panel'])$(x).replaceChildren()
+ $('assetRows').tFoot.rows[0].replaceChildren()
  for(const id of ['assetRows','trades','people']){$(id).tHead.rows[0].replaceChildren();$(id).tBodies[0].replaceChildren()}
  for(const id of ['fees','erase'])if($(id).open)$(id).close()
  profile=null;$('totals').replaceChildren();$('accounts').replaceChildren();$('characters').replaceChildren()}

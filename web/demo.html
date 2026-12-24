@@ -19,10 +19,10 @@
 <button id="goSummary" data-i="Synthèse"></button>
 <div role="group" aria-labelledby="menuOrders"><span id="menuOrders" data-i="Ordres"></span>
 <button id="goOpen" data-i="Ordres en cours"></button>
-<button id="goAll" data-i="Tous les ordres"></button>
+<button id="goAll" data-i="Historique"></button>
 <button id="goAnalysis" data-i="Analyse"></button></div>
 <div role="group" aria-labelledby="menuStock"><span id="menuStock" data-i="Stock"></span>
-<button id="goStock" data-i="Liste"></button>
+<button id="goStock" data-i="Mes stocks"></button>
 <button id="goMap" data-i="Carte"></button></div>
 <div role="group" aria-labelledby="menuFinance"><span id="menuFinance"><span data-i="Finances"></span> (Beta)</span>
 <button id="goBalance" data-i="Bilan"></button>
@@ -116,7 +116,7 @@
  </div>
  <div class="row sub"><div class="notes"><p id="assetBasis"></p><p id="assetDate"></p></div><button class="secondary" id="assetReset" data-i="Réinitialiser les filtres"></button></div>
  <p id="assetWarning" class="warning" role="status" hidden></p>
- <div class="gridWrap" tabindex="0"><table id="assetRows"><thead><tr></tr></thead><tbody></tbody></table><div id="assetEmpty" class="empty" hidden></div></div>
+ <div class="gridWrap" tabindex="0"><table id="assetRows"><thead><tr></tr></thead><tbody></tbody><tfoot><tr hidden></tr></tfoot></table><div id="assetEmpty" class="empty" hidden></div></div>
  <div class="row pager" id="assetPager"><button class="secondary" id="assetPrev" data-i="Précédent"></button><span id="assetNo"></span><button class="secondary" id="assetNext" data-i="Suivant"></button><label><span data-i="Lignes par page"></span><select id="assetPerPage"><option>10</option><option>50</option><option>100</option></select></label></div>
 </div>
 
