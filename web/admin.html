@@ -4,7 +4,7 @@
 <main id="adminMain"><section><div id="statusBox"><p role="status" id="status"></p><button class="secondary" id="statusClose" data-i="Fermer"></button></div><div class="shell">
 <nav class="menu" id="menu"><button id="goPlayers" data-i="Comptes connectés"></button><button id="goUsage" data-i="Fréquentation"></button><button id="goSystem" data-i="Système"></button></nav>
 <div class="content"><h2 id="screenTitle"></h2>
-<div id="playersView" hidden><p id="playersCount"></p><div class="gridWrap" id="players"><table id="playerRows"><thead><tr></tr></thead><tbody></tbody></table></div></div>
+<div id="playersView" hidden><p id="playersCount"></p><label id="playersOrder"><span data-i="Trier par"></span><select id="playersSort"></select></label><div class="gridWrap" id="players"><table id="playerRows"><thead><tr></tr></thead><tbody></tbody></table></div></div>
 <div id="usageView" hidden><p id="usageNone" data-i="Disponible seulement avec PostgreSQL."></p><div id="usageBody"><div id="usageTotals" class="totals"></div>
 <div class="row"><p id="usageSince"></p><button class="secondary" id="usageShow"></button></div>
 <div class="gridWrap" id="usageTable" hidden><table id="usageRows"><thead><tr></tr></thead><tbody></tbody></table></div>

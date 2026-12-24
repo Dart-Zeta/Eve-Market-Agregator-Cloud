@@ -23,7 +23,9 @@ function options(id,key,items){
  for(const i of items)el.add(new Option(i.label||i.name,i.id))
  el.value=old; if(el.selectedIndex<0)el.selectedIndex=0
 }
-let book=null,page=0,sortBy='date',direction=-1,feesPage=0,feesPushed=false
+// Order of the two lists: open orders by latest execution, history by date of the order.
+const sorting={open:{by:'last',way:-1},all:{by:'date',way:-1}}
+let book=null,page=0,feesPage=0,feesPushed=false
 // Name of the administrator's character in the game, public at their request.
 const administrator='Dart Ofrez'
 // One address per screen, so the browser's back button and the administration return to it.
@@ -530,20 +532,21 @@ function renderBook(){
  const columns=[['date','Date de l’ordre'],['last','Dernière exécution'],['buy','Sens'],['item','Nom'],['person','Personnage'],['place','Lieu'],
   ...(every?[['stateName','État']]:[]),['quantity',every?'Exécuté / initial':'Restant / initial'],['price','Prix unitaire'],['value',screen==='open'?'Valeur restante':'Montant'],...(screen==='open'?[['end','Temps restant']]:[]),['client','Client']]
  if(every)for(const r of rows)r.stateName=t(stateNames[r.state])
- if(!columns.some(([key])=>key===sortBy)){sortBy='date';direction=-1}
+ const sorted=sorting[every?'all':'open']
  $('columns').replaceChildren()
  for(const [key,label] of columns){
   const th=node($('columns'),'th','')
   if(['quantity','price','value','end'].includes(key))th.className='num'
-  if(key===sortBy)th.setAttribute('aria-sort',direction===1?'ascending':'descending')
-  const b=node(th,'button',t(label)+(['price','value'].includes(key)?' · ISK':'')+(key===sortBy?(direction===1?' ↑':' ↓'):''),()=>{
-   direction=sortBy===key?-direction:key==='last'?-1:1;sortBy=key;page=0;renderBook()
+  if(key===sorted.by)th.setAttribute('aria-sort',sorted.way===1?'ascending':'descending')
+  const b=node(th,'button',t(label)+(['price','value'].includes(key)?' · ISK':'')+(key===sorted.by?(sorted.way===1?' ↑':' ↓'):''),()=>{
+   sorted.way=sorted.by===key?-sorted.way:key==='last'?-1:1;sorted.by=key;page=0;renderBook()
   })
   b.className=''
  }
- // Orders without an execution date stay last, both ways.
- rows.sort((a,b)=>sortBy==='last'&&(a.last==null||b.last==null)?(a.last==null)-(b.last==null):direction*(sortBy==='date'?Date.parse(a.date)-Date.parse(b.date):
-  typeof a[sortBy]==='string'?textSort(a[sortBy],b[sortBy]):a[sortBy]-b[sortBy]))
+ // Orders without an execution stay last, both ways, the most recent first.
+ const by=sorted.by
+ rows.sort((a,b)=>by==='last'&&(a.last==null||b.last==null)?(a.last==null)-(b.last==null)||Date.parse(b.date)-Date.parse(a.date):sorted.way*(by==='date'?Date.parse(a.date)-Date.parse(b.date):
+  typeof a[by]==='string'?textSort(a[by],b[by]):a[by]-b[by]))
  const size=prefs.rows;page=turn('orders',page,rows.length)
  const dates=new Intl.DateTimeFormat(localeOf(lang),{timeZone:'UTC',year:'numeric',month:'2-digit',day:'2-digit'})
  $('lines').replaceChildren()
@@ -1046,7 +1049,7 @@ $('privacy').onclick=()=>ask(['EMA enregistre le nom, l’identifiant et l’aut
  'Pour chaque transaction, EMA conserve aussi le nom public et la corporation du client ou du vendeur, chiffrés. Vous seul les voyez dans EMA.',
  'Pour les finances, EMA conserve aussi la date, la nature et le montant de vos autres mouvements d’ISK, ainsi que la valeur de vos avoirs à chaque import. Les textes et les noms du journal ne sont pas conservés.',
  'Ces données servent uniquement à afficher votre suivi commercial. Elles ne sont ni vendues, ni montrées aux autres joueurs.',
- 'L’administrateur du site voit le nom des comptes et des personnages, les connexions et la date des mises à jour. Il peut effacer un historique. Ses écrans n’affichent ni ordres, ni prix, ni soldes.',
+ 'L’administrateur du site voit le nom des comptes et des personnages, leur corporation, les connexions et la date des mises à jour. Il peut effacer un historique. Ses écrans n’affichent ni ordres, ni prix, ni soldes.',
  'EMA compte chaque jour les joueurs, les comptes et les personnages, sans aucun nom.',
  'Vous pouvez aussi effacer les données d’un seul compte EVE. Une sauvegarde faite auparavant par l’administrateur les contient encore.',
  'Elles sont stockées à Francfort, en Allemagne. L’hébergeur, Vercel, est une société américaine.',

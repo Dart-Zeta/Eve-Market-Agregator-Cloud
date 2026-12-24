@@ -149,31 +149,40 @@ const finance=(()=>{
   if(least>=0&&least<high/2)return [0,high]
   const middle=(least+high)/2;return [middle-room*.55,middle+room*.55]
  }
- // Two charts on the same dates, each with its own scale: money in and out, then the balance.
+ // Scale of the balance on the lines already drawn for the bars: the same number of intervals, in round steps.
+ function beside([low,high],count){
+  for(let power=10**Math.floor(Math.log10((high-low)/count));;power*=10)for(const m of [1,2,2.5,5]){
+   const size=m*power,first=Math.floor(low/size+1e-9)*size
+   if(first+size*count>=high)return Array.from({length:count+1},(_,i)=>first+size*i)
+  }
+ }
+ // One chart, two scales: money in and out as bars on the left, the balance as a line on the right.
  function chart(columns,step){
-  const box=$('cashChart'),{put,scale,marks,mark,full}=tools(),width=box.clientWidth;box.replaceChildren();area=drag=null;if(!width)return
-  const ends=columns.map(c=>c.end).filter(v=>v!=null),flow=columns.flatMap(c=>[c.in,c.out]),right=14,bottom=26
-  const parts=[{name:t('Encaissé et dépensé'),ticks:scale(Math.min(0,...flow),Math.max(0,...flow)),top:28,tall:150}]
-  if(ends.length){const ticks=scale(...near(ends));parts.push({name:t(ticks[0]===0?'Solde de fin':'Solde de fin · échelle qui ne part pas de zéro'),ticks,top:28+150+42,tall:130})}
-  for(const p of parts){p.names=marks(p.ticks);p.y=v=>p.top+(p.ticks.at(-1)-v)/(p.ticks.at(-1)-p.ticks[0])*p.tall}
-  const last=parts.at(-1),height=last.top+last.tall+bottom,svg=put(box,'svg',{width,height,role:'img','aria-labelledby':'cashTitle'}),lines=[]
-  for(const p of parts)p.ticks.forEach((v,i)=>lines.push([p,v,put(svg,'text',{y:p.y(v)+4,'text-anchor':'end'},p.names[i])]))
-  // The widest amount decides where both charts start.
-  const left=Math.ceil(Math.max(58,...lines.map(([,,e])=>e.getBBox().width))+8),w=(width-left-right)/columns.length,bar=Math.min(w*.6,110),x=i=>left+w*(i+.5)
-  for(const [p,v,e] of lines){e.setAttribute('x',left-8);put(svg,'line',{x1:left,x2:width-right,y1:p.y(v),y2:p.y(v),stroke:v||p!==parts[0]?'#1e3047':'#6d88a6'})}
-  for(const p of parts)put(svg,'text',{x:left,y:p.top-12,class:'name'},p.name)
-  const every=Math.ceil((['month','year'].includes(step)?64:46)/w),shape={y:parts[0].top,height:height-bottom-parts[0].top}
-  // Under the columns: the period being chosen, over both charts.
+  const box=$('cashChart'),{put,scale,marks,mark,full}=tools(),room=getComputedStyle(box),width=box.clientWidth-parseFloat(room.paddingLeft)-parseFloat(room.paddingRight);box.replaceChildren();area=drag=null;if(!width)return
+  const ends=columns.map(c=>c.end).filter(v=>v!=null),flow=columns.flatMap(c=>[c.in,c.out]),bottom=26,svg=put(box,'svg',{width,height:10,role:'img','aria-labelledby':'cashTitle'})
+  const ticks=scale(Math.min(0,...flow),Math.max(0,...flow)),others=ends.length?beside(near(ends),ticks.length-1):[]
+  const write=(names,cls,anchor)=>names.map(n=>put(svg,'text',{class:cls,'text-anchor':anchor},n)),widest=list=>Math.max(0,...list.map(e=>e.getBBox().width))
+  const names=write(marks(ticks),'bars','end'),worths=write(others.length?marks(others):[],'worth','start')
+  const left=Math.ceil(Math.max(34,widest(names))+16),right=others.length?Math.ceil(widest(worths)+16):14
+  const one=put(svg,'text',{class:'name',x:8},t('Encaissé et dépensé')),two=ends.length?put(svg,'text',{class:'name worth',x:width-8,'text-anchor':'end'},t(others[0]===0?'Solde de fin':'Solde de fin · échelle qui ne part pas de zéro')):null
+  // Side by side when there is room, otherwise one above the other.
+  const apart=two&&one.getBBox().width+two.getBBox().width+40>width,top=apart?50:32,tall=200,height=top+tall+bottom
+  svg.setAttribute('height',height);one.setAttribute('y',apart?34:16);two?.setAttribute('y',16)
+  const y=v=>top+(ticks.at(-1)-v)/(ticks.at(-1)-ticks[0])*tall,worth=v=>top+(others.at(-1)-v)/(others.at(-1)-others[0])*tall
+  ticks.forEach((v,i)=>{put(svg,'line',{x1:left,x2:width-right,y1:y(v),y2:y(v),stroke:v?'#1e3047':'#6d88a6'});names[i].setAttribute('x',left-8);names[i].setAttribute('y',y(v)+4)})
+  worths.forEach((e,i)=>{e.setAttribute('x',width-right+8);e.setAttribute('y',worth(others[i])+4)})
+  const w=(width-left-right)/columns.length,bar=Math.min(w*.6,110),x=i=>left+w*(i+.5)
+  const every=Math.ceil((['month','year'].includes(step)?64:46)/w),shape={y:top,height:tall}
+  // Under the columns: the period being chosen.
   area={left,w,columns,base:$('cashStep').value,mark:put(svg,'rect',{x:0,width:0,...shape,fill:'#7de0fc',opacity:.2,class:'chosen'})}
-  const y=parts[0].y
   columns.forEach((c,i)=>{
    for(const [v,fill,cls] of [[c.in,'#64e3bb','in'],[c.out,'#7db0ff','out']])if(v)put(svg,'rect',{x:x(i)-bar/2,y:Math.min(y(0),y(v))+(v<0?1:0),width:bar,height:Math.max(.8,Math.abs(y(0)-y(v))-1),rx:3,fill,class:cls,...(c.open?{opacity:.62}:{})})
    if((columns.length-1-i)%every===0)put(svg,'text',{x:i===columns.length-1&&w<50?width-right:x(i),y:height-8,'text-anchor':i===columns.length-1&&w<50?'end':'middle'},mark(step,c.from))
   })
   if(ends.length){
-   const at=i=>x(i).toFixed(1)+' '+last.y(columns[i].end).toFixed(1)
-   for(let i=1;i<columns.length;i++)if(columns[i].end!=null&&columns[i-1].end!=null)put(svg,'path',{d:'M'+at(i-1)+'L'+at(i),fill:'none',stroke:'#fff','stroke-width':2.2,...(columns[i].open?{'stroke-dasharray':'4 4'}:{})})
-   columns.forEach((c,i)=>{if(c.end!=null)put(svg,'circle',{cx:x(i),cy:last.y(c.end),r:w<14?3:4.5,fill:'#fff',stroke:'#0d1828','stroke-width':1.5})})
+   const at=i=>x(i).toFixed(1)+' '+worth(columns[i].end).toFixed(1)
+   for(let i=1;i<columns.length;i++)if(columns[i].end!=null&&columns[i-1].end!=null)for(const [stroke,size] of [['#0d1828',5],['#fff',2.2]])put(svg,'path',{d:'M'+at(i-1)+'L'+at(i),fill:'none',stroke,'stroke-width':size,...(columns[i].open?{'stroke-dasharray':'4 4'}:{})})
+   columns.forEach((c,i)=>{if(c.end!=null)put(svg,'circle',{cx:x(i),cy:worth(c.end),r:w<14?3:4.5,fill:'#fff',stroke:'#0d1828','stroke-width':1.5})})
   }
   columns.forEach((c,i)=>{
    const zone=put(svg,'rect',{x:left+w*i,width:w,...shape,fill:'transparent'})
@@ -227,7 +236,7 @@ const finance=(()=>{
   show(chosen){load();render(chosen)},entered(){opened=true;zoom=null},load,
   clear(){people=own=drawn=zoom=area=drag=null;rows=[];profit.clear();for(const id of ['balanceCards','balanceNote','balanceEnd','balanceMonth','cashCards','cashNote','cashChart','cashSpan'])$(id).replaceChildren();for(const id of ['assetSide','sourceSide','resultRows','cashRows']){$(id).tHead.rows[0].replaceChildren();$(id).tBodies[0].replaceChildren()}},
   // For the checks: what is drawn.
-  state:()=>drawn,
+  state:()=>drawn,plot:()=>area&&{left:area.left,w:area.w},
   // Shared with the screens of profit.js. total: all the chosen wallets at the start of a day, null when one is unknown.
   kit:{cards,minus,percent,say,heads,line,written,months,total(at){const all=[...own.values()].map(c=>wallet(c,at));return all.some(x=>x==null)?null:sum(all,x=>x)}}
  }

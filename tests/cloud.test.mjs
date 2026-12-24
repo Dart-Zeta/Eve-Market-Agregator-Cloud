@@ -603,6 +603,16 @@ test('administration: accounts, sign-ins and history reset',async()=>{
  assert.equal(bo.signins,1);assert(bo.lines>=3)
  assert(!/secret|60003760|balance|price|owner|"uid"/.test(JSON.stringify(list)))
  await assert.rejects(dispatch('admin-players',{},b.token),{status:403})
+ // Corporations: public names, administrator only, and an empty answer rather than an error when CCP fails.
+ const ids=list.flatMap(p=>p.accounts.flatMap(x=>x.characters.map(c=>c.cid)))
+ world.routes['characters/affiliation/']=({options})=>reply(JSON.parse(options.body).map(id=>({character_id:id,corporation_id:800500})))
+ world.routes['universe/names/']=({options})=>reply(JSON.parse(options.body).map(id=>({id,name:'Corp '+id,category:id===800500?'corporation':'character'})))
+ const firms=(await dispatch('admin-corporations',{ids},a.token)).corporations
+ assert.deepEqual(new Set(Object.keys(firms).map(Number)),new Set(ids));assert(Object.values(firms).every(n=>n==='Corp 800500'))
+ await assert.rejects(dispatch('admin-corporations',{ids},b.token),{status:403})
+ for(const bad of [null,['1'],[0],Array(501).fill(1)])await assert.rejects(dispatch('admin-corporations',{ids:bad},a.token))
+ world.routes['characters/affiliation/']=world.routes['universe/names/']=()=>reply({error:'down'},{status:503})
+ assert.deepEqual((await dispatch('admin-corporations',{ids},a.token)).corporations,{})
  await assert.rejects(dispatch('admin-reset',{ref:bo.ref,confirm:true},b.token),{status:403})
  await assert.rejects(dispatch('admin-reset',{ref:bo.ref},a.token))
  await assert.rejects(dispatch('admin-reset',{ref:'AAAA',confirm:true},a.token))

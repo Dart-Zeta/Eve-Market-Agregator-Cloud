@@ -79,15 +79,18 @@ const phone=(()=>{
  }
  const found=name=>{const words=plain($('phoneFind').value).split(/\s+/).filter(Boolean),x=plain(name);return words.every(w=>x.includes(w))}
  function orders(box,people){
+  // Latest execution first, as in the full view. Orders without one come last.
+  const ran=r=>r.exec?Date.parse(r.exec[0]):0,date=new Intl.DateTimeFormat(localeOf(lang),{timeZone:'UTC',day:'2-digit',month:'2-digit'})
   const own=(book.orders??=ordersOf(book.rows)).filter(r=>r.state==='open'&&people.has(r.character)),of=x=>own.filter(r=>r.buy===(x==='buy')),value=r=>r.left*r.price
   pair(box,[['sell',t('Ventes')+' '+count(of('sell').length)],['buy',t('Achats')+' '+count(of('buy').length)]],side,x=>{side=x})
-  const list=of(side).filter(r=>found(plainName(r.type))).sort((a,b)=>value(b)-value(a)),total=node(box,'p',t('Valeur restante')+' : ');total.className='phoneTotal';node(total,'b',short(sum(list,value))+' ISK').className=side
+  const list=of(side).filter(r=>found(plainName(r.type))).sort((a,b)=>ran(b)-ran(a)||Date.parse(b.date)-Date.parse(a.date)),total=node(box,'p',t('Valeur restante')+' : ');total.className='phoneTotal';node(total,'b',short(sum(list,value))+' ISK').className=side
   many(box,list,(lines,r)=>{
    const name=plainName(r.type),person=people.get(r.character),end=r.days?Date.parse(r.date)+r.days*86400000:0,done=1-r.left/r.total
    const {a,last}=line(lines,name,hubName(r.location)+' · '+person.name,short(value(r)),end?remaining(end):'—','',()=>detail(name,t(r.buy?'Achat':'Vente'),side,[
-    [t('Prix unitaire'),exact(r.price)+' ISK'],[t('Restant / initial'),count(r.left)+' / '+count(r.total)],[t('Valeur restante'),amount(value(r))+' ISK'],[t('Lieu'),placeName(r.location)],[t('Personnage'),person.name+' · '+person.account],[t('Date de l’ordre'),moment(r.date)],[t('Temps restant'),end?remaining(end):'—']]))
+    [t('Prix unitaire'),exact(r.price)+' ISK'],[t('Restant / initial'),count(r.left)+' / '+count(r.total)],[t('Valeur restante'),amount(value(r))+' ISK'],[t('Lieu'),placeName(r.location)],[t('Personnage'),person.name+' · '+person.account],[t('Date de l’ordre'),moment(r.date)],[t('Dernière exécution'),r.exec?moment(r.exec[0]):'—'],[t('Temps restant'),end?remaining(end):'—']]))
    if(end&&end-Date.now()<7*86400000)last.className='late'
    if(isNew(r,people))node(a.firstChild,'em',t('Nouveau')).className='new'
+   if(r.exec){const at=new Date(r.exec[0]);node(a,'small',t('Dernière exécution')+' : '+date.format(at)+' '+at.toISOString().slice(11,16))}
    const bar=node(a,'i','');bar.className='done '+side;bar.title=t('Exécuté / initial')+' : '+count(r.total-r.left)+' / '+count(r.total);node(bar,'i','').style.width=100*done+'%'
   },own.length?'Aucun résultat avec ces filtres':'Aucun ordre en cours')
   warn(box,people)

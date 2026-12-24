@@ -237,11 +237,19 @@ Ce lot remplace, dans le lot 6, la case « Gain net » de l’Analyse quand les 
 
 ### Lot 14 du 24 décembre 2026
 - Aucun changement du serveur, des données ni des autorisations EVE.
-- Trésorerie : deux graphiques sur les mêmes dates, encaissé et dépensé en haut, solde en bas, chacun avec son échelle. L’échelle du solde est resserrée sur ses valeurs et le dit quand elle ne part pas de zéro. Zoom et infobulle communs.
+- Trésorerie : deux graphiques sur les mêmes dates, encaissé et dépensé en haut, solde en bas, chacun avec son échelle. L’échelle du solde est resserrée sur ses valeurs et le dit quand elle ne part pas de zéro. Zoom et infobulle communs. Remplacé au lot 15 par un seul graphique.
 - « ISK bloqué dans les achats » dans une période incomplète : seuls les jours dont le journal a été lu comptent, sinon un achat payé avec de l’ISK bloqué était compté deux fois. « — » quand aucun jour n’a été lu.
 - Stock, avec un nom saisi : total de la quantité et de la valeur de toutes les lignes trouvées, toutes pages comprises, en bas du tableau ; au-dessus de la liste dans la vue smartphone. Les lignes sans prix sont signalées.
 - L’écran « Tous les ordres » se nomme « Historique », dans le menu, le titre et la vue smartphone, en 12 langues (demande de Patrick). De même, « Liste » du groupe Stock devient « Mes stocks ».
 - Vue smartphone : toute évolution doit prévoir aussi son effet sur cette vue (demande de Patrick).
+
+### Lot 15 du 24 décembre 2026
+- Aucune nouvelle table ni autorisation EVE.
+- Trésorerie : un seul graphique, avec un axe des dates et deux axes verticaux (choix de Patrick, ne pas revenir à deux graphiques). À gauche, encaissé et dépensé en barres ; à droite, solde de fin en ligne blanche, avec son échelle resserrée et ses montants en blanc. Les deux échelles partagent les mêmes lignes horizontales ; le zéro marqué est celui des barres. Hauteur d’environ 260 px.
+- Ordres en cours : tri par défaut sur la dernière exécution, la plus récente en premier ; les ordres sans exécution connue à la fin, le plus récent en premier. Historique garde le tri par date de l’ordre. Chaque écran garde son propre tri. Même ordre dans la vue smartphone, avec la date de la dernière exécution sur la ligne.
+- Administration, Comptes connectés : colonne Corporation (deux noms au plus, la plus fréquente en premier, puis « + n » ; celle de chaque personnage dans Détail). Donnée publique lue chez CCP à l’ouverture de l’écran (action `admin-corporations`, administrateurs seulement), jamais enregistrée ; « — » si CCP ne répond pas, sans bloquer la liste.
+- Comptes connectés : tri sur chaque colonne, dernière connexion en premier à l’ouverture, valeurs inconnues toujours en dernier ; liste « Trier par » sur téléphone.
+- Texte de confidentialité : l’administrateur voit aussi la corporation des personnages.
 
 ### Limites
 Les transactions que CCP ne fournit plus restent sans client. Le gain net est un flux de trésorerie : un stock acheté et non vendu compte comme une dépense. Le réglage de l’import automatique ne figure pas dans la sauvegarde : une restauration revient à un import quotidien. Les connexions sont comptées à partir de la mise en ligne de ce menu : les précédentes n’étaient pas enregistrées. Une réinitialisation ne modifie ni les sauvegardes déjà téléchargées ni les anciennes copies Blob. La limitation des requêtes est propre à chaque instance du serveur. Les structures de joueurs gardent leur numéro : leur nom exige un droit CCP supplémentaire. Le journal CCP couvre 30 jours. Après passage à PostgreSQL, un retour à Blob perdrait les nouveautés. Les anciennes copies Blob sont conservées jusqu’à la suppression du compte ou une décision de Patrick. Les traductions n’ont pas été relues par des natifs.

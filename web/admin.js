@@ -33,19 +33,50 @@ async function readPlayers(){
 }
 // Lines left open, kept when the list is read again.
 const opened=new Set()
+// Public corporation of each character, by CCP id. Null: CCP gave no answer.
+const corporations=new Map()
+let players=null,order={by:3,way:-1},reading=0
+const title=p=>p.accounts.map(a=>a.label).join(' · ')||'—',peopleOf=p=>p.accounts.flatMap(a=>a.characters)
+// Corporations of a player, the one with most characters first.
+function firms(p){
+ const n=new Map();for(const c of peopleOf(p)){const x=corporations.get(c.cid);if(x)n.set(x,(n.get(x)||0)+1)}
+ return [...n].sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0],lang)).map(([x])=>x)
+}
 async function showPlayers(){
- const {all,unreadable}=await readPlayers()
- const title=p=>p.accounts.map(a=>a.label).join(' · ')||'—',number=v=>v.toLocaleString(localeOf(lang))
- all.sort((a,b)=>(b.seen||0)-(a.seen||0)||title(a).localeCompare(title(b),lang))
+ players=await readPlayers();drawPlayers()
+ readCorporations(++reading)
+}
+// The list does not wait for CCP, and stays usable without its answer.
+async function readCorporations(turn){
+ const ids=[...new Set(players.all.flatMap(p=>peopleOf(p).map(c=>c.cid)))].filter(x=>!corporations.get(x))
+ for(let n=0;n<ids.length;n+=500){
+  const part=ids.slice(n,n+500);let got={}
+  try{got=(await api('admin-corporations',{ids:part})).corporations}catch{}
+  for(const x of part)corporations.set(x,got[x]||null)
+  if(turn!==reading)return
+ }
+ if(ids.length)drawPlayers()
+}
+function drawPlayers(){
+ const {all,unreadable}=players,number=v=>v.toLocaleString(localeOf(lang)),imported=p=>Math.max(0,...peopleOf(p).map(c=>c.synced||0))*1000
+ // What each column is sorted on. Nothing known: last, both ways.
+ const keys=[p=>title(p),p=>firms(p).join(' · ')||null,p=>peopleOf(p).length,p=>p.seen||null,p=>p.signins,p=>p.sessions,p=>p.lines,p=>imported(p)||null],key=keys[order.by]
+ all.sort((a,b)=>{const x=key(a),y=key(b);return (x==null)-(y==null)||(x==null?0:order.way*(typeof x==='string'?x.localeCompare(y,lang,{sensitivity:'base',numeric:true}):x-y))||title(a).localeCompare(title(b),lang)})
  $('playersCount').textContent=t('Joueurs')+' : '+number(all.length)+' · '+t('Personnages')+' : '+number(all.reduce((n,p)=>n+p.accounts.reduce((m,a)=>m+a.characters.length,0),0))+(unreadable?' · '+t('Non valide')+' : '+unreadable:'')
- const names=['Compte','Personnages','Dernière connexion','Connexions','Sessions ouvertes','Lignes d’historique','Dernier import'],head=$('playerRows').tHead.rows[0],body=$('playerRows').tBodies[0]
+ const names=['Compte','Corporation','Personnages','Dernière connexion','Connexions','Sessions ouvertes','Lignes d’historique','Dernier import'],head=$('playerRows').tHead.rows[0],body=$('playerRows').tBodies[0]
  const states={transfer:'Personnage transféré. Accès suspendu.',revoked:'Autorisation à renouveler',partial:'Import incomplet'}
  head.replaceChildren();body.replaceChildren()
- names.forEach((k,i)=>{node(head,'th',t(k)).className=i===1||i>2&&i<6?'num':''});node(head,'th','')
+ const sortOn=i=>{order={by:i,way:order.by===i?-order.way:i<2?1:-1};drawPlayers()},pick=$('playersSort')
+ names.forEach((k,i)=>{
+  const th=node(head,'th',''),on=order.by===i;th.className=i===2||i>3&&i<7?'num':'';if(on)th.setAttribute('aria-sort',order.way===1?'ascending':'descending')
+  const b=node(th,'button',t(k)+(on?order.way===1?' ↑':' ↓':''));b.type='button';b.onclick=()=>{sortOn(i);head.cells[i].firstChild.focus()}
+ });node(head,'th','')
+ // On a phone the lines are cards without a header.
+ pick.replaceChildren(...names.map((k,i)=>new Option(t(k),i)));pick.value=order.by;pick.onchange=()=>sortOn(+pick.value)
  for(const p of all){
-  const tr=node(body,'tr',''),people=p.accounts.flatMap(a=>a.characters),more=node(body,'tr','');more.hidden=!opened.has(title(p));more.className='more'
-  const cells=[title(p),number(people.length),day(p.seen),number(p.signins),number(p.sessions),number(p.lines),day(Math.max(0,...people.map(c=>c.synced||0))*1000)]
-  cells.forEach((v,i)=>{const td=node(tr,'td',v);td.dataset.label=t(names[i]);td.className=head.cells[i].className})
+  const tr=node(body,'tr',''),people=peopleOf(p),corps=firms(p),asked=people.some(c=>corporations.has(c.cid)),more=node(body,'tr','');more.hidden=!opened.has(title(p));more.className='more'
+  const cells=[title(p),corps.length?corps.slice(0,2).join(' · ')+(corps.length>2?' + '+number(corps.length-2):''):asked?'—':'…',number(people.length),day(p.seen),number(p.signins),number(p.sessions),number(p.lines),day(imported(p))]
+  cells.forEach((v,i)=>{const td=node(tr,'td',v);td.dataset.label=t(names[i]);td.className=head.cells[i].className;if(i===1&&corps.length)td.title=corps.join('\n')})
   // The worst state of the characters stays visible when the line is closed.
   const state=Object.keys(states).find(k=>people.some(c=>c.status===k));if(state)node(tr.lastChild,'span',t(states[state])).className='warn'
   const last=node(tr,'td',''),open=node(last,'button',t('Détail'));open.className='secondary';open.setAttribute('aria-expanded',String(!more.hidden));open.setAttribute('aria-label',t('Détail')+' : '+title(p))
@@ -53,7 +84,7 @@ async function showPlayers(){
   const box=node(more,'td','');box.colSpan=names.length+1
   for(const a of p.accounts){
    node(box,'b',a.label)
-   for(const c of a.characters)node(box,'p',c.name+' · '+c.cid+' · '+t('Dernier import')+' : '+day(c.synced&&c.synced*1000)+(c.status?' · '+t(states[c.status]||c.status):''))
+   for(const c of a.characters)node(box,'p',c.name+(corporations.get(c.cid)?' · '+corporations.get(c.cid):'')+' · '+c.cid+' · '+t('Dernier import')+' : '+day(c.synced&&c.synced*1000)+(c.status?' · '+t(states[c.status]||c.status):''))
   }
   const row=node(box,'div','');row.className='row'
   node(row,'p',[p.signinsFrom&&t('Connexions')+' '+t('depuis le')+' '+new Date(p.signinsFrom).toLocaleDateString(localeOf(lang),{timeZone:'UTC'}),p.reset&&t('Dernière réinitialisation')+' : '+day(p.reset)].filter(Boolean).join(' · '))

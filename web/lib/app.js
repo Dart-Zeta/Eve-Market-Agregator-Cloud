@@ -251,6 +251,12 @@ export async function dispatch(action,p,token){
    console.log('EMA admin automatic import',p.on?'on':'off',p.days)
    return {auto:await shown()}
   }
+  if(action==='admin-corporations'){
+   // Public names, read from CCP when the administrator opens the list. Nothing is stored.
+   requireOk(Array.isArray(p.ids)&&p.ids.length<=500&&p.ids.every(x=>Number.isSafeInteger(x)&&x>0))
+   const found=p.ids.length?await whois([...new Set(p.ids)]):{}
+   return {corporations:Object.fromEntries(Object.entries(found).filter(([,x])=>x?.[2]).map(([cid,x])=>[cid,x[2]]))}
+  }
   if(action==='admin-reset'){
    requireOk(p.confirm===true&&typeof p.ref==='string')
    await store.resetHistory(open('admin-player',p.ref).ref)
