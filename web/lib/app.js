@@ -1,18 +1,22 @@
-import {origin,client,admins,keyState,cronSecret} from './config.js'
+import {origin,client,admins,keyState,cronSecret,release} from './config.js'
 import {store} from './store.js'
 import {resealPage} from './blobstore.js'
 import {id,hash,requireOk,fail,chars,seal,open} from './util.js'
 import {login,scopes,exchange,revoke} from './sso.js'
-import {download,due,pauseOf,resolve,whois,averages,locate} from './esi.js'
+import {download,due,pauseOf,resolve,whois,averages,locate,liquidity} from './esi.js'
+import {thin} from './ledger.js'
 import {plan,shown,readAuto,saveAuto,maxDays,again} from './auto.js'
 const session=28800000,pageSize=12000,feePage=10000,clientPage=20000
 const label=x=>{requireOk(typeof x==='string'&&x.trim()&&x.trim().length<=40);return x.trim()}
 // The last four came with batch 5. They are kept in "tongue", so that an earlier version of the page still finds a language it knows.
 const recent=['is','nl','ko','ja'],language=x=>{requireOk(['en','fr','it','de','es','ru','pt','zh-CN',...recent].includes(x));return x}
 const speak=(d,x)=>{delete d.tongue;d.lang=x;if(recent.includes(x)){d.lang='en';d.tongue=x};return d}
+// A name of the IANA list. None means EVE Time.
+const zoneKnown=x=>{if(typeof x!=='string'||!/^[A-Za-z0-9_+/-]{1,64}$/.test(x))return false;try{new Intl.DateTimeFormat('en',{timeZone:x});return true}catch{return false}}
 const same=(a,b)=>a.cid===b.cid&&a.owner===b.owner
 function profile(d,current){
- return {lang:d.tongue||d.lang,prefs:d.prefs||{},admin:admins.has(chars(d).find(c=>c.id===current)?.cid),accounts:d.accounts.map(a=>({id:a.id,label:a.label,characters:a.characters.map(({id,cid,name,balance,counts,synced,failures,status,esi,looks,off,areas,known})=>({id,cid,name,balance,counts,synced,failures,status,off:!!off,known:known||[],areas:Object.entries(areas||{}).map(([place,[region,system]])=>[Number(place),region,system]),fresh:looks?.[0]||0,stocked:esi?.assets?.v?esi.assets.at:null,ordered:esi?.orders?.expires?[esi.orders.at,esi.orders.expires]:null,current:id===current}))}))}
+ // news: last release read. since: without one, the previous sign-in, where the list of changes starts.
+ return {lang:d.tongue||d.lang,prefs:d.prefs||{},news:d.news??null,since:d.news==null?d.since??d.seen??0:null,admin:admins.has(chars(d).find(c=>c.id===current)?.cid),accounts:d.accounts.map(a=>({id:a.id,label:a.label,characters:a.characters.map(({id,cid,name,balance,counts,synced,failures,status,esi,looks,off,areas,known})=>({id,cid,name,balance,counts,synced,failures,status,off:!!off,known:known||[],areas:Object.entries(areas||{}).map(([place,[region,system]])=>[Number(place),region,system]),fresh:looks?.[0]||0,stocked:esi?.assets?.v?esi.assets.at:null,ordered:esi?.orders?.expires?[esi.orders.at,esi.orders.expires]:null,current:id===current}))}))}
 }
 // Add the character to the profile. Pure, so it can run again after a conflict.
 function attach(d,info){
@@ -64,6 +68,8 @@ export async function syncCharacter(uid,cid,guard=()=>{},manual=false){
  // Without an answer the import continues: the client is kept and its name is asked again next time.
  if(unnamed.length)snap.people=await whois(unnamed)
  snap.prices=await averages()
+ // Never a reason to fail: without an answer, the weekly record keeps the player's own sales only.
+ const few=thin(c,snap);if(few.length)snap.market=await liquidity(few,6000)
  await store.saveSync(uid,cid,snap,guard)
  return {state:snap.failures.length?'partial':'updated'}
 }
@@ -122,6 +128,8 @@ export async function dispatch(action,p,token){
   let session_,added
   const until=Date.now()+session
   const {d:saved}=await store.update(uid,x=>{
+   if(!x.accounts.length)x.news??=release
+   else if(x.news==null)x.since??=x.seen||0
    const r=attach(x,info.account==null?{c}:info)
    if(r.error)throw fail(r.error)
    added=current=r.added
@@ -150,9 +158,10 @@ export async function dispatch(action,p,token){
  if(action==='logout-all'){await store.update(uid,x=>{x.sessions={}});return {end:true}}
  if(action==='language')return profile((await store.update(uid,x=>{guard(x);speak(x,language(p.lang))})).d,current)
  if(action==='prefs'){
-  // Display choices of the player: blocks of the Stock screen (EVE categories, -1 for the total), rows per page and main hubs of the profit centres.
+  // Display choices of the player: time zone, blocks of the Stock screen (EVE categories, -1 for the total), rows per page and main hubs of the profit centres.
+  requireOk(p.zone==null||zoneKnown(p.zone))
   requireOk([10,50,100].includes(p.rows)&&(p.hubs==null||Array.isArray(p.hubs)&&p.hubs.length<=100&&p.hubs.every(x=>Number.isSafeInteger(x)&&x>0))&&(p.blocks===null||Array.isArray(p.blocks)&&p.blocks.length<=100&&p.blocks.every(x=>Number.isSafeInteger(x)&&x>=-1&&x<1000000)))
-  const {d:saved}=await store.update(uid,x=>{guard(x);const hubs=p.hubs===undefined?x.prefs?.hubs:p.hubs;x.prefs={blocks:p.blocks&&[...new Set(p.blocks)],rows:p.rows,...hubs&&{hubs:[...new Set(hubs)]}}})
+  const {d:saved}=await store.update(uid,x=>{guard(x);const hubs=p.hubs===undefined?x.prefs?.hubs:p.hubs,zone=p.zone===undefined?x.prefs?.zone:p.zone;x.prefs={blocks:p.blocks&&[...new Set(p.blocks)],rows:p.rows,...hubs&&{hubs:[...new Set(hubs)]},...zone&&{zone}}})
   return {prefs:saved.prefs}
  }
  if(action==='rename'){
@@ -180,6 +189,16 @@ export async function dispatch(action,p,token){
   return {rows,next,version}
  }
  if(action==='prices')return {prices:await averages()}
+ if(action==='market'){
+  const whole=x=>Number.isSafeInteger(x)&&x>0
+  requireOk(Array.isArray(p.items)&&p.items.length<=20&&p.items.every(x=>whole(x?.type)&&whole(x.place)&&whole(x.region)&&x.region>=10000000&&x.region<20000000&&x.price>0&&Array.isArray(x.own)&&x.own.length<=400&&x.own.every(r=>typeof r==='string'&&r.length<=20)))
+  return {market:await liquidity(p.items)}
+ }
+ if(action==='news'){
+  requireOk(Number.isSafeInteger(p.last)&&p.last>0&&p.last<=release)
+  await store.update(uid,x=>{guard(x);if(x.news>=p.last)return false;x.news=p.last;delete x.since})
+  return {}
+ }
  if(action==='extras')return store.extras(uid,d,p.from??null,feePage)
  if(action==='ledger')return store.ledger(uid,d,p.from??null,feePage)
  if(action==='clients'){

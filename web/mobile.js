@@ -21,7 +21,7 @@ const phone=(()=>{
  // Frame of the page: called at each change of screen.
  function frame(){
   const now=on(),short=now&&simple.includes(screen)
-  document.body.classList.toggle('phone',now);document.body.classList.toggle('short',short);document.body.classList.toggle('notice',now&&['more','about'].includes(screen))
+  document.body.classList.toggle('phone',now);document.body.classList.toggle('short',short);document.body.classList.toggle('notice',now&&['more','about','news'].includes(screen))
   $('phoneBack').hidden=!device||wanted||!profile;$('phoneTop').hidden=$('phoneNav').hidden=!now;$('phone').hidden=!short||!book
   if(!now)return
   if(short)for(const id of ['book','assets'])$(id).hidden=true
@@ -56,7 +56,7 @@ const phone=(()=>{
  function warn(box,people){const list=warningsOf(people);if(list.length)node(box,'p',list.join(' · ')).className='warning'}
  function summary(box,people){
   loadPrices()
-  const day=fromUTC('day'),own=(book.trades??=book.rows.filter(r=>r.mode==='trades')).filter(r=>people.has(r.character)),today=own.filter(r=>Date.parse(r.date)>=day),value=r=>r.total*r.price
+  const day=startOf('day'),own=(book.trades??=book.rows.filter(r=>r.mode==='trades')).filter(r=>people.has(r.character)),today=own.filter(r=>Date.parse(r.date)>=day),value=r=>r.total*r.price
   const sell=sum(today.filter(r=>!r.buy),value),buy=sum(today.filter(r=>r.buy),value),fees=sum(chosenFees(people,day),f=>-f.amount),net=sell-buy-fees
   const card=node(box,'div','');card.className='phoneCard'
   const top=node(card,'div','');top.className='two'
@@ -67,10 +67,10 @@ const phone=(()=>{
   if(worth.ready)figures(card,[['Portefeuille',worth.cash,''],['Stock',worth.stock,'']])
   node(box,'h3',t('Dernières exécutions'))
   pair(box,[[false,t('Aujourd’hui')],[true,t('Tout l’historique')]],allDays,x=>{allDays=x})
-  const list=(allDays?own:today).slice().sort((a,b)=>Date.parse(b.date)-Date.parse(a.date)),date=new Intl.DateTimeFormat(localeOf(lang),{timeZone:'UTC',day:'2-digit',month:'2-digit'})
+  const list=(allDays?own:today).slice().sort((a,b)=>Date.parse(b.date)-Date.parse(a.date)),date=x=>zone.date(x,{day:'2-digit',month:'2-digit'})
   many(box,list,(lines,r)=>{
    const at=new Date(r.date),name=plainName(r.type),way=t(r.buy?'Achat':'Vente'),person=people.get(r.character)
-   line(lines,name,way+' × '+count(r.total)+' · '+hubName(r.location)+' · '+person.name,amount(value(r)),(allDays?date.format(at)+' ':'')+at.toISOString().slice(11,16),r.buy?'buy':'sell',()=>{
+   line(lines,name,way+' × '+count(r.total)+' · '+hubName(r.location)+' · '+person.name,amount(value(r)),(allDays?date(at)+' ':'')+zone.time(at),r.buy?'buy':'sell',()=>{
     const who=clientsOf(r).people[0]
     detail(name,way,r.buy?'buy':'sell',[[t('Date d’exécution'),moment(at)],[t('Quantité'),count(r.total)],[t('Prix unitaire'),exact(r.price)+' ISK'],[t('Total'),amount(value(r))+' ISK'],[t('Lieu'),placeName(r.location)],[t('Personnage'),person.name+' · '+person.account],[t('Client'),who?who.name+(who.corporation&&who.corporation!==who.name?' · '+who.corporation:''):t('Non déterminé')]])
    })
@@ -80,7 +80,7 @@ const phone=(()=>{
  const found=name=>{const words=plain($('phoneFind').value).split(/\s+/).filter(Boolean),x=plain(name);return words.every(w=>x.includes(w))}
  function orders(box,people){
   // Latest execution first, as in the full view. Orders without one come last.
-  const ran=r=>r.exec?Date.parse(r.exec[0]):0,date=new Intl.DateTimeFormat(localeOf(lang),{timeZone:'UTC',day:'2-digit',month:'2-digit'})
+  const ran=r=>r.exec?Date.parse(r.exec[0]):0,date=x=>zone.date(x,{day:'2-digit',month:'2-digit'})
   const own=(book.orders??=ordersOf(book.rows)).filter(r=>r.state==='open'&&people.has(r.character)),of=x=>own.filter(r=>r.buy===(x==='buy')),value=r=>r.left*r.price
   pair(box,[['sell',t('Ventes')+' '+count(of('sell').length)],['buy',t('Achats')+' '+count(of('buy').length)]],side,x=>{side=x})
   const list=of(side).filter(r=>found(plainName(r.type))).sort((a,b)=>ran(b)-ran(a)||Date.parse(b.date)-Date.parse(a.date)),total=node(box,'p',t('Valeur restante')+' : ');total.className='phoneTotal';node(total,'b',short(sum(list,value))+' ISK').className=side
@@ -90,7 +90,7 @@ const phone=(()=>{
     [t('Prix unitaire'),exact(r.price)+' ISK'],[t('Restant / initial'),count(r.left)+' / '+count(r.total)],[t('Valeur restante'),amount(value(r))+' ISK'],[t('Lieu'),placeName(r.location)],[t('Personnage'),person.name+' · '+person.account],[t('Date de l’ordre'),moment(r.date)],[t('Dernière exécution'),r.exec?moment(r.exec[0]):'—'],[t('Temps restant'),end?remaining(end):'—']]))
    if(end&&end-Date.now()<7*86400000)last.className='late'
    if(isNew(r,people))node(a.firstChild,'em',t('Nouveau')).className='new'
-   if(r.exec){const at=new Date(r.exec[0]);node(a,'small',t('Dernière exécution')+' : '+date.format(at)+' '+at.toISOString().slice(11,16))}
+   if(r.exec){const at=new Date(r.exec[0]);node(a,'small',t('Dernière exécution')+' : '+date(at)+' '+zone.time(at))}
    const bar=node(a,'i','');bar.className='done '+side;bar.title=t('Exécuté / initial')+' : '+count(r.total-r.left)+' / '+count(r.total);node(bar,'i','').style.width=100*done+'%'
   },own.length?'Aucun résultat avec ces filtres':'Aucun ordre en cours')
   warn(box,people)
@@ -152,8 +152,9 @@ const phone=(()=>{
  }
  function more(box){
   const list=()=>{const el=node(box,'div','');el.className='phoneList';return el},go=(el,to,name)=>{const b=node(el,'button',name||t(screens[to][1]),()=>{location.hash=to});b.type='button';b.className='phoneGo'}
-  const first=list();if(!demo)go(first,'accounts');go(first,'all');go(first,'ranking');go(first,'about')
+  const first=list();if(!demo)go(first,'accounts');go(first,'all');go(first,'ranking');go(first,'about');go(first,'news')
   const row=node(first,'label',t('Langue'));row.className='phoneGo';const pick=node(row,'select','');for(const [k,v] of Object.entries(labels))pick.add(new Option(v,k));pick.value=lang;pick.disabled=importing;pick.onchange=()=>{$('lang').value=pick.value;$('lang').onchange({target:$('lang')})}
+  const where=node(first,'label',t('Fuseau horaire'));where.className='phoneGo';const clock=node(where,'select','');fillZones(clock);clock.disabled=importing;clock.onchange=()=>pickZone(clock.value)
   node(box,'h3',t('Écrans détaillés'));const second=list();for(const x of ['analysis','map','balance','treasury','centres','forecast'])go(second,x)
   if(profile.admin){const a=node(second,'a',t('Administration'));a.href='/admin.html';a.className='phoneGo'}
   node(box,'button',t('Passer à la vue complète'),()=>choose(true)).className='secondary wide'

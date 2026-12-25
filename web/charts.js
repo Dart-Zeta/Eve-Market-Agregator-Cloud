@@ -1,6 +1,6 @@
 // Analysis screen: executions, net gain and cumulative net gain over time. Drawn as SVG from the data already in the page.
 const analysis=(()=>{
- const day=86400000,make=name=>document.createElementNS('http://www.w3.org/2000/svg',name)
+ const make=name=>document.createElementNS('http://www.w3.org/2000/svg',name)
  const put=(parent,name,attributes,text)=>{const e=make(name);for(const k in attributes)e.setAttribute(k,attributes[k]);if(text!=null)e.textContent=text;parent.append(e);return e}
  // Fixed colours: a filter never changes them. Fees are orange, so no series is.
  const grey='#8496ab',tones=['#338ced','#e24d8b','#0aac23','#9887ef','#00a8b8'],feeColour='#f0bd74'
@@ -9,13 +9,16 @@ const analysis=(()=>{
  const most=7,left=66,right=14,top=16,bottom=26
  let given=null,steps=[],series=[],at=-1,widths=0,scrolling=false
  const boxes=()=>[1,2,3].map(n=>$('chart'+n))
- const floor=(step,x)=>{const d=new Date(x),y=d.getUTCFullYear(),m=d.getUTCMonth(),whole=Date.UTC(y,m,d.getUTCDate());return step==='day'?whole:step==='week'?whole-(d.getUTCDay()+6)%7*day:step==='month'?Date.UTC(y,m,1):Date.UTC(y,0,1)}
- const after=(step,x)=>{const d=new Date(x),y=d.getUTCFullYear();return step==='day'?x+day:step==='week'?x+7*day:step==='month'?Date.UTC(y,d.getUTCMonth()+1,1):Date.UTC(y+1,0,1)}
  // Browsers have no Icelandic month names: numbers instead.
- const written=(x,options)=>new Date(x).toLocaleDateString(localeOf(lang),{timeZone:'UTC',...options})
- const plainDate=x=>written(x,{year:'numeric',month:'2-digit',day:'2-digit'}),monthForm=short=>lang==='is'?{year:'numeric',month:'2-digit'}:short?{year:'2-digit',month:'short'}:{year:'numeric',month:'long'}
- const mark=(step,x)=>step==='year'?written(x,{year:'numeric'}):step==='month'?written(x,monthForm(true)):written(x,{day:'2-digit',month:'2-digit'})
- const full=(step,x)=>step==='year'?written(x,{year:'numeric'}):step==='month'?written(x,monthForm(false)):(step==='week'?t('Semaine du')+' ':'')+plainDate(x)
+ const monthForm=short=>lang==='is'?{year:'numeric',month:'2-digit'}:short?{year:'2-digit',month:'short'}:{year:'numeric',month:'long'}
+ // Steps of time and their names in a calendar: that of the player here, EVE Time for the Finances screens.
+ const stepsOf=calendar=>{
+  const written=(x,options)=>calendar().date(x,options),plainDate=x=>written(x,{year:'numeric',month:'2-digit',day:'2-digit'})
+  return {floor:(step,x)=>calendar().floor(step,x),after:(step,x)=>calendar().after(step,x),plainDate,
+   mark:(step,x)=>step==='year'?written(x,{year:'numeric'}):step==='month'?written(x,monthForm(true)):written(x,{day:'2-digit',month:'2-digit'}),
+   full:(step,x)=>step==='year'?written(x,{year:'numeric'}):step==='month'?written(x,monthForm(false)):(step==='week'?t('Semaine du')+' ':'')+plainDate(x)}
+ }
+ const {floor,after,mark,full,plainDate}=stepsOf(()=>zone)
  const signed=v=>amount(Math.round(v)).replace('-','−')
  const units=[[1e12,'bn.'],[1e9,'ma.'],[1e6,'m.'],[1e3,'þ.']]
  function short(v,digits=1){
@@ -199,7 +202,7 @@ const analysis=(()=>{
  })
  return {
   // Shared with the Finances screens.
-  tools:{floor,after,full,mark,short,marks,scale,put},
+  tools:{...stepsOf(()=>eveTime),short,marks,scale,put},
   show(data){given=data;draw(true)},
   clear(){given=null;steps=[];series=[];for(const id of ['chart1','chart2','chart3','chartKey','chartTip','chartNote','chartEmpty'])$(id).replaceChildren();$('chartTip').hidden=true;$('figureRows').tHead.rows[0].replaceChildren();$('figureRows').tBodies[0].replaceChildren()},
   // For the checks: what is drawn.

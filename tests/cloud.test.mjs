@@ -8,7 +8,7 @@ import {readJournal,valuation,joinDay,dayOf,offers} from '../web/lib/ledger.js'
 import {carry,link,number} from '../web/lib/clients.js'
 import {allow,limits} from '../web/lib/limit.js'
 import {seal,open,openWith,hash} from '../web/lib/util.js'
-import {keys,keyState} from '../web/lib/config.js'
+import {keys,keyState,release} from '../web/lib/config.js'
 const {dispatch,daily,syncCharacter}=await import('../web/lib/app.js')
 const {store}=await import('../web/lib/store.js')
 const isPg=store.kind==='postgres'
@@ -730,6 +730,65 @@ test('finances: movements, daily values and transfers inside the profile',async(
  await dispatch('erase',{account:bo.accounts.find(a=>a.characters.some(c=>c.name==='Ana')).id,confirm:true},token)
  l=await dispatch('ledger',{},token);assert(!l.moves.some(m=>m[0]===id)&&!l.days.some(d=>d[0]===id))
  assert.deepEqual(cid(await dispatch('profile',{},token),'Ana').known,[])
+})
+test('time zone of a player: kept, checked, optional',async()=>{
+ fresh();const {token}=await login(),save=async x=>(await dispatch('prefs',{rows:10,blocks:null,...x},token)).prefs.zone
+ assert.equal(await save({}),undefined);assert.equal(await save({zone:'Europe/Paris'}),'Europe/Paris')
+ // A page of the previous version does not send it: nothing is lost.
+ assert.equal(await save({}),'Europe/Paris')
+ for(const zone of ['Mars/Olympus','<b>',5,'x'.repeat(65),'../etc'])await assert.rejects(save({zone}))
+ assert.equal((await dispatch('profile',{},token)).prefs.zone,'Europe/Paris');assert.equal(await save({zone:null}),undefined)
+})
+test('news: nothing for a new player, the previous sign-in for the others, then what was read',async()=>{
+ fresh();const a=await login();let p=await dispatch('profile',{},a.token);assert.equal(p.news,release)
+ // A player from before this release has no mark: the list starts at the sign-in before this one.
+ const uid=open('session',a.token).uid,{d}=await store.update(uid,x=>{delete x.news;x.seen=1000}),again=await login()
+ p=await dispatch('profile',{},again.token);assert.deepEqual([p.news,p.since],[null,1000]);assert(d)
+ // Another sign-in without reading does not move the start.
+ p=await dispatch('profile',{},(await login()).token);assert.deepEqual([p.news,p.since],[null,1000])
+ for(const last of [0,release+1,'18',null])await assert.rejects(dispatch('news',{last},again.token))
+ await dispatch('news',{last:release},again.token);await dispatch('news',{last:release-1},again.token)
+ p=await dispatch('profile',{},again.token);assert.deepEqual([p.news,p.since],[release,null])
+ await assert.rejects(dispatch('news',{last:release},''))
+})
+test('market liquidity: pace, own orders, PLEX, failures',async()=>{
+ fresh();const {token}=await login(),when=n=>new Date(Date.now()-n*DAY).toISOString().slice(0,10),item={type:34,place:60003760,region:10000002,price:5,own:['1']}
+ const ask=async items=>(await dispatch('market',{items},token)).market,sale=(order_id,price,location_id=60003760)=>({order_id,price,location_id,is_buy_order:false})
+ let seen=[]
+ world.routes['markets/10000002/history']=({url,options})=>{seen.push([url.search,options.headers]);return reply([{date:when(2),volume:9000},{date:when(3),volume:600},{date:when(4),volume:300},{date:when(50),volume:1e9}],{expires:3600})}
+ // Mine, one cheaper, one at the same price, one dearer, one elsewhere: two rivals.
+ world.routes['markets/10000002/orders']=()=>reply([sale(1,4),sale(2,4),sale(3,5),sale(4,6),sale(5,1,60008494)])
+ // The best day counts as the second one: (600+600+300)/30 = 50 a day, half for sellers, shared by three.
+ assert.deepEqual(await ask([item]),[{type:34,place:60003760,pace:8.333,volume:50,rivals:2}])
+ // Kept: no new reading. Nothing about the player is sent.
+ await ask([item]);assert.equal(seen.length,1);assert.equal(seen[0][0],'?type_id=34');assert(!JSON.stringify(seen).includes('Authorization'))
+ // PLEX has one market, wherever the order is.
+ world.routes['markets/19000001/history']=()=>reply([{date:when(2),volume:300}]);world.routes['markets/19000001/orders']=()=>reply([sale(9,1,7)])
+ assert.deepEqual(await ask([{...item,type:44992}]),[{type:44992,place:60003760,pace:2.5,volume:10,rivals:1}])
+ // An item never traded is an answer, a failure is not.
+ world.routes['markets/10000003/history']=()=>reply([]);assert.deepEqual(await ask([{...item,region:10000003}]),[{type:34,place:60003760,pace:0,volume:0,rivals:0}])
+ world.routes['markets/10000004/history']=()=>reply({},{status:429});assert.deepEqual(await ask([{...item,region:10000004}]),[])
+ const calls=()=>world.calls.filter(c=>c.route.endsWith('/history')).length,before=calls();assert.deepEqual(await ask([{...item,region:10000005}]),[]);assert.equal(calls(),before)
+ // That pause is only for the histories: the imports go on.
+ market();assert(!(await dispatch('sync',{id:cid(await dispatch('profile',{},token),'Ana').id},token)).error)
+ for(const bad of [{type:0},{region:5},{price:0},{own:[1]},{own:null}])await assert.rejects(ask([{...item,...bad}]))
+ await assert.rejects(ask(Array(21).fill(item)));await assert.rejects(dispatch('market',{items:[item]},''))
+ // Sixty histories a minute at most.
+ resetPause();world.routes['markets/10000002/history']=()=>reply([]);const start=calls()
+ for(let n=0;n<4;n++)await ask(Array(20).fill(0).map((_,i)=>({...item,type:1000+n*20+i})));assert.equal(calls()-start,60)
+})
+test('weekly forecast record: market pace of the items sold less than ten times',async()=>{
+ fresh();market();const recent=new Date(Date.now()-DAY).toISOString()
+ world.routes.orders=()=>reply([1,2,3].map(n=>order(n,{is_buy_order:false,type_id:33+n,region_id:10000002,issued:recent})),{expires:1200})
+ world.routes['wallet/transactions']=()=>reply([...Array(10).keys()].map(n=>trade(50+n,{date:recent,type_id:36})),{expires:3600})
+ const asked=[],day=new Date(Date.now()-2*DAY).toISOString().slice(0,10)
+ world.routes['markets/10000002/history']=({url})=>{const type=+url.searchParams.get('type_id');asked.push(type);return type===35?reply({},{status:503}):reply([{date:day,volume:600}])}
+ const {token,...p}=await login(),id=cid(p,'Ana').id;await dispatch('sync',{id},token)
+ const f=(await dispatch('ledger',{},token)).days.find(d=>d[2].f)[2].f.o.sort((x,y)=>x[0]-y[0])
+ // 34: market known. 35: CCP did not answer. 36: sold ten times, not asked.
+ assert.deepEqual(asked.sort(),[34,35]);assert.deepEqual(f.map(o=>o.length),[7,5,5]);assert.deepEqual(f[0].slice(5),[10,1])
+ // Same week: the market is not read again.
+ await later(2*3600000,()=>dispatch('sync',{id},token));assert(asked.length===2||new Date(Date.now()+2*3600000).getUTCDay()===1)
 })
 test('finances: values per place, weekly list of sell orders',()=>{
  const now=Date.UTC(2026,11,23,12),seen={expires:1},c={balance:5,esi:{wallet:seen,orders:seen,assets:seen}},snap={started:now,open:[],prices:{34:2},failures:[]},ok=new Set(['orders'])

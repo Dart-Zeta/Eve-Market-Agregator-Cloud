@@ -1,6 +1,6 @@
 <!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>EMA Cloud</title>
 <meta name="referrer" content="no-referrer"><link rel="stylesheet" href="/app.css">
-<body class="connected"><header><strong>EMA <small>CLOUD</small></strong><label><span data-i="Langue"></span><select id="lang"></select></label><button class="secondary" id="phoneBack" data-i="Vue simplifiée" hidden></button></header>
+<body class="connected"><header><strong>EMA <small>CLOUD</small></strong><label><span data-i="Langue"></span><select id="lang"></select></label><label id="zoneField" hidden><span data-i="Fuseau horaire"></span><select id="zone"></select></label><button class="secondary" id="phoneBack" data-i="Vue simplifiée" hidden></button></header>
 <main><aside id="welcome"><h1>EVE Market Aggregator</h1>
 <p class="lead" data-i="Tous vos comptes et personnages EVE Online au même endroit. Suivez vos ordres, vos échanges, vos frais et vos stocks sans changer de personnage."></p>
 <ul id="points"><li><h2 data-i="Vos comptes consolidés"></h2><p data-i="Reliez les personnages de tous vos comptes EVE. EMA additionne leurs résultats, et vous pouvez toujours regarder un seul compte ou personnage."></p></li>
@@ -30,6 +30,7 @@
 <button id="goForecast" data-i="Prévision"></button></div>
 <button id="goAccounts" data-i="Comptes EVE"></button>
 <button id="goAbout" data-i="À propos"></button>
+<button id="goNews" data-i="Nouveautés"></button>
 <a id="admin" href="/admin.html" data-i="Administration" hidden></a>
 </nav>
 <div class="content">
@@ -52,7 +53,7 @@
   <label><span data-i="Sens"></span><select id="side">
    <option value="" data-i="Achats et ventes"></option><option value="buy" data-i="Achats"></option><option value="sell" data-i="Ventes"></option>
   </select></label>
-  <label><span data-i="Période"></span> · EVE Time<select id="period">
+  <label><span data-i="Période"></span> · <span id="periodZone"></span><select id="period">
    <option value="day" data-i="Aujourd’hui"></option><option value="" data-i="Tout l’historique" selected></option><option value="week" data-i="Semaine en cours"></option>
    <option value="month" data-i="Mois en cours"></option><option value="year" data-i="Année en cours"></option>
   </select></label>
@@ -138,6 +139,7 @@
 </div>
 
 <div id="finance" hidden>
+ <p id="financeZone" class="hint" data-i="Les Finances restent en EVE Time : leurs valeurs sont enregistrées par jour EVE." hidden></p>
  <p id="financeWait" role="status"></p>
  <div id="balance" hidden><div id="balanceCards" class="cards"></div><div id="balanceNote" class="say"></div>
   <div id="balanceBody"><div class="sides"><div class="part"><div class="row title"><h3 data-i="Actif : ce que vous possédez"></h3><span>ISK</span></div><div class="gridWrap" tabindex="0"><table id="assetSide" class="ledger"><thead><tr></tr></thead><tbody></tbody></table></div></div>
@@ -163,6 +165,7 @@
 </div>
 
 <div id="aboutScreen" hidden></div>
+<div id="newsScreen" hidden></div>
 
 <div id="management" hidden>
 <div class="row" id="walletRow"><p data-i="Chaque personnage lié donne accès à tout le profil. Autorisez uniquement vos propres personnages chez CCP."></p><button class="secondary" id="add" data-i="Ajouter un compte EVE"></button></div>
@@ -177,6 +180,7 @@
 <footer><p class="free" data-i="EMA Cloud est un service gratuit : aucun abonnement, aucun paiement et aucune option payante."></p><p class="free" id="contact"></p><button class="link" id="aboutOpen" data-i="À propos"></button> <button class="link" id="privacy" data-i="Confidentialité"></button>
 <p lang="en">© CCP hf. EVE Online and the EVE logo are the registered trademarks of CCP hf. All rights are reserved worldwide. EMA Cloud is an independent project. CCP hf. does not endorse it, is not affiliated with it and is not responsible for its content or functioning.</p></footer>
 <dialog id="dialog"><form method="dialog"><p id="dialogText"></p><input id="dialogInput" maxlength="40" autocomplete="off" aria-labelledby="dialogText"><div class="row"><button id="dialogCancel" class="secondary" value="" formnovalidate></button><button id="dialogOk" value="ok"></button></div></form></dialog>
+<dialog id="newsBox" aria-labelledby="newsTitle"><h2 id="newsTitle" data-i="Nouveautés"></h2><p data-i="Ce qui a changé depuis votre dernière visite."></p><div id="newsLatest"></div><div class="row"><button class="secondary" id="newsAll" data-i="Voir toutes les nouveautés"></button><button id="newsOk" data-i="Compris" autofocus></button></div></dialog>
 <dialog id="aboutBox" aria-labelledby="aboutTitle"><div class="row head"><h2 id="aboutTitle" data-i="À propos"></h2><button class="secondary" id="aboutClose" data-i="Fermer"></button></div><div id="aboutPlace"><article id="aboutText">
 <h3 data-i="À quoi sert EMA Cloud"></h3>
 <p data-i="EMA Cloud vous donne une vue consolidée de toute votre activité commerciale dans EVE Online : ordres, ventes, achats, frais, portefeuilles et stocks de tous vos comptes et personnages."></p>
@@ -187,7 +191,8 @@
 <p data-i="Sur un téléphone, EMA affiche automatiquement une vue simplifiée : la synthèse avec les dernières exécutions, les ordres en cours et le stock. Touchez une ligne pour voir son détail."></p>
 <p data-i="Le bouton « Importer » est en haut de l’écran : gardez la page ouverte pendant l’import. Le menu « Plus » donne accès aux autres écrans et à la vue complète."></p>
 <h3 data-i="D’où viennent les chiffres"></h3>
-<p data-i="Toutes les données viennent de CCP. Les ventes, les achats et les frais sont les montants réels. La valeur du stock est une estimation, au prix moyen de CCP. Les heures sont en EVE Time."></p>
+<p data-i="Toutes les données viennent de CCP. Les ventes, les achats et les frais sont les montants réels. La valeur du stock est une estimation, au prix moyen de CCP."></p>
+<p data-i="Les heures sont en EVE Time, ou dans le fuseau horaire choisi à côté de la langue. Les Finances restent toujours en EVE Time."></p>
 <h3 data-i="Ce qu’il faut savoir"></h3>
 <ul><li data-i="Au premier import, CCP donne environ 90 jours d’ordres terminés et 30 jours de transactions et de frais. EMA conserve ensuite votre historique."></li><li data-i="Les ordres de corporation, les contrats et le coffre PLEX ne sont pas pris en compte."></li><li data-i="La partie « Finances » est en bêta, surtout parce qu’il faut un historique long pour valider ses chiffres et juger si ses fonctions sont vraiment utiles. Vos retours sont les bienvenus."></li></ul>
 <h3 data-i="Vos données"></h3>
@@ -210,4 +215,4 @@
 <nav id="phoneNav" hidden><button data-to="summary"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-7 9 7v9H3z"/><path d="M10 20v-6h4v6"/></svg><span data-i="Synthèse"></span></button><button data-to="open"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10"/></svg><span data-i="Ordres"></span></button><button data-to="stock"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8l9-5 9 5v8l-9 5-9-5z"/><path d="M3 8l9 5 9-5M12 13v8"/></svg><span data-i="Stock"></span></button><button data-to="more" id="goMore"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h.01M12 12h.01M19 12h.01"/></svg><span data-i="Plus"></span></button></nav>
 <dialog id="phoneSheet" aria-labelledby="phoneName"><h2 id="phoneName"></h2><dl id="phoneFacts"></dl><p id="phoneCopy"></p><button class="secondary" id="phoneClose" data-i="Fermer"></button></dialog>
 <noscript>JavaScript is required.</noscript>
-<script src="/texts.js"></script><script src="/map.js"></script><script src="/charts.js"></script><script src="/finance.js"></script><script src="/profit.js"></script><script src="/ranking.js"></script><script src="/mobile.js"></script><script src="/app.js"></script></html>
+<script src="/texts.js"></script><script src="/zone.js"></script><script src="/map.js"></script><script src="/charts.js"></script><script src="/finance.js"></script><script src="/profit.js"></script><script src="/ranking.js"></script><script src="/mobile.js"></script><script src="/news.js"></script><script src="/app.js"></script></html>

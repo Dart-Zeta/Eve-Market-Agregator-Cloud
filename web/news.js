@@ -1,0 +1,44 @@
+// What changed for the players, latest release first. Simple words, nothing about the administration.
+// Add an entry at each release, with the same number as "release" in lib/config.js, and its texts in every language.
+const releases=[
+ {id:18,at:'2026-12-25T16:45:00Z',list:[
+  'Vous pouvez choisir votre fuseau horaire, à côté de la langue.',
+  'La prévision s’aide des volumes du marché pour les objets que vous avez peu ou pas vendus.',
+  'Se connecter ne lance plus d’import. Cliquez sur « Import des données » quand vous voulez mettre à jour.',
+  'La page « Nouveautés » du menu liste les évolutions d’EMA.']},
+ {id:17,at:'2026-12-24T10:49:00Z',list:[
+  'Le Palmarès met vos trois premiers clients et objets sur un podium.',
+  'Les ventes et les achats sont mieux nommés en anglais, en allemand et en chinois.']},
+ {id:16,at:'2026-12-24T10:10:00Z',list:['Nouvel écran Palmarès : vos meilleurs clients et vos objets les plus vendus.']},
+ {id:15,at:'2026-12-24T09:34:00Z',list:[
+  'Les ordres en cours affichent d’abord ceux qui viennent d’être exécutés.',
+  'La Trésorerie réunit le solde, les encaissements et les dépenses sur un seul graphique.']}
+]
+const news=(()=>{
+ const first=18,most=8
+ // Without a release read yet, the list starts at the previous sign-in. The release that brought this list is new for everyone.
+ const unread=()=>!profile||demo?[]:releases.filter(r=>profile.news!=null?r.id>profile.news:r.id>=first||Date.parse(r.at)>(profile.since||0))
+ function draw(box,list,limit=Infinity){
+  box.replaceChildren();let day='',ul
+  for(const r of list)for(const text of r.list){
+   if(limit--<=0)return
+   const now=zone.date(r.at,{year:'numeric',month:'long',day:'numeric'})
+   if(now!==day){node(box,'h3',day=now);ul=node(box,'ul','')}
+   node(ul,'li',t(text))
+  }
+ }
+ // A failure only shows the window again at the next visit.
+ function read(){if(!unread().length)return;profile.news=releases[0].id;api('news',{last:releases[0].id}).catch(()=>{})}
+ // On the computer view only, and never over another window, an import or an error.
+ function offer(){
+  const list=unread()
+  if(!list.length||phone.on()||importing||screen==='news'||document.querySelector('dialog[open]')||$('status').className)return
+  draw($('newsLatest'),list,most);$('newsBox').showModal()
+ }
+ document.addEventListener('DOMContentLoaded',()=>{
+  $('newsBox').onclose=read
+  $('newsOk').onclick=()=>$('newsBox').close()
+  $('newsAll').onclick=()=>{$('newsBox').close();location.hash='news';scrollTo(0,0)}
+ })
+ return {offer,unread,show(){draw($('newsScreen'),releases);read()},clear(){if($('newsBox').open){$('newsBox').onclose=null;$('newsBox').close();$('newsBox').onclose=read}$('newsLatest').replaceChildren()}}
+})()

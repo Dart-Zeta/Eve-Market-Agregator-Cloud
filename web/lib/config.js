@@ -11,3 +11,5 @@ export const database=(process.env.DATABASE_URL||process.env.POSTGRES_URL||'').r
 export const admins=new Set((process.env.EMA_ADMIN_CHARACTERS||'').split(/[\s,;]+/).filter(x=>/^\d{2,}$/.test(x)).map(Number))
 export const cronSecret=process.env.CRON_SECRET||''
 export const ready=!!client&&keys.length>0&&!!process.env.BLOB_READ_WRITE_TOKEN
+// Number of the latest release in web/news.js: a new player has nothing to catch up on.
+export const release=18

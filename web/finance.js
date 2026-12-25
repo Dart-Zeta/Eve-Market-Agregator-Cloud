@@ -68,7 +68,7 @@ const finance=(()=>{
    ['Résultat de la période',minus(v.result),t('Commerce et autres activités'),v.result<0?'loss':'gain',v.result],
    ['Marge du commerce',v.sell?percent(v.trade/v.sell):'—',t('Résultat du commerce ÷ ventes')],
    ['Disponible tout de suite',b.all?percent(b.w/b.all):'—',t('Portefeuille ÷ total de l’actif')]])
-  say(box,[single&&t('Première mesure')+' : '+moment(s.closed)+'. '+t('Le résultat apparaîtra après les prochains imports.'),t('La valeur nette compte aussi les objets en vente et l’ISK bloqué dans les achats. Elle est donc plus élevée que la « Valeur totale » de la Synthèse.')])
+  say(box,[single&&t('Première mesure')+' : '+moment(s.closed,eveTime)+'. '+t('Le résultat apparaîtra après les prochains imports.'),t('La valeur nette compte aussi les objets en vente et l’ISK bloqué dans les achats. Elle est donc plus élevée que la « Valeur totale » de la Synthèse.')])
   if(s.missing.length)say(box,[t('Pas encore mesuré')+' : '+names(s.missing)],'warn')
   const dates=[written(s.opened),written(s.closed)],average=t('Prix moyen de CCP')
   let body=heads('assetSide',dates)

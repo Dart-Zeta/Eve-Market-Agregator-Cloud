@@ -30,7 +30,7 @@ window.emaDemo=(()=>{
    else if(done&&i%5)row.clients=i%4===1&&done>1?[[i%3,Math.ceil(done*0.7),1],[(i+1)%3,done-Math.ceil(done*0.7),1]]:[[i%3,done,0]]
    // Latest execution, and the amount when the whole quantity is known.
    if(row.clients)row.exec=[new Date(Math.min(Date.now()-60000,Date.parse(date)+(3+i%7)*5400000)).toISOString(),Math.round(done*price*(i%4===2?99:100))/100]
-   rows.push(mode==='open'?{...row,days:90,...(i%5===1?{first:Date.now()-600000}:{})}:mode==='closed'?{...row,state}:row)
+   rows.push(mode==='open'?{...row,days:90,region:10000002,...(i%5===1?{first:Date.now()-600000}:{})}:mode==='closed'?{...row,state}:row)
    if(mode==='trades')charge(row,i)
   }
   // Ten months of executions for the analysis. Most sales of an item happen in the same place.
@@ -129,6 +129,7 @@ window.emaDemo=(()=>{
   if(action==='clients')return {clients:data.clients,next:null}
   if(action==='prefs')return {prefs:params}
   if(action==='prices')return {prices:Object.fromEntries([...items,[519,1150000],[2048,620000]].map(([type,price])=>[type,price]))}
+  if(action==='market')return {market:params.items.map(({type,place})=>{const volume=(items.find(x=>x[0]===type)?.[2]||20)*1.5,rivals=type%4+1;return {type,place,pace:volume/2/(1+rivals),volume,rivals}})}
   if(action==='names')return {names:Object.fromEntries(params.ids.filter(i=>names[i]).map(i=>[i,names[i]]))}
   throw Error('Connexion impossible')
  }

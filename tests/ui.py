@@ -63,7 +63,7 @@ try:
         g.click('.bar');g.wait_for_timeout(200);ok('categorie vers le stock',g.url.endswith('#stock') and g.inner_text('#assetCategory')=='Material' and g.locator('#assetRows tbody tr').count()==1);g.click('#assetReset')
         go('goOpen')
         ok('connexion et ordres',g.locator('#lines tr').count()==4 and 'Tritanium' in g.inner_text('#lines') and 'Caldari Navy' in g.inner_text('#lines'))
-        ok('menu joueur',g.inner_text('#menu').split()==['Synthèse','Ordres','Ordres','en','cours','Historique','Analyse','Palmarès','Stock','Mes','stocks','Carte','Finances','(Beta)','Bilan','Trésorerie','Centres','de','profit','Prévision','Comptes','EVE','À','propos','Administration'] and g.get_attribute('#goOpen','aria-current')=='page' and g.locator('#menu').bounding_box()['x']<g.locator('.content').bounding_box()['x']);shot('ordres')
+        ok('menu joueur',g.inner_text('#menu').split()==['Synthèse','Ordres','Ordres','en','cours','Historique','Analyse','Palmarès','Stock','Mes','stocks','Carte','Finances','(Beta)','Bilan','Trésorerie','Centres','de','profit','Prévision','Comptes','EVE','À','propos','Nouveautés','Administration'] and g.get_attribute('#goOpen','aria-current')=='page' and g.locator('#menu').bounding_box()['x']<g.locator('.content').bounding_box()['x']);shot('ordres')
         ok('session invisible pour la page','ema' not in g.evaluate('document.cookie+JSON.stringify(sessionStorage)').lower().replace('emasso',''))
         band=lambda:[x.replace('\u202f',' ').replace('\xa0',' ') for x in g.locator('#totals b').all_inner_texts()]
         # 60 trades at 5.25: purchases 590 units, sales 1240 units, two debits.
@@ -245,6 +245,17 @@ try:
         # Ten days ago the only sale of the 30 days before was that of day 15. The sale of day 8 came within the 7 days. No tax was known yet.
         ok('prevu et realise',len(x['past'])==1 and x['past'][0]['days']==7 and abs(x['past'][0]['planned']-20/30*7*100)<1 and abs(x['past'][0]['real']-20*100)<1);shot('prevision')
         ok('prevision : avertissement','pas une promesse' in g.inner_text('#forecastNote'));g.evaluate("void(book=keptBook,renderBook())")
+        # Few or no sales: the market helps. 34 sold ten times, 35 three times, 36 never; market of 4 a day.
+        def offer(route):route.fulfill(json={'market':[{'type':i['type'],'place':i['place'],'pace':4,'volume':40,'rivals':4} for i in json.loads(route.request.post_data)['items']]})
+        g.route('**/api/ema?action=market',offer)
+        lots=g.evaluate("""async()=>{const id=all()[0].id,day=86400000,now=Date.now(),iso=t=>new Date(t).toISOString();window.keptBook=book
+         const T=(n,type)=>({mode:'trades',character:id,buy:false,location:7,total:3,left:0,price:100,date:iso(now-(n*2+1)*day),type,ref:'z'+type+n}),O=(type,age)=>({mode:'open',character:id,buy:false,location:7,region:10000002,total:900,left:900,price:100,date:iso(now-age*day),days:90,type,ref:'q'+type})
+         book={...book,sold:undefined,began:undefined,study:undefined,rows:[...Array(10).keys()].map(n=>T(n,34)).concat([0,1,2].map(n=>T(n,35)),[T(40,37)],[O(34,1),O(35,1),O(36,20)]),fees:[],ledger:{moves:[],days:[]}}
+         renderBook();await new Promise(r=>setTimeout(r,500))
+         const s=profit.state().forecast;return {helped:s.helped,aided:s.aided,mid:s.mid,rows:[...document.querySelectorAll('#forecastRows tbody tr')].map(e=>e.innerText)}}""");print('  ',lots)
+        # 34: 30 in 30 days, 1 a day, the market is not asked. 35: (9+40)/40. 36: (0+40)/(20+10).
+        ok('prevision : aide du marche',lots['helped']==2 and abs(lots['mid']-100*30*(1+49/40+4/3))<5 and abs(lots['aided']-100*30*(49/40+4/3))<5 and sum('Estimé d’après le marché' in x for x in lots['rows'])==2 and 'volumes du marché' in g.inner_text('#forecastNote'));shot('prevision-marche')
+        g.click('#forecastHow');ok('prevision : explication','10 ventes ou plus' in g.inner_text('#dialogText') and 'Exemple' in g.inner_text('#dialogText'));g.click('#dialogOk');g.unroute('**/api/ema?action=market');g.evaluate("void(book=keptBook,renderBook())")
         go('goAbout');ok('a propos',all(w in g.inner_text('#aboutScreen') for w in ('vue consolidée','historique long','Dart Ofrez','Sur smartphone','vue simplifiée')) and 'ni vendues' not in g.inner_text('#aboutScreen'));ok('a propos : code source',g.is_visible('#aboutScreen #aboutCode') and 'licence MIT' in g.inner_text('#aboutScreen') and g.get_attribute('#aboutCode','href')=='https://github.com/Dart-Zeta/Eve-Market-Agregator-Cloud');shot('a-propos')
         go('goStock')
         for pilot in 'bc':
@@ -283,6 +294,29 @@ try:
             if lang in('is','nl','ko','ja'):
                 shot('langue-'+lang);go('goSummary');g.wait_for_timeout(150);shot('synthese-'+lang);ok('synthese '+lang,g.evaluate("document.documentElement.scrollWidth<=innerWidth"));go('goOpen')
         g.reload();g.wait_for_selector('#profile:not([hidden])');settle();ok('session conservee',g.is_visible('#profile') and g.locator('#lines tr').count()==14 and g.input_value('#perPage')=='50')
+        # Time zone: hours and days follow it everywhere but in the Finances screens.
+        cellTime=lambda:g.evaluate("(()=>{const r=book.rows.find(r=>r.mode==='open'&&'#'+r.ref===document.querySelector('#lines td').title);return [document.querySelector('#lines td').innerText.split('\\n').pop(),r.date.slice(11,19)]})()")
+        seen=cellTime();ok('fuseau : EVE Time par defaut',seen[0]==seen[1] and g.input_value('#zone')=='' and g.locator('#zone option').first.inner_text()=='EVE Time (UTC)' and 'EVE Time' in g.inner_text('#periodZone') and g.locator('#zone option').count()>300)
+        go('goTreasury');figures=lambda:g.evaluate("[...document.querySelector('#finance').children].filter(e=>e.id!=='financeZone').map(e=>e.innerText).join('|')");money=figures();ok('fuseau : pas de note en EVE Time',g.is_hidden('#financeZone'));go('goOpen')
+        with g.expect_response(lambda r:'action=prefs' in r.url):g.select_option('#zone','Asia/Katmandu')
+        settle();seen=cellTime();gap=lambda x:int(x[:2])*60+int(x[3:5]);ok('fuseau : heures decalees',(gap(seen[0])-gap(seen[1]))%1440==345 and 'Katmandu' in g.inner_text('#periodZone'));shot('fuseau')
+        ok('fuseau : debut du jour',g.evaluate("(()=>{const x=startOf('day');return new Date(+x).toISOString().slice(11,16)})()")=='18:15')
+        go('goTreasury');ok('fuseau : finances en EVE Time',g.is_visible('#financeZone') and 'ISK' in money and money==figures())
+        g.reload();g.wait_for_selector('#profile:not([hidden])');settle();ok('fuseau garde',g.input_value('#zone')=='Asia/Katmandu')
+        with g.expect_response(lambda r:'action=prefs' in r.url):g.select_option('#zone','')
+        settle();go('goOpen')
+        # List of changes: nothing for a new player, then a window for the one who has not read the last releases.
+        ok('nouveautes : rien pour un nouveau joueur',g.is_hidden('#newsBox'));go('goNews');ok('nouveautes : a la demande',g.locator('#newsScreen li').count()>=9 and g.locator('#newsScreen h3').all_inner_texts()[-1]=='24 décembre 2026' and 'fuseau horaire' in g.locator('#newsScreen li').first.inner_text() and g.get_attribute('#goNews','aria-current')=='page');shot('nouveautes');go('goOpen')
+        old={'news':17,'since':None}
+        def older(route):
+            answer=route.fetch();route.fulfill(response=answer,json={**answer.json(),**old})
+        g.route('**/api/ema?action=profile',older);g.reload();g.wait_for_selector('#newsBox[open]');ok('nouveautes : fenetre automatique',g.locator('#newsLatest li').count()==4 and g.evaluate("document.activeElement.id")!='' and g.evaluate("(e=>e.scrollWidth<=e.clientWidth)(document.querySelector('#newsBox'))"));shot('nouveautes-fenetre')
+        with g.expect_response(lambda r:'action=news' in r.url) as r:g.click('#newsOk')
+        ok('nouveautes : lues',r.value.ok and g.is_hidden('#newsBox'));old['news']=None;old['since']=0;g.reload();g.wait_for_selector('#newsBox[open]');ok('nouveautes : huit au plus',g.locator('#newsLatest li').count()==8)
+        g.click('#newsAll');g.wait_for_timeout(200);ok('nouveautes : tout voir',g.is_hidden('#newsBox') and g.is_visible('#newsScreen') and g.evaluate('news.unread().length')==0);g.unroute('**/api/ema?action=profile');go('goOpen');g.reload();g.wait_for_selector('#lines tr');settle();ok('nouveautes : une seule fois',g.is_hidden('#newsBox'))
+        # Signing in again reads nothing: importing is up to the player.
+        reads=[];g.on('request',lambda r:reads.append(r.url) if 'action=sync' in r.url else None);keep=pilot;pilot='a'
+        g.evaluate("void document.querySelector('#logout').click()");g.wait_for_selector('#sso:visible');settle();g.click('#sso');g.wait_for_selector('#profile:not([hidden])',timeout=15000);settle();g.wait_for_timeout(600);ok('connexion sans import',not reads and g.is_hidden('#jobs') and g.is_hidden('#newsBox'));pilot=keep
         go('goAccounts');ok('comptes sans portefeuille total',g.locator('#wallet').count()==0 and 'Portefeuille total' not in g.inner_text('#list') and 'vos propres personnages' in g.inner_text('#walletRow'))
         with g.expect_download() as d:g.click('#export')
         settle();path=Path(d.value.path());data=json.loads(path.read_text());ok('export',data['prefs']['rows']==50 and 18 not in data['prefs']['blocks'] and len(data['characters'])==3 and 'refresh' not in path.read_text() and len(data['rows'])>180 and any(r.get('who',[0,''])[1]=='Nom 700001' for r in data['rows']) and any(r.get('clients') for r in data['rows']))
@@ -298,7 +332,7 @@ try:
         g.set_input_files('#restoreFile',files=[{'name':'e.json','mimeType':'application/json','buffer':copy}]);settle();ok('export restaure apres effacement',not g.inner_text('#status').endswith(': 0'))
         g.locator('.pilot').first.get_by_text('Importer').click();g.wait_for_timeout(300);settle();ok('import apres effacement',g.locator('.pilot').first.locator('td').nth(4).inner_text()=='5');g.click('#jobsClose')
         g.click('#admin');g.wait_for_selector('#playerRows tbody tr');settle()
-        text=g.inner_text('#players');ok('comptes connectes','Ana' in text and 'Cy' in text and g.locator('#playerRows tbody tr:not(.more) td:nth-child(5)').first.inner_text()=='1' and '1 234' not in text and g.locator('#menu>*').all_inner_texts()==['Comptes connectés','Fréquentation','Système']);shot('admin-comptes')
+        text=g.inner_text('#players');ok('comptes connectes','Ana' in text and 'Cy' in text and g.locator('#playerRows tbody tr:not(.more) td:nth-child(5)').first.inner_text()=='2' and '1 234' not in text and g.locator('#menu>*').all_inner_texts()==['Comptes connectés','Fréquentation','Système']);shot('admin-comptes')
         cells=lambda n:g.locator(f'#playerRows tbody tr:not(.more) td:nth-child({n})').all_inner_texts();head=lambda n:g.locator(f'#playerRows th:nth-child({n}) button')
         g.wait_for_function("()=>/^Nom 80000/.test(document.querySelector('#playerRows tbody td:nth-child(2)').innerText)");firms=cells(2)[0]
         ok('comptes connectes : corporation',firms.count('Nom 80000')==min(2,len(set(g.evaluate("players.all[0].accounts.flatMap(a=>a.characters.map(c=>c.cid%3))")))) and head(4).inner_text()=='Dernière connexion ↓')
@@ -382,7 +416,7 @@ try:
             first.tap();ok('smartphone : detail d’un client',t.is_visible('#phoneSheet') and 'Part des ventes' in t.inner_text('#phoneFacts') and t.locator('#phoneFacts dt').count()>2);t.tap('#phoneClose')
             t.locator('#phone .pair').first.locator('button').nth(1).tap();t.locator('#phone .pair').nth(1).locator('button').nth(2).tap();ok('smartphone : palmares par vendeur',t.locator('.phonePodium .who').count()>0 and all(x in ('Ana','Bo','Cy') for x in t.locator('.phonePodium .who').all_inner_texts()) and fits())
             t.tap('#goMore');t.wait_for_timeout(150);ok('smartphone : plus',all(x in t.inner_text('#phone') for x in ('Comptes EVE','Langue','Se déconnecter','Trésorerie')) and fits());snap('plus')
-            for name in ('Historique','Comptes EVE','Analyse','Carte','Bilan','Trésorerie','Centres de profit','Prévision','À propos'):
+            for name in ('Historique','Comptes EVE','Analyse','Carte','Bilan','Trésorerie','Centres de profit','Prévision','À propos','Nouveautés'):
                 t.tap('#goMore');t.locator('.phoneGo').filter(has_text=name).tap();t.wait_for_timeout(250);ok('smartphone : '+name,t.inner_text('#phoneTitle')==name and t.is_hidden('#phone') and t.is_visible('#phoneNav') and t.evaluate('document.documentElement.scrollWidth<=innerWidth'))
                 if width==390:snap(name.replace(' ','-'))
             t.tap('#goMore');t.locator('button',has_text='vue complète').tap();t.wait_for_timeout(150);ok('smartphone : vue complete',t.is_visible('#menu') and t.is_hidden('#phoneNav'));t.reload();t.wait_for_selector('#menu');t.wait_for_timeout(300);t.wait_for_function(idle,timeout=15000);ok('smartphone : choix garde',t.is_hidden('#phoneNav') and t.is_visible('#phoneBack'));t.tap('#phoneBack')

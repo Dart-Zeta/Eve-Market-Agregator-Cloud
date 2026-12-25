@@ -5,12 +5,12 @@ const agent={'User-Agent':'EMA-Cloud/1.0 ('+origin+')','X-Compatibility-Date':'2
 const routes=['wallet','orders','orders/history','wallet/transactions','wallet/journal','assets']
 export const taxes=new Set(['brokers_fee','transaction_tax','market_provider_tax','market_security_tax'])
 // These routes keep more than before: a character read by an older version is read again once.
-const format={orders:3,'orders/history':4,'wallet/transactions':2,'wallet/journal':3,assets:2}
+const format={orders:4,'orders/history':4,'wallet/transactions':2,'wallet/journal':3,assets:2}
 const knownOf=(c,route)=>{const k=c.esi?.[route];return format[route]&&k?.v!==format[route]?undefined:k}
 // CCP blocks the whole application, so every request of this instance waits.
 let pausedUntil=0
 // For the checks: forget the pause and the prices kept in memory.
-export const resetPause=()=>{pausedUntil=0;market={until:0,prices:null}}
+export const resetPause=()=>{pausedUntil=0;market={until:0,prices:null};histories.clear();offered.clear();historyPause=0;historyCalls=[]}
 export const due=c=>routes.some(r=>!(knownOf(c,r)?.expires>Date.now()))
 export const pauseOf=c=>Math.max(pausedUntil,c.esi?.pause||0)
 function limits(res){
@@ -88,7 +88,7 @@ export async function download(c,access){
  if(pausedUntil>Date.now())snap.pause=pausedUntil
  const personal=x=>!x.is_corporation&&!x.is_corp&&x.is_personal!==false
  const order=mode=>x=>({mode,ref:String(x.order_id),date:x.issued,buy:!!x.is_buy_order,type:x.type_id,location:x.location_id,total:x.volume_total,left:x.volume_remain,price:x.price,
-  ...(x.state?{state:x.state}:{}),...(x.duration!=null?{days:x.duration}:{}),...(x.escrow?{escrow:x.escrow}:{}),...(x.is_buy_order&&x.range&&x.range!=='station'?{range:String(x.range)}:{})})
+  ...(x.state?{state:x.state}:{}),...(x.duration!=null?{days:x.duration}:{}),...(x.region_id&&!x.state?{region:x.region_id}:{}),...(x.escrow?{escrow:x.escrow}:{}),...(x.is_buy_order&&x.range&&x.range!=='station'?{range:String(x.range)}:{})})
  if('wallet' in got)snap.balance=got.wallet
  if(got.orders)snap.open=got.orders.filter(personal).map(order('open'))
  if(got['orders/history'])snap.closed=got['orders/history'].filter(personal).map(order('closed'))
@@ -172,6 +172,59 @@ export async function averages(){
   market={prices,until:Math.min(Date.now()+86400000,Math.max(Date.parse(r.headers.get('expires')||'')||0,Date.now()+600000))}
  }catch{market.until=Date.now()+60000}
  return market.prices
+}
+// Liquidity of items on their market, from CCP's public data: only a region and an item type are sent.
+// Settings of the method, all in one place. half: part of the trades that serve sell orders, which CCP does not tell.
+export const liquid={days:30,half:.5}
+const plex=44992,plexRegion=19000001,histories=new Map(),offered=new Map()
+// CCP allows about 100 histories a minute per address. A refusal here must not stop the imports.
+let historyPause=0,historyCalls=[]
+const keep=(map,k,v)=>{if(map.size>3000)map.delete(map.keys().next().value);map.set(k,v);return v}
+// Items traded per day in a region. The best day counts as the second one, and a day without trade is not in CCP's list.
+async function volume(region,type){
+ const k=region+'/'+type,old=histories.get(k),now=Date.now()
+ if(old?.until>now)return old.value
+ historyCalls=historyCalls.filter(x=>x>now-60000)
+ if(historyPause>now||historyCalls.length>=60)return null
+ historyCalls.push(now)
+ const r=await fetch(base+'markets/'+region+'/history?type_id='+type,{headers:agent,signal:AbortSignal.timeout(6000)})
+ if([420,429,500].includes(r.status))historyPause=now+60000
+ if(r.status===420)limits(r)
+ if(r.status===404||r.status===400){await r.body?.cancel();return keep(histories,k,{value:0,until:now+3600000}).value}
+ if(!r.ok){await r.body?.cancel();return null}
+ const from=new Date(now-(liquid.days+1)*86400000).toISOString().slice(0,10),list=(await r.json()).filter(x=>x.date>from).map(x=>x.volume).sort((a,b)=>b-a)
+ if(list.length>1)list[0]=list[1]
+ return keep(histories,k,{value:list.reduce((v,x)=>v+x,0)/liquid.days,until:Math.min(now+86400000,Math.max(Date.parse(r.headers.get('expires')||'')||0,now+600000))}).value
+}
+// Public sell orders of an item in a region: [place, price, order].
+async function sellers(region,type){
+ const k=region+'/'+type,old=offered.get(k)
+ if(old?.until>Date.now())return old.value
+ const value=[]
+ for(let page=1,pages=1;page<=Math.min(pages,3);page++){
+  const r=await fetch(base+'markets/'+region+'/orders?order_type=sell&type_id='+type+'&page='+page,{headers:agent,signal:AbortSignal.timeout(6000)})
+  limits(r)
+  if(!r.ok){await r.body?.cancel();return null}
+  pages=Number(r.headers.get('x-pages')||1)
+  for(const x of await r.json())if(!x.is_buy_order)value.push([x.location_id,x.price,String(x.order_id)])
+ }
+ return keep(offered,k,{value,until:Date.now()+900000}).value
+}
+// list: [{type,place,region,price,own}], own being the player's orders. Answers [{type,place,pace,volume,rivals}]: items one more seller can hope to sell per day.
+// What could not be read in time is left out.
+export async function liquidity(list,ms=10000){
+ const end=Date.now()+ms,out=[],queue=[...list]
+ const work=async()=>{
+  for(let x;(x=queue.shift())&&Date.now()<end&&pausedUntil<=Date.now();)try{
+   const region=x.type===plex?plexRegion:x.region,traded=await volume(region,x.type);if(traded==null)continue
+   const orders=traded?await sellers(region,x.type):[];if(!orders)continue
+   // PLEX is sold on one market for the whole game.
+   const rivals=orders.filter(([place,price,ref])=>(x.type===plex||place===x.place)&&price<=x.price&&!x.own.includes(ref)).length
+   out.push({type:x.type,place:x.place,pace:Number((traded*liquid.half/(1+rivals)).toPrecision(4)),volume:Math.round(traded*10)/10,rivals})
+  }catch{}
+ }
+ await Promise.all([1,2,3,4].map(work))
+ return out
 }
 // Public name and corporation of clients: {id: [name, corporation, corporation name]}, null when CCP does not know the id.
 // An id left out was not read (pause, failure, lack of time): it is asked again at the next import.
