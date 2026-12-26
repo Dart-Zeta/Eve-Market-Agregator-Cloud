@@ -29,9 +29,9 @@ test('time zones: every day starts at midnight and follows the one before',()=>{
 })
 test('list of changes: same number as the server, latest first, translated',()=>{
  const releases=new Function('document',source('news.js')+';return releases')({addEventListener(){}})
- assert.equal(releases[0].id,release);assert(releases.every((r,n)=>r.list.length&&Date.parse(r.at)&&(!n||r.id<releases[n-1].id&&Date.parse(r.at)<Date.parse(releases[n-1].at))))
+ assert.equal(releases[0].id,release);assert(releases.every((r,n)=>[...(r.list||[]),...(r.look||[])].length&&Object.keys(r).every(k=>['id','at','list','look'].includes(k))&&Date.parse(r.at)&&(!n||r.id<releases[n-1].id&&Date.parse(r.at)<Date.parse(releases[n-1].at))))
  const keys=new Set(source('../web.tsv').split('\n').concat(source('../web-more.tsv').split('\n')).map(l=>l.split('|')[0]))
- for(const r of releases)for(const text of r.list)assert(keys.has(text),text)
+ for(const r of releases)for(const text of [...(r.list||[]),...(r.look||[]),'Fonctions','Interface et ergonomie'])assert(keys.has(text),text)
 })
 test('use of the functions: same names on the page and the server, every screen included',()=>{
  const {functions,functionScreens}=new Function(source('functions.js')+';return {functions,functionScreens}')(),names=Object.keys(functions)

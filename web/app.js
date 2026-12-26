@@ -35,6 +35,9 @@ const isBrief=name=>name==='summary',onBook=['summary','open','all','analysis','
 // Today's sales first on the summary, everything elsewhere: each keeps its own choice of side and period.
 const firstChoice=brief=>brief?{side:'sell',period:'day'}:{side:'',period:''}
 let otherChoice=firstChoice(false)
+// Until the player picks a period, the summary shows today when something was sold, the whole history otherwise.
+let ownPeriod=false
+const soldToday=people=>{const day=startOf('day');return (book.trades??=book.rows.filter(r=>r.mode==='trades')).some(r=>!r.buy&&people.has(r.character)&&Date.parse(r.date)>=day)}
 function readAddress(){
  const [name,sub]=location.hash.slice(1).split('/')
  const before=screen
@@ -69,7 +72,7 @@ const plain=x=>x.toLocaleLowerCase(lang).normalize('NFD').replace(/[\u0300-\u036
 function resetFilters(){
  for(const id of ['accounts','characters',...filters])$(id).value=''
  for(const [id,x] of Object.entries(firstChoice(isBrief(screen))))$(id).value=x
- otherChoice=firstChoice(!isBrief(screen))
+ otherChoice=firstChoice(!isBrief(screen));ownPeriod=false
  // The choices of blocks and hubs are display choices, not filters.
  for(const id in picked){if(!display.includes(id))picked[id]=null;closePanel(id)}
  page=assetPage=tradesPage=forecastPage=0;ranking.clear()
@@ -77,7 +80,8 @@ function resetFilters(){
 // A reset button is grey when the screen already shows its first choices.
 const shownFilters={summary:['side','period','find','category','itemType','place'],open:['side','period','find','category','itemType','place'],all:['side','period','state','find','category','itemType','place'],analysis:['side','period','category','meta','place'],ranking:['period','find','category','itemType','place'],stock:['assetFind','assetCategory','assetGroup','assetMeta','assetPlace'],map:['mapCategory','mapItem']}
 function renderResets(){
- const first=firstChoice(isBrief(screen)),changed=['accounts','characters',...(shownFilters[screen]||[])].some(id=>Object.hasOwn(picked,id)?picked[id]:$(id).value!==(first[id]||''))||screen==='ranking'&&!!ranking.chosen()
+ const first=firstChoice(isBrief(screen));if(isBrief(screen)&&profile&&book&&!soldToday(chosenPeople()))first.period=''
+ const changed=['accounts','characters',...(shownFilters[screen]||[])].some(id=>Object.hasOwn(picked,id)?picked[id]:$(id).value!==(first[id]||''))||screen==='ranking'&&!!ranking.chosen()
  for(const id of resets)$(id).disabled=!changed
  $('when').hidden=!isBrief(screen)&&screen!=='ranking';$('when').title=t('Période')+' · '+zone.label;$('periodZone').textContent=zone.label
  $('whenDay').setAttribute('aria-pressed',String($('period').value==='day'));$('whenAll').setAttribute('aria-pressed',String(!$('period').value))
@@ -87,7 +91,7 @@ function switchScreen(){
  const manage=screen==='accounts'
  document.body.classList.toggle('manage',manage)
  document.body.classList.toggle('connected',!!profile||loading||failed)
- $('book').hidden=!book||!onBook.includes(screen);$('summary').hidden=!isBrief(screen);$('ordersPart').hidden=!['open','all'].includes(screen);$('ranking').hidden=screen!=='ranking';$('side').parentNode.hidden=screen==='ranking';$('analysis').hidden=$('metaField').hidden=screen!=='analysis';$('counters').hidden=$('itemTypeField').hidden=$('findField').hidden=screen==='analysis';$('assets').hidden=$('blocksField').hidden=!book||screen!=='stock';$('mapView').hidden=!book||screen!=='map'
+ $('book').hidden=!book||!onBook.includes(screen);$('summary').hidden=!isBrief(screen);$('ordersPart').hidden=!['open','all'].includes(screen);$('ranking').hidden=screen!=='ranking';$('side').parentNode.hidden=screen==='ranking';$('analysis').hidden=$('metaField').hidden=screen!=='analysis';$('totals').hidden=screen==='ranking';$('counters').hidden=['analysis','ranking'].includes(screen);$('itemTypeField').hidden=$('findField').hidden=screen==='analysis';$('assets').hidden=$('blocksField').hidden=!book||screen!=='stock';$('mapView').hidden=!book||screen!=='map'
  $('finance').hidden=!book||!onFinance.includes(screen);$('financeZone').hidden=zone===eveTime;for(const id of ['balanceMonth','cashStep','centreBy','horizon'])if($('finance').hidden)$(id).hidden=true
  for(const el of document.querySelectorAll('.mapField'))el.hidden=$('mapView').hidden
  $('management').hidden=!manage;$('aboutScreen').hidden=screen!=='about';$('newsScreen').hidden=screen!=='news';for(const id of ['accounts','characters'])$(id).hidden=['about','news'].includes(screen)
@@ -452,6 +456,7 @@ function copyButton(name){
  return b
 }
 function renderBook(){
+ if(isBrief(screen)&&profile&&book&&!ownPeriod)$('period').value=soldToday(chosenPeople())?'day':''
  renderResets()
  if(!profile||['accounts','about','news'].includes(screen)||!book)return
  if(phone.shortScreen()){phone.render();return}
@@ -496,13 +501,13 @@ function renderBook(){
  }
  const orders=book.orders??=ordersOf(book.rows),trades=select(book.trades??=book.rows.filter(r=>r.mode==='trades'),'trades',brief||screen==='ranking'?'':side)
  const source=every?orders:orders.filter(r=>r.state==='open')
- const late=renderTotals(trades,people,start)
+ const late=screen==='ranking'?0:renderTotals(trades,people,start)
  const warnings=warningsOf(people)
  $('orderWarning').hidden=!warnings.length;$('orderWarning').textContent=warnings.join(' · ')
  if(brief){$('stateFilter').hidden=true;renderSummary(trades.filter(r=>!side||r.buy===(side==='buy')),book.trades.filter(r=>people.has(r.character)).length,people,trades);return}
  if(screen==='ranking'){
   $('stateFilter').hidden=true
-  const own=book.trades.filter(r=>people.has(r.character)),sales=trades.filter(r=>!r.buy);renderCounters(sales,own.length,true,trades,people);ranking.show(sales,own.some(r=>!r.buy))
+  ranking.show(trades.filter(r=>!r.buy),book.trades.some(r=>people.has(r.character)&&!r.buy))
   return
  }
  if(charts){
@@ -606,6 +611,7 @@ function renderSummary(rows,all,people,both){
   const firm=who&&who.corporation!==who.name?who.corporation:'',buyer=cell(who?who.name:t('Non déterminé'),firm,'client');if(firm)buyer.title=who.name+'\n'+firm
   cell(amount(r.value),t(r.buy?'Achat':'Vente'),'num '+(r.buy?'buy':'sell')).title=exact(r.value)+'\n'+t('Prix unitaire')+' : '+exact(r.price)
  }
+ $('tradesWhole').hidden=ownPeriod||!rows.length||$('period').value==='day'
  const box=$('tradesEmpty');box.hidden=rows.length>0;box.replaceChildren()
  if(rows.length)return
  const none=['category','itemType','place'].find(id=>lists[id].length&&!lists[id].some(i=>i.on))
@@ -613,7 +619,7 @@ function renderSummary(rows,all,people,both){
  node(box,'p',t(none?words[none][2]:!all?'Aucune exécution enregistrée':quiet&&period==='day'?{sell:'Aucune vente aujourd’hui',buy:'Aucun achat aujourd’hui'}[side]||'Aucune exécution aujourd’hui':'Aucun résultat avec ces filtres'))
  if(!all)return
  // Nothing sold yet is ordinary at the start of a day: offer a wider view, not a reset.
- const change=(name,id,value)=>node(box,'button',t(name),()=>{$(id).value=value;tradesPage=0;renderBook()})
+ const change=(name,id,value)=>node(box,'button',t(name),()=>{$(id).value=value;if(id==='period')ownPeriod=true;tradesPage=0;renderBook()})
  if(quiet){
   if(side&&both.length)change('Achats et ventes','side','')
   if(period==='day')change('Semaine en cours','period','week')
@@ -801,12 +807,12 @@ $('next').onclick=()=>{page++;renderBook()}
 function resetAll(){resetFilters();draw()}
 const resets=['reset','tradesReset','assetReset','analysisReset','rankingReset','mapReset']
 for(const id of resets)$(id).onclick=resetAll
-for(const [id,period] of [['whenDay','day'],['whenAll','']])$(id).onclick=()=>{$('period').value=period;tradesPage=0;renderBook()}
+for(const [id,period] of [['whenDay','day'],['whenAll','']])$(id).onclick=()=>{$('period').value=period;if(isBrief(screen))ownPeriod=true;tradesPage=0;renderBook()}
 $('tradesPrev').onclick=()=>{tradesPage--;renderBook()}
 $('tradesNext').onclick=()=>{tradesPage++;renderBook()}
 let typing
 for(const key of filters)$(key).addEventListener(['find','assetFind'].includes(key)?'input':'change',()=>{
- clearTimeout(typing)
+ clearTimeout(typing);if(key==='period'&&isBrief(screen))ownPeriod=true
  typing=setTimeout(()=>{page=tradesPage=assetPage=0;ranking.first();renderBook()},['find','assetFind'].includes(key)?180:0)
 })
 // One dialog for questions, names and notices. Resolves to null when cancelled.

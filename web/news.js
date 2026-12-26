@@ -1,6 +1,13 @@
 // What changed for the players, latest release first. Simple words, nothing about the administration.
 // Add an entry at each release, with the same number as "release" in lib/config.js, and its texts in every language.
+// "list" holds what EMA can do, "look" what only changes the interface and its ease of use.
 const releases=[
+ {id:20,at:'2026-12-26T17:50:00Z',look:[
+  'Le choix de la langue revient à droite de l’écran, à côté du fuseau horaire.',
+  'Sans vente aujourd’hui, la Synthèse affiche directement tout l’historique.',
+  'La Trésorerie s’ouvre par semaine.',
+  'Le Palmarès est plus simple : les totaux sont retirés, les filtres restent.',
+  'Les nouveautés distinguent les fonctions de l’interface.']},
  {id:19,at:'2026-12-26T10:00:00Z',list:[
   'La prévision propose deux méthodes séparées : vos ventes ou le marché. Un interrupteur permet de choisir.',
   'EMA compte les fonctions utilisées, sans aucun nom, pour savoir lesquelles améliorer. Le détail est dans « Confidentialité ».']},
@@ -9,11 +16,11 @@ const releases=[
   'La prévision s’aide des volumes du marché pour les objets que vous avez peu ou pas vendus.',
   'Se connecter ne lance plus d’import. Cliquez sur « Import des données » quand vous voulez mettre à jour.',
   'La page « Nouveautés » du menu liste les évolutions d’EMA.']},
- {id:17,at:'2026-12-24T10:49:00Z',list:[
+ {id:17,at:'2026-12-24T10:49:00Z',look:[
   'Le Palmarès met vos trois premiers clients et objets sur un podium.',
   'Les ventes et les achats sont mieux nommés en anglais, en allemand et en chinois.']},
  {id:16,at:'2026-12-24T10:10:00Z',list:['Nouvel écran Palmarès : vos meilleurs clients et vos objets les plus vendus.']},
- {id:15,at:'2026-12-24T09:34:00Z',list:[
+ {id:15,at:'2026-12-24T09:34:00Z',look:[
   'Les ordres en cours affichent d’abord ceux qui viennent d’être exécutés.',
   'La Trésorerie réunit le solde, les encaissements et les dépenses sur un seul graphique.']}
 ]
@@ -21,13 +28,18 @@ const news=(()=>{
  const first=18,most=8
  // Without a release read yet, the list starts at the previous sign-in. The release that brought this list is new for everyone.
  const unread=()=>!profile||demo?[]:releases.filter(r=>profile.news!=null?r.id>profile.news:r.id>=first||Date.parse(r.at)>(profile.since||0))
+ const kinds=[['list','Fonctions'],['look','Interface et ergonomie']]
  function draw(box,list,limit=Infinity){
-  box.replaceChildren();let day='',ul
-  for(const r of list)for(const text of r.list){
-   if(limit--<=0)return
-   const now=zone.date(r.at,{year:'numeric',month:'long',day:'numeric'})
-   if(now!==day){node(box,'h3',day=now);ul=node(box,'ul','')}
-   node(ul,'li',t(text))
+  box.replaceChildren();const days=new Map()
+  for(const r of list)for(const [kind] of kinds)for(const text of r[kind]||[]){
+   if(limit--<=0)break
+   const day=zone.date(r.at,{year:'numeric',month:'long',day:'numeric'})
+   if(!days.has(day))days.set(day,{list:[],look:[]})
+   days.get(day)[kind].push(text)
+  }
+  for(const [day,found] of days){
+   node(box,'h3',day)
+   for(const [kind,name] of kinds)if(found[kind].length){node(box,'h4',t(name));const ul=node(box,'ul','');for(const text of found[kind])node(ul,'li',t(text))}
   }
  }
  // A failure only shows the window again at the next visit.

@@ -253,7 +253,7 @@ Ce lot remplace, dans le lot 6, la case « Gain net » de l’Analyse quand les 
 
 ### Lot 16 du 24 décembre 2026
 - Aucune nouvelle autorisation EVE. Une colonne ajoutée : `ema_usage.signins`.
-- Palmarès (`web/ranking.js`, `#ranking`), dernier écran du groupe Ordres : ventes du joueur seulement, sur ses transactions. À gauche, ses clients, par nom ou par corporation ; à droite, ses objets vendus en ISK, par objet, catégorie ou vendeur (son personnage qui a vendu). Bandeau, compteurs et filtres de la Synthèse, sans le sens ; tout l’historique par défaut.
+- Palmarès (`web/ranking.js`, `#ranking`), dernier écran du groupe Ordres : ventes du joueur seulement, sur ses transactions. À gauche, ses clients, par nom ou par corporation ; à droite, ses objets vendus en ISK, par objet, catégorie ou vendeur (son personnage qui a vendu). Filtres de la Synthèse, sans le sens ; tout l’historique par défaut. Bandeau et compteurs retirés au lot 20.
 - Une ligne choisie filtre l’autre bloc ; un second clic, la croix ou « Réinitialiser les filtres » annule. Les pourcentages d’un bloc filtré portent sur ses seules ventes.
 - Un client est reconnu par son numéro CCP, jamais par son nom. Sa corporation est celle de l’import de chaque vente : un client qui en a changé compte une fois par nom, et dans chacune par corporation. Ligne « Client inconnu » hors classement, toujours visible, comprise dans le total.
 - Vue smartphone : écran ouvert depuis Plus, un bloc à la fois, détail au toucher, sur tout l’historique.
@@ -288,6 +288,14 @@ Ce lot remplace, dans le lot 6, la case « Gain net » de l’Analyse quand les 
 - Joueurs différents : le profil chiffré garde le jour de la dernière utilisation de chaque fonction (`used`), jamais montré. Les profils qui contiennent un personnage administrateur sont comptés dans une colonne à part.
 - **Nouvel écran ou nouvelle action** : l’ajouter dans `web/functions.js`, `web/uses.js` et `functions` de `web/lib/config.js`. Un test vérifie que les trois listes sont identiques.
 - Confidentialité : le texte décrit ce comptage.
+
+### Lot 20 du 26 décembre 2026
+- Affichage seulement : aucune donnée, aucun calcul ni aucune autorisation EVE ne change.
+- Barre du haut : langue puis fuseau horaire, regroupés à droite. Sans connexion, la langue seule.
+- Nouveautés : sous chaque date, deux groupes, « Fonctions » (`list` dans `web/news.js`) et « Interface et ergonomie » (`look`). Un groupe vide n’est pas affiché. **À chaque lot**, placer chaque phrase dans le bon groupe.
+- Synthèse : la période est automatique tant que le joueur n’en choisit pas une. « Aujourd’hui » s’il y a au moins une vente du jour pour les comptes et personnages choisis, sinon « Tout l’historique », avec une phrase qui le dit. Un achat ne compte pas. Un choix du joueur reste jusqu’au rechargement ou à « Réinitialiser les filtres ». Même règle pour « Dernières exécutions » sur smartphone, où le gain net reste celui du jour.
+- Trésorerie : « Par semaine » par défaut, donc les 12 dernières semaines. Le choix n’est pas enregistré.
+- Palmarès : plus de bandeau de montants ni de compteurs, les filtres restent. La vue simplifiée garde sa ligne « Total des ventes ».
 
 ### Limites
 Les transactions que CCP ne fournit plus restent sans client. Le gain net est un flux de trésorerie : un stock acheté et non vendu compte comme une dépense. Le réglage de l’import automatique ne figure pas dans la sauvegarde : une restauration revient à un import quotidien. Les connexions sont comptées à partir de la mise en ligne de ce menu : les précédentes n’étaient pas enregistrées. Une réinitialisation ne modifie ni les sauvegardes déjà téléchargées ni les anciennes copies Blob. La limitation des requêtes est propre à chaque instance du serveur. Les structures de joueurs gardent leur numéro : leur nom exige un droit CCP supplémentaire. Le journal CCP couvre 30 jours. Après passage à PostgreSQL, un retour à Blob perdrait les nouveautés. Les anciennes copies Blob sont conservées jusqu’à la suppression du compte ou une décision de Patrick. Les traductions n’ont pas été relues par des natifs.

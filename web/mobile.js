@@ -3,7 +3,7 @@
 const phone=(()=>{
  const device=matchMedia('(pointer:coarse)').matches&&Math.min(screen.width,screen.height)<=600
  const simple=['summary','open','stock','ranking','more'],step=20
- let wanted=true,allDays=false,side='sell',shown=10,block='who'
+ let wanted=true,allDays=null,side='sell',shown=10,block='who'
  try{wanted=localStorage.emaView!=='full'}catch{}
  const on=()=>device&&wanted&&!!profile,plainName=type=>book.types[type]?.[0]||'#'+type
  const short=v=>Math.abs(v)<1e4?amount(v).replace('-','−'):analysis.tools.short(v),hubName=x=>hubs.find(([id])=>id===x)?.[1]||placeName(x)
@@ -66,15 +66,18 @@ const phone=(()=>{
   figures(card,[['Ventes',sell,'sell'],['Achats',buy,'buy'],['Frais et taxes',fees,'fee']])
   if(worth.ready)figures(card,[['Portefeuille',worth.cash,''],['Stock',worth.stock,'']])
   node(box,'h3',t('Dernières exécutions'))
-  pair(box,[[false,t('Aujourd’hui')],[true,t('Tout l’historique')]],allDays,x=>{allDays=x})
-  const list=(allDays?own:today).slice().sort((a,b)=>Date.parse(b.date)-Date.parse(a.date)),date=x=>zone.date(x,{day:'2-digit',month:'2-digit'})
+  // Same rule as the full view: without a sale today, the whole history until the player picks.
+  const whole=allDays??!today.some(r=>!r.buy)
+  pair(box,[[false,t('Aujourd’hui')],[true,t('Tout l’historique')]],whole,x=>{allDays=x})
+  if(allDays==null&&whole&&own.length)node(box,'p',t('Aucune vente aujourd’hui : tout l’historique est affiché.')).className='phoneTotal'
+  const list=(whole?own:today).slice().sort((a,b)=>Date.parse(b.date)-Date.parse(a.date)),date=x=>zone.date(x,{day:'2-digit',month:'2-digit'})
   many(box,list,(lines,r)=>{
    const at=new Date(r.date),name=plainName(r.type),way=t(r.buy?'Achat':'Vente'),person=people.get(r.character)
-   line(lines,name,way+' × '+count(r.total)+' · '+hubName(r.location)+' · '+person.name,amount(value(r)),(allDays?date(at)+' ':'')+zone.time(at),r.buy?'buy':'sell',()=>{
+   line(lines,name,way+' × '+count(r.total)+' · '+hubName(r.location)+' · '+person.name,amount(value(r)),(whole?date(at)+' ':'')+zone.time(at),r.buy?'buy':'sell',()=>{
     const who=clientsOf(r).people[0]
     detail(name,way,r.buy?'buy':'sell',[[t('Date d’exécution'),moment(at)],[t('Quantité'),count(r.total)],[t('Prix unitaire'),exact(r.price)+' ISK'],[t('Total'),amount(value(r))+' ISK'],[t('Lieu'),placeName(r.location)],[t('Personnage'),person.name+' · '+person.account],[t('Client'),who?who.name+(who.corporation&&who.corporation!==who.name?' · '+who.corporation:''):t('Non déterminé')]])
    })
-  },allDays?'Aucune exécution enregistrée':'Aucune exécution aujourd’hui')
+  },whole?'Aucune exécution enregistrée':'Aucune exécution aujourd’hui')
   warn(box,people)
  }
  const found=name=>{const words=plain($('phoneFind').value).split(/\s+/).filter(Boolean),x=plain(name);return words.every(w=>x.includes(w))}
@@ -182,5 +185,5 @@ const phone=(()=>{
  })
  return {on,frame,render,shortScreen:()=>on()&&simple.includes(screen),
   entered(){shown=10;$('phoneFind').value='';if($('phoneSheet').open)$('phoneSheet').close();if(on())scrollTo(0,0)},
-  clear(){block='who';allDays=false;side='sell';shown=10;$('phoneFind').value='';$('phoneBody').replaceChildren();$('phoneWho').replaceChildren();$('phoneFacts').replaceChildren();$('phoneName').replaceChildren();$('phoneCopy').replaceChildren();if($('phoneSheet').open)$('phoneSheet').close()}}
+  clear(){block='who';allDays=null;side='sell';shown=10;$('phoneFind').value='';$('phoneBody').replaceChildren();$('phoneWho').replaceChildren();$('phoneFacts').replaceChildren();$('phoneName').replaceChildren();$('phoneCopy').replaceChildren();if($('phoneSheet').open)$('phoneSheet').close()}}
 })()
