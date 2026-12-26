@@ -7,7 +7,7 @@ import {resetPause,stock,whois} from '../web/lib/esi.js'
 import {readJournal,valuation,joinDay,dayOf,offers} from '../web/lib/ledger.js'
 import {carry,link,number} from '../web/lib/clients.js'
 import {allow,limits} from '../web/lib/limit.js'
-import {seal,open,openWith,hash} from '../web/lib/util.js'
+import {seal,open,openWith,hash,wait} from '../web/lib/util.js'
 import {keys,keyState,release} from '../web/lib/config.js'
 const {dispatch,daily,syncCharacter}=await import('../web/lib/app.js')
 const {store}=await import('../web/lib/store.js')
@@ -50,6 +50,12 @@ test('sign-in: PKCE, state, profile persistence, no token sent to the page',asyn
  await dispatch('logout',{},r.token)
  await assert.rejects(dispatch('profile',{},r.token))
  assert.equal((await login()).lang,'de')
+})
+test('forecast choice: old and new forms',async()=>{
+ fresh();const {token}=await login(),keep=async p=>(await dispatch('prefs',{rows:10,blocks:null,...p},token)).prefs?.forecast||(await dispatch('profile',{},token)).prefs?.forecast||'own'
+ assert.equal(await keep({forecast:'combined'}),'combined');assert.equal((await dispatch('profile',{},token)).prefs.forecast,'combined')
+ assert.equal(await keep({market:false}),'combined');assert.equal(await keep({market:true}),'market');assert.equal(await keep({market:false}),'own')
+ await assert.rejects(dispatch('prefs',{rows:10,blocks:null,forecast:'x'},token),{status:400})
 })
 test('sign-in: invalid CCP tokens are refused',async()=>{
  fresh()
@@ -934,5 +940,49 @@ if(!isPg){
   const plain=r=>Object.fromEntries(Object.entries(r).sort())
   assert.deepEqual(sort(page.rows.map(plain)),sort(db.rows.map(plain)))
   assert.deepEqual(sort(extra.fees.map(plain)),sort(more.fees.map(plain)));assert.deepEqual(sort(extra.stock),sort(more.stock))
+ })
+ test('feedback: visible to all, written, answered and deleted by the right people only',async()=>{
+  fresh()
+  const adm=await login(),player=await login('b'),other=await login('c'),say=(who,p)=>dispatch('feedback-write',p,who.token),read=async who=>(await dispatch('feedback',{},who.token))
+  for(const a of ['feedback','feedback-news','feedback-write','feedback-delete','feedback-name'])await assert.rejects(dispatch(a,{},''),{status:403},a)
+  assert.equal(adm.admin,true);assert(!player.admin);assert.equal(player.feedback,true)
+  const topic={kind:'idea',title:'<b>Titre</b>',text:'Bonjour\r\n<script>alert(1)</script>\u202e'}
+  // A pseudonym is needed first; names of the site are refused, whatever the case, the accents and the signs.
+  await assert.rejects(say(player,topic),{reason:'pen_refused'})
+  for(const name of ['Admin','ADMINISTRATEUR','Âdmin 2','A.d.m.i.n','EMA','E M A','CCP Bob','Dart Ofrez','ab','x'.repeat(21),'a<b>c'])await assert.rejects(dispatch('feedback-name',{name},player.token),x=>x.reason==='pen_refused'||x.status===400,name)
+  await dispatch('feedback-name',{name:'Vieux Loup'},player.token)
+  for(const name of ['Vieux Loup','vieux-loup','VIEUX  LOUP'])await assert.rejects(dispatch('feedback-name',{name},other.token),{reason:'pen_taken'},name)
+  await dispatch('feedback-name',{name:'Vieux loup'},player.token)
+  await say(player,topic)
+  for(const p of [{...topic,kind:'x'},{...topic,title:'ab'},{...topic,title:'x'.repeat(101)},{...topic,text:'x'.repeat(2001)},{...topic,text:' '},{...topic,text:5}])await assert.rejects(say(player,p),{status:400})
+  let list=await read(other),x=list.topics.find(t=>t.name==='Vieux loup')
+  assert.deepEqual([x.title,x.text,x.mine,x.admin],['<b>Titre</b>','Bonjour\n<script>alert(1)</script>',false,false])
+  assert(!JSON.stringify(list).includes('"'+player.accounts[0].characters[0].name+'"'));assert(!/"k"|uid/.test(JSON.stringify(list)))
+  assert.equal((await dispatch('feedback-news',{},adm.token)).unread>0,true);assert.equal((await dispatch('feedback-news',{},player.token)).unread,0)
+  // Another player can neither answer nor delete, nor pass for the administrator.
+  await dispatch('feedback-name',{name:'Autre'},other.token)
+  await assert.rejects(say(other,{topic:x.id,text:'Bonjour'}),{status:400})
+  await assert.rejects(dispatch('feedback-delete',{id:x.id,answer:false},other.token),{reason:'feedback_gone'})
+  await say(player,{topic:x.id,text:'Précision',admin:true});await say(adm,{topic:x.id,text:'Réponse'})
+  x=(await read(player)).topics.find(t=>t.id===x.id)
+  assert.deepEqual(x.posts.map(o=>[o.text,o.admin,o.name,o.mine]),[['Précision',false,'Vieux loup',true],['Réponse',true,null,false]])
+  await assert.rejects(dispatch('feedback-delete',{id:x.posts[1].id,answer:true},player.token),{reason:'feedback_gone'})
+  // Read once, then nothing new until the next answer.
+  assert.equal((await dispatch('feedback-news',{},player.token)).unread,0)
+  await wait(5);await say(adm,{topic:x.id,text:'Encore'});assert.equal((await dispatch('feedback-news',{},player.token)).unread,1)
+  // Five messages a day for a player, none counted for the administrator.
+  for(let n=0;n<3;n++)await say(player,{topic:x.id,text:'Suite '+n})
+  await assert.rejects(say(player,{topic:x.id,text:'De trop'}),{reason:'feedback_limit'})
+  // Nothing readable in the database, everything in the backup and after a key replacement.
+  const items=[];let cursor=null
+  do{const part=await dispatch('admin-backup',{cursor},adm.token);items.push(...part.items);cursor=part.next}while(cursor)
+  const saved=items.filter(i=>i[0].startsWith('feedback/')).map(([p,v])=>open(p,v));assert(saved.some(r=>r.value.title==='<b>Titre</b>'));assert(saved.some(r=>r.value.text==='Réponse'));assert(!JSON.stringify(items).includes('Titre'))
+  await store.reseal();assert.equal((await read(adm)).topics.find(t=>t.id===x.id).posts.length,6)
+  await dispatch('feedback-delete',{id:x.posts[0].id,answer:true},adm.token);assert.equal((await read(adm)).topics.find(t=>t.id===x.id).posts.length,5)
+  await say(other,{kind:'question',title:'Une question',text:'Comment ?'});const q=(await read(other)).topics.find(t=>t.mine)
+  await dispatch('feedback-delete',{id:q.id,answer:false},other.token);await assert.rejects(say(adm,{topic:q.id,text:'Trop tard'}),{reason:'feedback_gone'})
+  // The messages leave with the profile.
+  await dispatch('delete',{confirm:true},player.token);assert(!(await read(adm)).topics.some(t=>t.id===x.id))
+  assert.equal((await dispatch('feedback-name',{name:'Vieux Loup'},other.token)).name,'Vieux Loup')
  })
 }

@@ -16,7 +16,7 @@ const zoneKnown=x=>{if(typeof x!=='string'||!/^[A-Za-z0-9_+/-]{1,64}$/.test(x))r
 const same=(a,b)=>a.cid===b.cid&&a.owner===b.owner
 function profile(d,current){
  // news: last release read. since: without one, the previous sign-in, where the list of changes starts.
- return {lang:d.tongue||d.lang,prefs:d.prefs||{},news:d.news??null,since:d.news==null?d.since??d.seen??0:null,admin:admins.has(chars(d).find(c=>c.id===current)?.cid),accounts:d.accounts.map(a=>({id:a.id,label:a.label,characters:a.characters.map(({id,cid,name,balance,counts,synced,failures,status,esi,looks,off,areas,known})=>({id,cid,name,balance,counts,synced,failures,status,off:!!off,known:known||[],areas:Object.entries(areas||{}).map(([place,[region,system]])=>[Number(place),region,system]),fresh:looks?.[0]||0,stocked:esi?.assets?.v?esi.assets.at:null,ordered:esi?.orders?.expires?[esi.orders.at,esi.orders.expires]:null,current:id===current}))}))}
+ return {lang:d.tongue||d.lang,feedback:!!store.feedback,prefs:d.prefs||{},news:d.news??null,since:d.news==null?d.since??d.seen??0:null,admin:admins.has(chars(d).find(c=>c.id===current)?.cid),accounts:d.accounts.map(a=>({id:a.id,label:a.label,characters:a.characters.map(({id,cid,name,balance,counts,synced,failures,status,esi,looks,off,areas,known})=>({id,cid,name,balance,counts,synced,failures,status,off:!!off,known:known||[],areas:Object.entries(areas||{}).map(([place,[region,system]])=>[Number(place),region,system]),fresh:looks?.[0]||0,stocked:esi?.assets?.v?esi.assets.at:null,ordered:esi?.orders?.expires?[esi.orders.at,esi.orders.expires]:null,current:id===current}))}))}
 }
 // Add the character to the profile. Pure, so it can run again after a conflict.
 function attach(d,info){
@@ -158,10 +158,10 @@ export async function dispatch(action,p,token){
  if(action==='logout-all'){await store.update(uid,x=>{x.sessions={}});return {end:true}}
  if(action==='language')return profile((await store.update(uid,x=>{guard(x);speak(x,language(p.lang))})).d,current)
  if(action==='prefs'){
-  // Display choices of the player: time zone, method of the forecast (market or own sales), blocks of the Stock screen (EVE categories, -1 for the total), rows per page and main hubs of the profit centres.
-  requireOk((p.zone==null||zoneKnown(p.zone))&&(p.market==null||typeof p.market==='boolean'))
+  // Display choices of the player: time zone, method of the forecast (own sales, market or combined; market alone was a yes or no before batch 21), blocks of the Stock screen (EVE categories, -1 for the total), rows per page and main hubs of the profit centres.
+  requireOk((p.zone==null||zoneKnown(p.zone))&&(p.market==null||typeof p.market==='boolean')&&(p.forecast==null||['own','market','combined'].includes(p.forecast)))
   requireOk([10,50,100].includes(p.rows)&&(p.hubs==null||Array.isArray(p.hubs)&&p.hubs.length<=100&&p.hubs.every(x=>Number.isSafeInteger(x)&&x>0))&&(p.blocks===null||Array.isArray(p.blocks)&&p.blocks.length<=100&&p.blocks.every(x=>Number.isSafeInteger(x)&&x>=-1&&x<1000000)))
-  const {d:saved}=await store.update(uid,x=>{guard(x);const hubs=p.hubs===undefined?x.prefs?.hubs:p.hubs,zone=p.zone===undefined?x.prefs?.zone:p.zone,byMarket=p.market===undefined?x.prefs?.market:p.market;x.prefs={blocks:p.blocks&&[...new Set(p.blocks)],rows:p.rows,...hubs&&{hubs:[...new Set(hubs)]},...zone&&{zone},...byMarket&&{market:true}}})
+  const {d:saved}=await store.update(uid,x=>{guard(x);const hubs=p.hubs===undefined?x.prefs?.hubs:p.hubs,zone=p.zone===undefined?x.prefs?.zone:p.zone,was=x.prefs?.forecast||(x.prefs?.market?'market':'own'),way=p.forecast??(p.market?'market':p.market===false&&was==='market'?'own':was);x.prefs={blocks:p.blocks&&[...new Set(p.blocks)],rows:p.rows,...hubs&&{hubs:[...new Set(hubs)]},...zone&&{zone},...way!=='own'&&{forecast:way},...way==='market'&&{market:true}}})
   return {prefs:saved.prefs}
  }
  if(action==='rename'){
@@ -204,6 +204,21 @@ export async function dispatch(action,p,token){
   requireOk(Array.isArray(p.items)&&p.items.length>0&&p.items.length<=2*functions.length&&p.items.every(x=>Array.isArray(x)&&x.length===3&&functions.includes(x[0])&&typeof x[1]==='boolean'&&Number.isSafeInteger(x[2])&&x[2]>0&&x[2]<=1000))
   await store.use?.(uid,p.items,guard)
   return {}
+ }
+ if(action.startsWith('feedback')){
+  // Read by every signed-in player. "heard": last time this profile opened the list.
+  requireOk(store.feedback)
+  const master=admins.has(chars(d).find(c=>c.id===current)?.cid)
+  if(action==='feedback-news')return {unread:await store.feedback.news(uid,master,d.heard)}
+  if(action==='feedback'){
+   const from=p.from??0;requireOk(Number.isSafeInteger(from)&&from>=0)
+   const {read,...list}=await store.feedback.list(uid,from)
+   if(!from)await store.update(uid,x=>{guard(x);x.heard=read})
+   return list
+  }
+  if(action==='feedback-write'){await store.feedback.write(uid,master,p);return {}}
+  if(action==='feedback-delete'){await store.feedback.remove(uid,master,p);return {}}
+  if(action==='feedback-name'){requireOk(!master&&p.name!=null);return {name:await store.feedback.rename(uid,p.name)}}
  }
  if(action==='extras')return store.extras(uid,d,p.from??null,feePage)
  if(action==='ledger')return store.ledger(uid,d,p.from??null,feePage)

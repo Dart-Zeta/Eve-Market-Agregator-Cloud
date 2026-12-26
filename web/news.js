@@ -2,6 +2,11 @@
 // Add an entry at each release, with the same number as "release" in lib/config.js, and its texts in every language.
 // "list" holds what EMA can do, "look" what only changes the interface and its ease of use.
 const releases=[
+ {id:21,at:'2026-12-26T21:30:00Z',list:[
+  'La prévision propose une troisième méthode, « Combinée », qui tient compte de l’âge de vos ordres et des objets jamais vendus.',
+  'Sa fourchette est calculée par tirages au sort : 9 chances sur 10 de faire au moins aussi bien que le montant prudent.',
+  'Le bouton « Conseil » de la Prévision indique la méthode qui vous convient et ce que montrent vos ventes.',
+  'Le menu « Feedback » permet d’écrire une idée, un problème ou une question. L’administrateur y répond.']},
  {id:20,at:'2026-12-26T17:50:00Z',look:[
   'Le choix de la langue revient à droite de l’écran, à côté du fuseau horaire.',
   'Sans vente aujourd’hui, la Synthèse affiche directement tout l’historique.',

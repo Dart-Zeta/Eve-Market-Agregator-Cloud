@@ -5,7 +5,7 @@ const uses=(()=>{
   ['change','#side,#state','filter'],['click','#category,#meta,#itemType,#place','filter'],['change','#find,#assetFind,#phoneFind','find'],['click','#columns button','sort'],
   ['change','#step,#split','split'],['click','#figuresShow','split'],['click','#whoBy button,#whatBy button,#whoLines button,#whatLines button,.phonePodium button','rankpick'],
   ['click','#blocks,#assetBlocks button,#assetCategory,#assetGroup,#assetMeta,#assetPlace','stockfilter'],['click','#mapCategory,#mapItem','mapfilter'],['click','#showFees','fees'],['click','.copy','copy'],
-  ['change','#balanceMonth,#cashStep,#centreBy,#horizon','finance'],['click','#hubMain,#hubAll,#hubs','hubs'],['click','#forecastMarket','market'],['click','#forecastHow','how'],['click','#newsOk,#newsAll','newsbox'],
+  ['change','#balanceMonth,#cashStep,#centreBy,#horizon','finance'],['click','#hubMain,#hubAll,#hubs','hubs'],['click','#forecastWays [data-way=market]','market'],['click','#forecastWays [data-way=combined]','combined'],['click','#forecastAdvice','advice'],['click','#forecastHow','how'],['click','#newsOk,#newsAll','newsbox'],['submit','#feedbackForm','post'],['click','#feedbackList .send','post'],
   ['change','#lang,[data-use=lang]','lang'],['change','#zone,[data-use=zone]','zone'],['click','#add','add'],['click','#people .switch','switch'],['click','#export','export'],['change','#restoreFile','restore']]
  let counts=new Map(),timer=0
  function add(name){
@@ -18,7 +18,7 @@ const uses=(()=>{
   const items=[...counts].map(([k,n])=>[k.split('|')[0],k.endsWith('|phone'),Math.min(n,1000)]);counts.clear()
   try{await fetch('/api/ema?action=used',{method:'POST',keepalive:true,headers:{'Content-Type':'application/json'},body:JSON.stringify({items})})}catch{}
  }
- for(const type of ['click','change'])document.addEventListener(type,e=>{for(const [on,where,name] of actions)if(on===type&&e.target.closest?.(where))return add(name)},true)
+ for(const type of 'click change submit'.split(' '))document.addEventListener(type,e=>{for(const [on,where,name] of actions)if(on===type&&e.target.closest?.(where))return add(name)},true)
  document.addEventListener('visibilitychange',()=>{if(document.hidden)flush()})
  return {add,flush,
   // A screen counts once each time it opens. A reload does not open it again.

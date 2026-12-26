@@ -33,6 +33,7 @@
 <button id="goAccounts" data-i="Comptes EVE"></button>
 <button id="goAbout" data-i="À propos"></button>
 <button id="goNews" data-i="Nouveautés"></button>
+<button id="goFeedback" data-i="Feedback" data-unread="" hidden></button>
 <a id="admin" href="/admin.html" data-i="Administration" hidden></a>
 </nav>
 <div class="content">
@@ -158,7 +159,7 @@
   <div class="part"><div class="row title"><h3 id="centreTitle" data-i="Où travaille votre argent"></h3><p class="key"><span data-i="Part de l’ISK immobilisé"></span><span id="legendInfo"></span><span><i class="busy"></i><span data-i="Ordres en cours"></span></span><span><i class="stock"></i><span data-i="Stock"></span></span><span><i class="in"></i><span data-i="Part du résultat"></span></span></p><span id="centreMore"></span></div><div id="centreChart" class="draw"></div></div>
   <div class="part"><div class="row title"><h3 data-i="Résultat par centre de profit"></h3><span>ISK · EVE Time</span></div><div class="gridWrap" tabindex="0"><table id="centreRows" class="ledger"><thead><tr></tr></thead><tbody></tbody></table></div></div>
   <div id="centreEnd" class="say"></div></div>
- <div id="forecast" hidden><div id="forecastMode" class="row"><button type="button" role="switch" class="secondary switch" id="forecastMarket"></button><span id="forecastMethod" role="status"></span><button type="button" class="link" id="forecastHow"></button></div><div id="forecastCards" class="cards"></div><p id="forecastNote"></p>
+ <div id="forecast" hidden><div id="forecastMode" class="row"><div class="pair" id="forecastWays" role="group"><button type="button" data-way="own" data-i="Vos ventes"></button><button type="button" data-way="market" data-i="Le marché"></button><button type="button" data-way="combined" data-i="Combinée"></button></div><button type="button" class="secondary" id="forecastAdvice" data-i="Conseil"></button><button type="button" class="link" id="forecastHow" data-i="Comprendre les trois méthodes"></button><span id="forecastMethod" role="status"></span></div><div id="forecastCards" class="cards"></div><p id="forecastNote"></p>
   <div id="forecastTop"><div class="part"><div class="row title"><h3 id="forecastTitle" data-i="Solde du portefeuille"></h3><p class="key"><span><i class="end"></i><span data-i="Solde réel"></span></span><span><i class="plan"></i><span data-i="Prévision"></span></span><span><i class="span"></i><span data-i="Entre prudent et favorable"></span></span></p></div><div id="forecastChart" class="draw"></div></div>
   <div class="part"><div class="row title"><h3 data-i="ISK attendu de vos ordres de vente"></h3><span>ISK</span></div><div class="gridWrap" tabindex="0"><table id="outlookRows" class="ledger"><thead><tr></tr></thead><tbody></tbody></table></div></div></div>
   <div class="part"><div class="row title"><h3 data-i="Ordre par ordre"></h3><span>ISK</span></div><div class="gridWrap" tabindex="0"><table id="forecastRows" class="ledger"><thead><tr></tr></thead><tbody></tbody></table></div><p id="forecastEmpty" class="none" hidden></p>
@@ -169,6 +170,16 @@
 
 <div id="aboutScreen" hidden></div>
 <div id="newsScreen" hidden></div>
+<div id="feedbackScreen" hidden>
+ <p class="say" data-i="Une idée, un problème, une question ? Tous les joueurs connectés voient les messages. L’administrateur répond ici."></p>
+ <details id="feedbackNew" class="part"><summary data-i="Écrire un message"></summary><form id="feedbackForm">
+  <div id="feedbackNameField"><label><span data-i="Votre pseudonyme"></span><input id="feedbackName" required minlength="3" maxlength="20" autocomplete="off" spellcheck="false"></label><p class="small" data-i="N’utilisez pas le nom d’un personnage : les autres joueurs sauraient que vous utilisez EMA."></p></div>
+  <div class="row"><label><span data-i="Type"></span><select id="feedbackKind"></select></label><label class="grow"><span data-i="Titre"></span><input id="feedbackTitle" required minlength="3" maxlength="100" autocomplete="off"></label></div>
+  <label><span data-i="Message"></span><textarea id="feedbackText" rows="5" required minlength="3" maxlength="2000"></textarea></label>
+  <p class="small"><span data-i="N’écrivez ni mot de passe ni information privée."></span> <span id="feedbackLeft"></span></p>
+  <div class="row"><button data-i="Publier"></button><p id="feedbackAs"></p></div></form></details>
+ <div id="feedbackList"></div>
+</div>
 
 <div id="management" hidden>
 <div class="row" id="walletRow"><p data-i="Chaque personnage lié donne accès à tout le profil. Autorisez uniquement vos propres personnages chez CCP."></p><button class="secondary" id="add" data-i="Ajouter un compte EVE"></button></div>
@@ -183,6 +194,7 @@
 <footer><p class="free" data-i="EMA Cloud est un service gratuit : aucun abonnement, aucun paiement et aucune option payante."></p><p class="free" id="contact"></p><button class="link" id="aboutOpen" data-i="À propos"></button> <button class="link" id="privacy" data-i="Confidentialité"></button>
 <p lang="en">© CCP hf. EVE Online and the EVE logo are the registered trademarks of CCP hf. All rights are reserved worldwide. EMA Cloud is an independent project. CCP hf. does not endorse it, is not affiliated with it and is not responsible for its content or functioning.</p></footer>
 <dialog id="dialog"><form method="dialog"><p id="dialogText"></p><input id="dialogInput" maxlength="40" autocomplete="off" aria-labelledby="dialogText"><div class="row"><button id="dialogCancel" class="secondary" value="" formnovalidate></button><button id="dialogOk" value="ok"></button></div></form></dialog>
+<dialog id="adviceBox" aria-labelledby="adviceTitle"><h2 id="adviceTitle" data-i="Conseil"></h2><div id="adviceText"></div><div class="row"><button class="secondary" id="adviceClose" data-i="Fermer"></button><button id="adviceUse" data-i="Utiliser cette méthode"></button></div></dialog>
 <dialog id="newsBox" aria-labelledby="newsTitle"><h2 id="newsTitle" data-i="Nouveautés"></h2><p data-i="Ce qui a changé depuis votre dernière visite."></p><div id="newsLatest"></div><div class="row"><button class="secondary" id="newsAll" data-i="Voir toutes les nouveautés"></button><button id="newsOk" data-i="Compris" autofocus></button></div></dialog>
 <dialog id="aboutBox" aria-labelledby="aboutTitle"><div class="row head"><h2 id="aboutTitle" data-i="À propos"></h2><button class="secondary" id="aboutClose" data-i="Fermer"></button></div><div id="aboutPlace"><article id="aboutText">
 <h3 data-i="À quoi sert EMA Cloud"></h3>
@@ -215,7 +227,7 @@
 <div class="feesBody" tabindex="0"><div class="gridWrap"><table id="feeTypes"><thead><tr></tr></thead><tbody></tbody></table></div>
 <div class="gridWrap"><table id="feeRows"><thead><tr></tr></thead><tbody></tbody></table></div></div>
 <div class="row pager" id="feesPager"><button class="secondary" id="feesPrev" data-i="Précédent"></button><span id="feesNo"></span><button class="secondary" id="feesNext" data-i="Suivant"></button><label><span data-i="Lignes par page"></span><select id="feesPerPage"><option>10</option><option>50</option><option>100</option></select></label></div></dialog>
-<nav id="phoneNav" hidden><button data-to="summary"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-7 9 7v9H3z"/><path d="M10 20v-6h4v6"/></svg><span data-i="Synthèse"></span></button><button data-to="open"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10"/></svg><span data-i="Ordres"></span></button><button data-to="stock"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8l9-5 9 5v8l-9 5-9-5z"/><path d="M3 8l9 5 9-5M12 13v8"/></svg><span data-i="Stock"></span></button><button data-to="more" id="goMore"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h.01M12 12h.01M19 12h.01"/></svg><span data-i="Plus"></span></button></nav>
+<nav id="phoneNav" hidden><button data-to="summary"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-7 9 7v9H3z"/><path d="M10 20v-6h4v6"/></svg><span data-i="Synthèse"></span></button><button data-to="open"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10"/></svg><span data-i="Ordres"></span></button><button data-to="stock"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8l9-5 9 5v8l-9 5-9-5z"/><path d="M3 8l9 5 9-5M12 13v8"/></svg><span data-i="Stock"></span></button><button data-to="more" data-unread="" id="goMore"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h.01M12 12h.01M19 12h.01"/></svg><span data-i="Plus"></span></button></nav>
 <dialog id="phoneSheet" aria-labelledby="phoneName"><h2 id="phoneName"></h2><dl id="phoneFacts"></dl><p id="phoneCopy"></p><button class="secondary" id="phoneClose" data-i="Fermer"></button></dialog>
 <noscript>JavaScript is required.</noscript>
-<script src="/texts.js"></script><script src="/zone.js"></script><script src="/demo.js"></script><script src="/map.js"></script><script src="/charts.js"></script><script src="/finance.js"></script><script src="/profit.js"></script><script src="/ranking.js"></script><script src="/mobile.js"></script><script src="/news.js"></script><script src="/functions.js"></script><script src="/uses.js"></script><script src="/app.js"></script></html>
+<script src="/texts.js"></script><script src="/zone.js"></script><script src="/demo.js"></script><script src="/map.js"></script><script src="/charts.js"></script><script src="/finance.js"></script><script src="/odds.js"></script><script src="/profit.js"></script><script src="/ranking.js"></script><script src="/feedback.js"></script><script src="/mobile.js"></script><script src="/news.js"></script><script src="/functions.js"></script><script src="/uses.js"></script><script src="/app.js"></script></html>

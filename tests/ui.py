@@ -74,7 +74,7 @@ try:
         g.click('.bar');g.wait_for_timeout(200);ok('categorie vers le stock',g.url.endswith('#stock') and g.inner_text('#assetCategory')=='Material' and g.locator('#assetRows tbody tr').count()==1);g.click('#assetReset')
         go('goOpen')
         ok('connexion et ordres',g.locator('#lines tr').count()==4 and 'Tritanium' in g.inner_text('#lines') and 'Caldari Navy' in g.inner_text('#lines'))
-        ok('menu joueur',g.inner_text('#menu').split()==['Synthèse','Ordres','Ordres','en','cours','Historique','Analyse','Palmarès','Stock','Mes','stocks','Carte','Finances','(Beta)','Bilan','Trésorerie','Centres','de','profit','Prévision','Comptes','EVE','À','propos','Nouveautés','Administration'] and g.get_attribute('#goOpen','aria-current')=='page' and g.locator('#menu').bounding_box()['x']<g.locator('.content').bounding_box()['x']);shot('ordres')
+        ok('menu joueur',g.inner_text('#menu').split()==['Synthèse','Ordres','Ordres','en','cours','Historique','Analyse','Palmarès','Stock','Mes','stocks','Carte','Finances','(Beta)','Bilan','Trésorerie','Centres','de','profit','Prévision','Comptes','EVE','À','propos','Nouveautés',*(['Feedback'] if os.environ.get('DATABASE_URL') else []),'Administration'] and g.get_attribute('#goOpen','aria-current')=='page' and g.locator('#menu').bounding_box()['x']<g.locator('.content').bounding_box()['x']);shot('ordres')
         ok('session invisible pour la page','ema' not in g.evaluate('document.cookie+JSON.stringify(sessionStorage)').lower().replace('emasso',''))
         band=lambda:[x.replace('\u202f',' ').replace('\xa0',' ') for x in g.locator('#totals b').all_inner_texts()]
         # 60 trades at 5.25: purchases 590 units, sales 1240 units, two debits.
@@ -267,21 +267,29 @@ try:
          const week=(n,m,o)=>[id,iso(now-n*day).slice(0,10),{f:{at:now-n*day,...m&&{m},o}}]
          book={...book,sold:undefined,began:undefined,study:undefined,rows:[...Array(10).keys()].map(n=>T(n,34)).concat([0,1,2].map(n=>T(n,35)),[T(40,37)],[O(34,1),O(35,1),O(36,20)]),fees:[],ledger:{moves:[],days:[week(9,2,[[34,7,900,100,0,5],[36,7,900,100,0]]),week(16,0,[[34,7,900,100,0,5,1]])]}}
          renderBook()}""")
-        x=g.evaluate(look);print('  ',x['f'],x['past']);ok('prevision : vos ventes par defaut',not x['f']['market'] and x['f']['blind']==1 and abs(x['f']['mid']-100*30*(1+9/30))<5 and not asks and g.get_attribute('#forecastMarket','aria-checked')=='false' and 'vos ventes' in g.inner_text('#forecastMethod') and len(x['past'])==2)
+        x=g.evaluate(look);print('  ',x['f'],x['past']);ok('prevision : vos ventes par defaut',not x['f']['market'] and x['f']['blind']==1 and abs(x['f']['mid']-100*30*(1+9/30))<5 and not asks and g.get_attribute('[data-way=own]','aria-pressed')=='true' and len(x['past'])==2)
         ok('prevision : echelle sans repetition',len(set(x['axis']))==len(x['axis']))
-        with g.expect_response(lambda r:'action=prefs' in r.url) as r:g.click('#forecastMarket')
+        with g.expect_response(lambda r:'action=prefs' in r.url) as r:g.click('[data-way=market]')
         g.wait_for_function("()=>profit.state().forecast.read===3");x=g.evaluate(look);print('  ',x['f'],x['past'])
-        ok('prevision : le marche seulement',r.value.json()['prefs']['market'] is True and x['f']['market'] and asks==[3] and x['f']['blind']==0 and abs(x['f']['mid']-3*100*30*4)<5 and all('Faible' in y for y in x['rows']) and abs(x['f']['low']-.4*x['f']['mid'])<5 and 'plus cher que le marché' in g.inner_text('#forecastNote') and g.inner_text('#forecastMethod')=='Méthode : le marché')
+        ok('prevision : le marche seulement',r.value.json()['prefs']['forecast']=='market' and x['f']['market'] and asks==[3] and x['f']['blind']==0 and abs(x['f']['mid']-3*100*30*4)<5 and all('Faible' in y for y in x['rows']) and abs(x['f']['low']-.4*x['f']['mid'])<5 and 'plus cher que le marché' in g.inner_text('#forecastNote') and g.get_attribute('[data-way=market]','aria-pressed')=='true')
         # Only the week recorded with this method, and only the order whose pace was known then.
         ok('prevu et realise : le marche',len(x['past'])==1 and abs(x['past'][0]['planned']-7*5*100)<1);shot('prevision-marche')
-        g.click('#forecastHow');ok('prevision : explication',all(w in g.inner_text('#dialogText') for w in ('VOS VENTES','LE MARCHÉ','jamais mélangées','ne compare pas votre prix')));shot('prevision-explication');g.click('#dialogOk')
+        g.click('#forecastHow');ok('prevision : explication',all(w in g.inner_text('#dialogText') for w in ('VOS VENTES','LE MARCHÉ','COMBINÉE','jamais mélangées','Monte-Carlo')));shot('prevision-explication');g.click('#dialogOk')
         # More items than CCP allows at once: the first sixty now, the others later, and the screen says so.
         g.evaluate("""()=>{const o=book.rows.find(r=>r.ref==='q34');book={...book,rows:book.rows.concat([...Array(70).keys()].map(n=>({...o,type:500+n,ref:'w'+n})))};const real=Date.now;window.realNow=real;Date.now=()=>real()+62000;renderBook()}""")
         g.wait_for_function("()=>profit.state().forecast.read===63");ok('prevision : lecture en plusieurs fois',asks==[3,20,20,20] and '63 sur 73' in g.inner_text('#forecastMethod') and g.evaluate("profit.state().forecast.blind")==10)
-        g.evaluate("()=>{const real=window.realNow;Date.now=()=>real()+124000;renderBook()}");g.wait_for_function("()=>profit.state().forecast.read===73");ok('prevision : lecture complete',sum(asks)==73 and g.inner_text('#forecastMethod')=='Méthode : le marché')
+        g.evaluate("()=>{const real=window.realNow;Date.now=()=>real()+124000;renderBook()}");g.wait_for_function("()=>profit.state().forecast.read===73");ok('prevision : lecture complete',sum(asks)==73 and g.inner_text('#forecastMethod')=='')
         g.evaluate("void(Date.now=window.realNow)");g.unroute('**/api/ema?action=market')
-        with g.expect_response(lambda r:'action=prefs' in r.url):g.click('#forecastMarket')
-        ok('prevision : retour a vos ventes',not g.evaluate("profit.state().forecast.market"));g.evaluate("void(book=keptBook,renderBook())")
+        with g.expect_response(lambda r:'action=prefs' in r.url):g.click('[data-way=own]')
+        ok('prevision : retour a vos ventes',not g.evaluate("profit.state().forecast.market"))
+        # Third method: an item never sold counts, the range is in order, the choice is kept, the advice changes nothing alone.
+        with g.expect_response(lambda r:'action=prefs' in r.url) as r:g.click('[data-way=combined]')
+        x=g.evaluate(look);print('  ',x['f']);ok('prevision : combinee',r.value.json()['prefs']['forecast']=='combined' and x['f']['way']=='combined' and x['f']['blind']==0 and 0<=x['f']['low']<=x['f']['mid']>0 and x['f']['mid']<=x['f']['high'] and 'guerre' in g.inner_text('#forecastNote') and g.locator('#forecastWays [aria-pressed=true]').count()==1);shot('prevision-combinee')
+        g.click('[data-way=own]');g.click('#forecastAdvice');text=g.inner_text('#adviceBox');shot('prevision-conseil');ok('prevision : conseil','Méthode conseillée' in text and 'Vous restez libre' in text and g.evaluate("profit.state().forecast.way")=='own')
+        if g.is_visible('#adviceUse'):
+            g.click('#adviceUse');ok('prevision : conseil suivi',g.evaluate("profit.state().forecast.way")!='own' and not g.is_visible('#adviceBox'));g.click('[data-way=own]')
+        else:g.click('#adviceClose')
+        g.wait_for_timeout(900);g.evaluate("void(book=keptBook,renderBook())")
         go('goAbout');ok('a propos',all(w in g.inner_text('#aboutScreen') for w in ('vue consolidée','historique long','Dart Ofrez','Sur smartphone','vue simplifiée')) and 'ni vendues' not in g.inner_text('#aboutScreen'));ok('a propos : code source',g.is_visible('#aboutScreen #aboutCode') and 'licence MIT' in g.inner_text('#aboutScreen') and g.get_attribute('#aboutCode','href')=='https://github.com/Dart-Zeta/Eve-Market-Agregator-Cloud');shot('a-propos')
         go('goStock')
         for pilot in 'bc':
@@ -332,7 +340,7 @@ try:
         with g.expect_response(lambda r:'action=prefs' in r.url):g.select_option('#zone','')
         settle();go('goOpen')
         # List of changes: nothing for a new player, then a window for the one who has not read the last releases.
-        ok('nouveautes : rien pour un nouveau joueur',g.is_hidden('#newsBox'));go('goNews');ok('nouveautes : a la demande',g.locator('#newsScreen li').count()>=9 and g.locator('#newsScreen h3').all_inner_texts()==['26 décembre 2026','25 décembre 2026','24 décembre 2026'] and g.locator('#newsScreen h4').all_inner_texts()==['Fonctions','Interface et ergonomie','Fonctions','Fonctions','Interface et ergonomie'] and 'deux méthodes' in g.locator('#newsScreen li').first.inner_text() and 'langue' in g.locator('#newsScreen ul').nth(1).inner_text() and g.get_attribute('#goNews','aria-current')=='page');shot('nouveautes');go('goOpen')
+        ok('nouveautes : rien pour un nouveau joueur',g.is_hidden('#newsBox'));go('goNews');ok('nouveautes : a la demande',g.locator('#newsScreen li').count()>=9 and g.locator('#newsScreen h3').all_inner_texts()==['26 décembre 2026','25 décembre 2026','24 décembre 2026'] and g.locator('#newsScreen h4').all_inner_texts()==['Fonctions','Interface et ergonomie','Fonctions','Fonctions','Interface et ergonomie'] and 'troisième méthode' in g.locator('#newsScreen li').first.inner_text() and 'langue' in g.locator('#newsScreen ul').nth(1).inner_text() and g.get_attribute('#goNews','aria-current')=='page');shot('nouveautes');go('goOpen')
         old={'news':17,'since':None}
         def older(route):
             answer=route.fetch();route.fulfill(response=answer,json={**answer.json(),**old})
@@ -340,6 +348,25 @@ try:
         with g.expect_response(lambda r:'action=news' in r.url) as r:g.click('#newsOk')
         ok('nouveautes : lues',r.value.ok and g.is_hidden('#newsBox'));old['news']=None;old['since']=0;g.reload();g.wait_for_selector('#newsBox[open]');ok('nouveautes : huit au plus',g.locator('#newsLatest li').count()==8)
         g.click('#newsAll');g.wait_for_timeout(200);ok('nouveautes : tout voir',g.is_hidden('#newsBox') and g.is_visible('#newsScreen') and g.evaluate('news.unread().length')==0);g.unroute('**/api/ema?action=profile');go('goOpen');g.reload();g.wait_for_selector('#lines tr');settle();ok('nouveautes : une seule fois',g.is_hidden('#newsBox'))
+        # Feedback: only with the database. A player on a phone writes, the administrator answers and deletes.
+        if not os.environ.get('DATABASE_URL'):ok('feedback : absent sans base de donnees',g.is_hidden('#goFeedback'))
+        else:
+            phone2=b.new_context(viewport={'width':390,'height':780},locale='fr-FR',has_touch=True,is_mobile=True);w2=phone2.new_page();w2.on('pageerror',lambda e:errors.append('feedback '+str(e)));w2.set_default_timeout(8000)
+            w2.route('https://login.eveonline.com/**',lambda r:r.fulfill(status=302,headers={'location':site+'/callback?code=d&state='+parse_qs(urlparse(r.request.url).query)['state'][0]}))
+            calm2=lambda:(w2.wait_for_timeout(250),w2.wait_for_function(idle,timeout=15000));w2.goto(site);w2.wait_for_selector('#sso:visible');w2.select_option('#lang','fr');w2.click('#sso');w2.wait_for_selector('#profile:not([hidden])',timeout=15000);calm2()
+            fits2=lambda:w2.evaluate('document.documentElement.scrollWidth<=innerWidth')
+            w2.goto(site+'/#feedback');w2.reload();w2.wait_for_selector('#feedbackNew:visible');calm2();w2.tap('#feedbackNew summary');ok('feedback : formulaire',w2.is_visible('#feedbackName') and 'nom d’un personnage' in w2.inner_text('#feedbackForm') and fits2())
+            write=lambda title:(w2.fill('#feedbackTitle',title),w2.fill('#feedbackText','<img src=x onerror=alert(1)>\nDeuxième ligne'),w2.tap('#feedbackForm button[data-i=Publier]'),calm2())
+            w2.fill('#feedbackName','Administrateur');write('<b>Titre</b>');ok('feedback : pseudonyme refuse','pas accepté' in w2.inner_text('#status') and w2.input_value('#feedbackTitle')=='<b>Titre</b>')
+            w2.fill('#feedbackName','Loup '+secrets.token_hex(3));write('<b>Titre</b>');text=w2.inner_text('#feedbackList');ok('feedback : texte simple','<b>Titre</b>' in text and '<img src=x' in text and w2.locator('#feedbackList img').count()==0 and w2.is_hidden('#feedbackForm') and 'Loup' in w2.evaluate("document.querySelector('#feedbackAs').textContent") and w2.evaluate("document.querySelector('#feedbackNameField').hidden") and w2.input_value('#feedbackText')=='')
+            for wide in (360,390):w2.set_viewport_size({'width':wide,'height':780});w2.tap('#feedbackNew summary');w2.wait_for_timeout(100);ok('feedback : smartphone '+str(wide),fits2());shots and w2.screenshot(path=shots+f'/feedback-{wide}.png',full_page=True)
+            g.reload();g.wait_for_selector('#lines tr');settle();ok('feedback : signale a l’administrateur',int(g.get_attribute('#goFeedback','data-unread'))>=1);go('goFeedback');g.wait_for_selector('.topic');settle()
+            mine=g.locator('.topic').filter(has_text='<b>Titre</b>').first;ok('feedback : administrateur',g.evaluate("document.querySelector('#feedbackNameField').hidden") and g.get_attribute('#goFeedback','data-unread')=='')
+            mine.get_by_text('Répondre',exact=True).click();g.locator('.topic textarea').fill('Merci, c’est noté.');g.locator('.topic .send').click();settle();ok('feedback : reponse','Répondu' in mine.inner_text() and 'Administrateur' in mine.inner_text());shot('feedback')
+            w2.goto(site+'/#summary');w2.reload();w2.wait_for_function("()=>document.querySelector('#goMore').dataset.unread==='1'");w2.tap('#goMore');w2.wait_for_timeout(150);ok('feedback : pastille du smartphone',w2.locator('.phoneGo[data-unread=\"1\"]').count()==1);w2.locator('.phoneGo').filter(has_text='Feedback').tap();w2.wait_for_selector('.topic');calm2()
+            ok('feedback : reponse lue','c’est noté' in w2.inner_text('#feedbackList') and w2.get_attribute('#goMore','data-unread')=='' and w2.locator('.post button').count()==0)
+            mine.locator('.tools').get_by_text('Supprimer',exact=True).click();ok('feedback : confirmation','définitive' in g.inner_text('#dialogText'));g.click('#dialogCancel');g.wait_for_timeout(200);ok('feedback : suppression annulee',mine.is_visible())
+            before=g.locator('.topic').count();mine.locator('.tools').get_by_text('Supprimer',exact=True).click();g.click('#dialogOk');settle();ok('feedback : suppression',g.locator('.topic').count()==before-1);phone2.close();go('goOpen')
         # Signing in again reads nothing: importing is up to the player.
         reads=[];g.on('request',lambda r:reads.append(r.url) if 'action=sync' in r.url else None);keep=pilot;pilot='a'
         g.evaluate("void document.querySelector('#logout').click()");g.wait_for_selector('#sso:visible');settle();g.click('#sso');g.wait_for_selector('#profile:not([hidden])',timeout=15000);settle();g.wait_for_timeout(600);ok('connexion sans import',not reads and g.is_hidden('#jobs') and g.is_hidden('#newsBox'));pilot=keep
@@ -377,7 +404,7 @@ try:
         go('goFunctions');settle();ok('fonctions : stockage',g.is_visible('#functionsBody')!=g.is_visible('#functionsNone'))
         if g.is_visible('#functionsBody'):
             table=g.locator('#functionRows tbody tr');ok('fonctions : liste complete',table.count()==g.evaluate('Object.keys(functions).length') and 'Mesuré depuis le' in g.inner_text('#functionsSince'))
-            own={r[0]:r for r in table.evaluate_all("a=>a.map(r=>[...r.cells].map(c=>c.textContent))")};print('  ',own['Prévision'],own['Prévision d’après le marché']);ok('fonctions : administrateur a part',int(own['Prévision'][8])>0 and own['Prévision d’après le marché'][8]=='2' and all(r[2]=='0' and r[3]=='0' for r in own.values()));shot('admin-fonctions')
+            own={r[0]:r for r in table.evaluate_all("a=>a.map(r=>[...r.cells].map(c=>c.textContent))")};print('  ',own['Prévision'],own['Prévision d’après le marché']);ok('fonctions : administrateur a part',int(own['Prévision'][8])>0 and own['Prévision d’après le marché'][8]=='1' and own['Prévision d’après le marché'][2]=='0' and {k for k,r in own.items() if r[2]!='0' or r[3]!='0'}=={'Synthèse','Feedback','Message ou réponse dans Feedback'});shot('admin-fonctions')
             g.evaluate("""()=>{window.keptUse=used;const x=(players,computer,phone,own,before)=>({players,computer,phone,own,before});used={since:'2026-01-01',today:'2026-12-26',spans:{7:{active:4,list:{}},30:{active:20,list:{open:x(18,240,60,12,200),forecast:x(5,20,2,30,44),map:x(9,31,0,1,0)}},90:{active:20,list:{}}}};drawFunctions()}""")
             cell=lambda n:table.nth(n).locator('td').all_inner_texts();ok('fonctions : tri, part et tendance',[cell(n)[0] for n in range(3)]==['Ordres en cours','Carte','Prévision'] and cell(0)[2:4]==['300','18'] and cell(0)[4].replace('\u202f','').replace('\xa0','')=='90%' and cell(0)[7].startswith('+50') and cell(2)[7].startswith('−50') and cell(1)[7]=='—' and cell(5)[2]=='0');shot('admin-fonctions-fictif')
             g.set_viewport_size({'width':390,'height':800});g.wait_for_timeout(80);ok('fonctions : telephone',g.evaluate('document.documentElement.scrollWidth<=innerWidth'));shot('admin-fonctions-390');g.set_viewport_size({'width':1366,'height':850})

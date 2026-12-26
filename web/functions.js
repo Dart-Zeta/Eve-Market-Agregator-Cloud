@@ -15,6 +15,7 @@ const functions={
  accounts:'Comptes EVE',
  about:'À propos',
  news:'Nouveautés',
+ feedback:'Feedback',
  // Actions, found by web/uses.js.
  import:'Import des données',
  who:'Choix d’un compte ou d’un personnage',
@@ -32,8 +33,11 @@ const functions={
  finance:'Réglages des Finances',
  hubs:'Choix des hubs',
  market:'Prévision d’après le marché',
+ combined:'Prévision combinée',
+ advice:'Conseil de prévision',
  how:'Explication de la prévision',
  newsbox:'Fenêtre des nouveautés',
+ post:'Message ou réponse dans Feedback',
  lang:'Choix de la langue',
  zone:'Choix du fuseau horaire',
  add:'Ajout d’un compte EVE',
@@ -41,4 +45,4 @@ const functions={
  export:'Export des données',
  restore:'Restauration d’un export'
 }
-const functionScreens=14
+const functionScreens=15

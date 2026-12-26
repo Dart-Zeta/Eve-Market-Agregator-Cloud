@@ -29,7 +29,7 @@ let book=null,page=0,feesPage=0,feesPushed=false
 // Name of the administrator's character in the game, public at their request.
 const administrator='Dart Ofrez'
 // One address per screen, so the browser's back button and the administration return to it.
-const screens={summary:['goSummary','Synthèse'],open:['goOpen','Ordres en cours'],all:['goAll','Historique'],analysis:['goAnalysis','Analyse'],ranking:['goRanking','Palmarès'],stock:['goStock','Mes stocks'],map:['goMap','Carte'],balance:['goBalance','Bilan'],treasury:['goTreasury','Trésorerie'],centres:['goCentres','Centres de profit'],forecast:['goForecast','Prévision'],accounts:['goAccounts','Comptes EVE'],about:['goAbout','À propos'],news:['goNews','Nouveautés'],more:['goMore','Plus']}
+const screens={summary:['goSummary','Synthèse'],open:['goOpen','Ordres en cours'],all:['goAll','Historique'],analysis:['goAnalysis','Analyse'],ranking:['goRanking','Palmarès'],stock:['goStock','Mes stocks'],map:['goMap','Carte'],balance:['goBalance','Bilan'],treasury:['goTreasury','Trésorerie'],centres:['goCentres','Centres de profit'],forecast:['goForecast','Prévision'],accounts:['goAccounts','Comptes EVE'],about:['goAbout','À propos'],news:['goNews','Nouveautés'],feedback:['goFeedback','Feedback'],more:['goMore','Plus']}
 let screen='summary',feesOpen=false
 const isBrief=name=>name==='summary',onBook=['summary','open','all','analysis','ranking'],onFinance=['balance','treasury','centres','forecast']
 // Today's sales first on the summary, everything elsewhere: each keeps its own choice of side and period.
@@ -51,8 +51,8 @@ readAddress()
 // Display choices, saved in the profile: time zone, rows per page, blocks of the Stock screen (EVE categories, -1 for the total) and main hubs of the profit centres.
 const firstBlocks=[-1,6,7,8,18,25]
 const firstHubs=[60003760,60008494,60011866,60004588,60005686],display=['blocks','hubs']
-let prefs={rows:10,blocks:null,hubs:null,zone:null,market:false},saving=0
-function readPrefs(p){prefs={rows:p?.rows||10,blocks:p?.blocks||null,hubs:p?.hubs||null,zone:p?.zone||null,market:!!p?.market};setZone(prefs.zone);picked.blocks=new Set(prefs.blocks||firstBlocks);picked.hubs=new Set(prefs.hubs||firstHubs)}
+let prefs={rows:10,blocks:null,hubs:null,zone:null,forecast:'own'},saving=0
+function readPrefs(p){prefs={rows:p?.rows||10,blocks:p?.blocks||null,hubs:p?.hubs||null,zone:p?.zone||null,forecast:p?.forecast||(p?.market?'market':'own')};setZone(prefs.zone);picked.blocks=new Set(prefs.blocks||firstBlocks);picked.hubs=new Set(prefs.hubs||firstHubs)}
 function savePrefs(change){
  Object.assign(prefs,change);clearTimeout(saving)
  saving=setTimeout(async()=>{saving=0;try{await api('prefs',prefs)}catch(e){$('status').className='error';$('status').textContent=t(e.message)}},300)
@@ -87,21 +87,21 @@ function renderResets(){
  $('whenDay').setAttribute('aria-pressed',String($('period').value==='day'));$('whenAll').setAttribute('aria-pressed',String(!$('period').value))
 }
 function switchScreen(){
- if(screen==='more'&&profile&&!phone.on())screen='summary'
+ if(screen==='more'&&profile&&!phone.on()||screen==='feedback'&&profile&&!feedback.allowed())screen='summary'
  const manage=screen==='accounts'
  document.body.classList.toggle('manage',manage)
  document.body.classList.toggle('connected',!!profile||loading||failed)
  $('book').hidden=!book||!onBook.includes(screen);$('summary').hidden=!isBrief(screen);$('ordersPart').hidden=!['open','all'].includes(screen);$('ranking').hidden=screen!=='ranking';$('side').parentNode.hidden=screen==='ranking';$('analysis').hidden=$('metaField').hidden=screen!=='analysis';$('totals').hidden=screen==='ranking';$('counters').hidden=['analysis','ranking'].includes(screen);$('itemTypeField').hidden=$('findField').hidden=screen==='analysis';$('assets').hidden=$('blocksField').hidden=!book||screen!=='stock';$('mapView').hidden=!book||screen!=='map'
  $('finance').hidden=!book||!onFinance.includes(screen);$('financeZone').hidden=zone===eveTime;for(const id of ['balanceMonth','cashStep','centreBy','horizon'])if($('finance').hidden)$(id).hidden=true
  for(const el of document.querySelectorAll('.mapField'))el.hidden=$('mapView').hidden
- $('management').hidden=!manage;$('aboutScreen').hidden=screen!=='about';$('newsScreen').hidden=screen!=='news';for(const id of ['accounts','characters'])$(id).hidden=['about','news'].includes(screen)
+ $('management').hidden=!manage;$('aboutScreen').hidden=screen!=='about';$('newsScreen').hidden=screen!=='news';$('feedbackScreen').hidden=screen!=='feedback';for(const id of ['accounts','characters'])$(id).hidden=['about','news','feedback'].includes(screen)
  $('screenTitle').textContent=t(screens[screen][1])
  if(profile)sessionStorage.screen=screen
  uses.screen(screen)
  $('menu').setAttribute('aria-label',t('Menu'))
  for(const [id,name] of [['mapIn','Zoomer'],['mapOut','Dézoomer'],['mapAll','Voir toute la carte']]){$(id).title=t(name);$(id).setAttribute('aria-label',t(name))}
  for(const [name,[id]] of Object.entries(screens))if(name===screen)$(id).setAttribute('aria-current','page');else $(id).removeAttribute('aria-current')
- phone.frame()
+ feedback.frame();phone.frame()
 }
 // Public names, in English for every language: local catalogue first, then CCP names, kept in this browser.
 let catalogue={types:{},groups:{},metas:{},cats:{},stations:{}},catalogueReady=false,known={}
@@ -458,7 +458,7 @@ function copyButton(name){
 function renderBook(){
  if(isBrief(screen)&&profile&&book&&!ownPeriod)$('period').value=soldToday(chosenPeople())?'day':''
  renderResets()
- if(!profile||['accounts','about','news'].includes(screen)||!book)return
+ if(!profile||['accounts','about','news','feedback'].includes(screen)||!book)return
  if(phone.shortScreen()){phone.render();return}
  if(screen==='stock'){renderAssets();return}
  if(screen==='map'){renderMap();return}
@@ -790,7 +790,7 @@ function renderAssets(){
 $('assetPrev').onclick=()=>{assetPage--;renderAssets()}
 $('assetNext').onclick=()=>{assetPage++;renderAssets()}
 for(const [name,[id]] of Object.entries(screens))$(id).onclick=()=>{location.hash=name}
-window.onhashchange=()=>{const before=screen;readAddress();if(before!==screen){finance.entered();phone.entered();page=tradesPage=forecastPage=0;for(const id in picked)closePanel(id)}draw()}
+window.onhashchange=()=>{const before=screen;readAddress();if(before!==screen){finance.entered();phone.entered();feedback.entered();page=tradesPage=forecastPage=0;for(const id in picked)closePanel(id)}draw()}
 $('retry').onclick=()=>location.reload()
 function closeFees(){
  if(!feesOpen)return
@@ -837,6 +837,7 @@ function draw(){
  placeAbout()
  $('zoneField').hidden=!profile;if(profile&&document.activeElement!==$('zone'))fillZones($('zone'))
  if(profile&&screen==='news')news.show()
+ if(profile&&screen==='feedback')feedback.show()
  $('login').hidden=!!profile||loading||failed;document.title=$('login').hidden?'EMA Cloud · '+t('Espace joueur'):'EVE Market Aggregator'
  $('retry').hidden=!(failed||profile&&!book&&!busy);$('admin').hidden=!profile?.admin;$('profile').hidden=!profile
  switchScreen()
@@ -894,7 +895,7 @@ function eraseAccount(a){
 $('eraseSure').onchange=()=>{$('eraseOk').disabled=!$('eraseSure').checked}
 $('eraseExport').onclick=async()=>{$('eraseExport').disabled=true;await run(exportData);$('eraseExport').disabled=false}
 function clearSession(){
- book=null;jobs=null;clearTimeout(saving);saving=0;readPrefs();stockMap.clear();analysis.clear();finance.clear();phone.clear();uses.clear();feesSize=10;$('jobs').hidden=true;resetFilters();delete sessionStorage.screen
+ book=null;jobs=null;clearTimeout(saving);saving=0;readPrefs();stockMap.clear();analysis.clear();finance.clear();feedback.clear();phone.clear();uses.clear();feesSize=10;$('jobs').hidden=true;resetFilters();delete sessionStorage.screen
  history.replaceState(null,'','/');readAddress()
  for(const key of ['lines','itemType','category','itemTypePanel','categoryPanel','counters','tradesDate','tradesEmpty','bars','cash','worth','nextRead','assetBlocks','assetDate','oldest','lastImport','columns','basis','mapBasis','mapDate','mapWarning','assetWarning','placePanel','assetPlacePanel','blocksPanel','hubsPanel','hubs','place','assetPlace','blocks','remaining','orderWarning'])$(key).replaceChildren()
  for(const id of ['assetCategory','assetGroup','assetMeta','meta','mapCategory','mapItem'])for(const x of [id,id+'Panel'])$(x).replaceChildren()
@@ -916,7 +917,11 @@ const reasons={account_name:'Nom de compte déjà utilisé.',link_changed:'Le ra
  network:'Connexion au serveur CCP impossible. Réessayez.',
  windows:'Windows ne peut pas protéger les données de connexion.',
  time:'Vérifiez l’heure du PC puis relancez la connexion.',
- signature:'Échec de la vérification du jeton CCP.'
+ signature:'Échec de la vérification du jeton CCP.',
+ pen_refused:'Ce pseudonyme n’est pas accepté. Choisissez-en un autre, de 3 à 20 caractères.',
+ pen_taken:'Ce pseudonyme est déjà pris. Choisissez-en un autre.',
+ feedback_limit:'Vous avez déjà écrit 5 messages en 24 heures. Réessayez plus tard.',
+ feedback_gone:'Ce message n’existe plus.'
 }
 function attemptKey(state){return 'emaSSO.'+state}
 async function api(action,params={}){
@@ -929,7 +934,7 @@ async function api(action,params={}){
  if(d.error){
   const key=action==='sync'&&d.error==='invalid_grant'?'Autorisation EVE expirée ou révoquée. Utilisez « Ajouter un personnage » pour la renouveler.':reasons[d.error]?reasons[d.error]:d.error.startsWith('esi_')?'Échec ESI. Dernières données conservées.':d.error.startsWith('storage_')?'Enregistrement du profil impossible. Réessayez.':(/^http_/.test(d.error)?reasons.network:invalid)
   if(profile&&action==='sync'&&d.error==='invalid_grant')for(const c of all())if(c.id===params.id)c.status='revoked'
-  throw Object.assign(Error(key),{reason:d.error,expected:['invalid_grant','esi_limited'].includes(d.error)})
+  throw Object.assign(Error(key),{reason:d.error,expected:['invalid_grant','esi_limited','pen_refused','pen_taken','feedback_limit','feedback_gone'].includes(d.error)})
  }
  return received(d,action)
 }
@@ -1057,6 +1062,7 @@ $('privacy').onclick=()=>ask(['EMA enregistre le nom, l’identifiant et l’aut
  'Pour les finances, EMA conserve aussi la date, la nature et le montant de vos autres mouvements d’ISK, ainsi que la valeur de vos avoirs à chaque import. Les textes et les noms du journal ne sont pas conservés.',
  'Ces données servent uniquement à afficher votre suivi commercial. Elles ne sont ni vendues, ni montrées aux autres joueurs.',
  'L’administrateur du site voit le nom des comptes et des personnages, leur corporation, les connexions et la date des mises à jour. Il peut effacer un historique. Ses écrans n’affichent ni ordres, ni prix, ni soldes.',
+ 'Dans Feedback, tous les joueurs connectés voient vos messages et votre pseudonyme, jamais le nom de vos personnages. Vos messages sont effacés avec votre profil.',
  'EMA garde aussi vos choix d’affichage, comme la langue et le fuseau horaire, et la dernière nouveauté lue.',
  'EMA compte chaque jour les joueurs, les comptes et les personnages, sans aucun nom.',
  'EMA compte aussi les écrans et les fonctions utilisés, en totaux sans nom. Votre profil chiffré garde seulement le jour de votre dernière utilisation de chacun. L’administrateur ne voit pas qui utilise quoi.',
@@ -1092,7 +1098,7 @@ $('restoreFile').onchange=e=>{
    for(let n=0;n<rows.length;n+=2000)total+=(await api('restore',{id:c.id,rows:rows.slice(n,n+2000)})).restored
   }
   // Display choices of the file. An unusable one is ignored.
-  if(data.prefs)await api('prefs',{rows:data.prefs.rows,blocks:data.prefs.blocks??null,hubs:data.prefs.hubs??null,zone:data.prefs.zone??null,market:!!data.prefs.market}).then(d=>readPrefs(d.prefs)).catch(e=>{if(!profile)throw e})
+  if(data.prefs)await api('prefs',{rows:data.prefs.rows,blocks:data.prefs.blocks??null,hubs:data.prefs.hubs??null,zone:data.prefs.zone??null,forecast:data.prefs.forecast||(data.prefs.market?'market':'own')}).then(d=>readPrefs(d.prefs)).catch(e=>{if(!profile)throw e})
   await loadBook()
   return t('Lignes restaurées')+' : '+count(total)
  })

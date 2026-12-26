@@ -23,15 +23,17 @@ export function number(before,trades,people={},known=new Map()){
 // CCP only gives the last price and issue date of an order: the earlier ones seen by an import are kept in "was".
 const versions=r=>[...(r.was||[]),[r.date,r.price]]
 // found: when this import read the orders. An order never seen before keeps it in "first"; a known order keeps its own, or none.
-export function carry(before,orders,found){
- const old=new Map(),first=new Map()
+// left: when this import read the finished orders. One that was open until then keeps it in "gone": CCP never says when an order was cancelled.
+export function carry(before,orders,found,left){
+ const old=new Map(),first=new Map(),gone=new Map()
+ for(const r of before)if(r.gone)gone.set(r.ref,r.gone);else if(left&&r.mode==='open'&&!gone.has(r.ref))gone.set(r.ref,left)
  for(const r of before)if(r.mode!=='trades')first.set(r.ref,first.get(r.ref)??r.first)
  for(const r of before)if(r.mode!=='trades')old.set(r.ref,[...(old.get(r.ref)||[]),...versions(r)])
  return orders.map(r=>{
   const all=new Map((old.get(r.ref)||[]).map(v=>[v[0],v]));all.delete(r.date)
   const was=[...all.values()].sort((a,b)=>Date.parse(a[0])-Date.parse(b[0])).slice(-100)
   const seen=first.has(r.ref)?first.get(r.ref):found
-  return {...r,...(was.length?{was}:{}),...(seen?{first:seen}:{})}
+  return {...r,...(was.length?{was}:{}),...(seen?{first:seen}:{}),...(r.mode==='closed'&&gone.has(r.ref)?{gone:gone.get(r.ref)}:{})}
  })
 }
 // CCP gives no link between a transaction and an order. It is deduced from item, side, place, price, dates and quantities.

@@ -58,8 +58,8 @@ export function mergeRows(c,snap,accepted,own){
  const still=new Set(replaceOpen?snap.open.map(r=>r.ref):[]),before=c.rows||[]
  const rows=new Map(before.filter(r=>!replaceOpen||r.mode!=='open'&&!(r.state==='unknown'&&still.has(r.ref))).map(r=>[r.mode+r.ref,r]))
  // An order that left the market stays in the history, even if CCP never gives its outcome.
- if(replaceOpen)for(const r of before)if(r.mode==='open'&&!still.has(r.ref)&&!rows.has('closed'+r.ref))rows.set('closed'+r.ref,{...r,mode:'closed',state:'unknown'})
- const incoming=[...carry(before,replaceOpen?snap.open:[],accepted.found),...carry(before,snap.closed||[]),...numbered(c,snap.trades||[],snap.people)]
+ if(replaceOpen)for(const r of before)if(r.mode==='open'&&!still.has(r.ref)&&!rows.has('closed'+r.ref))rows.set('closed'+r.ref,{...r,mode:'closed',state:'unknown',gone:snap.started})
+ const incoming=[...carry(before,replaceOpen?snap.open:[],accepted.found),...carry(before,snap.closed||[],undefined,snap.started),...numbered(c,snap.trades||[],snap.people)]
  for(const r of incoming)rows.set(r.mode+r.ref,{...r,character:c.id})
  relink(rows,c.linked===linkVersion?incoming:null)
  c.linked=linkVersion

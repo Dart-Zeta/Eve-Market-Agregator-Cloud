@@ -38,6 +38,8 @@ window.emaDemo=(()=>{
    const n=(i*7+Math.floor(i/7))%6,[type,p,total]=items[n],buy=i%5<2,usual=!buy&&i%4>0,amount=Math.max(1,Math.round(total*(3+i*11%9)*(buy?1.7:1)/10)),price=Math.round(p*(buy?98:109+i%6))/100
    const row={character:(usual?n:i*3)%4+1,mode:'trades',ref:String(20000+i),date:new Date(Date.now()-(10+i*1.38+i*i%7/6)*86400000).toISOString(),buy,type,location:usual?places[n%4]:[...places,60005686,1035466617946][i*5%11%6],total:amount,left:0,price,...(i%23===5?{}:{client:Math.floor(12*(i*79%97/97)**1.9)})}
    rows.push(row);charge(row,1000+i)
+   // The orders behind these sales, and a few that found no buyer.
+   if(usual){const end=Date.parse(row.date),begin=end-(2+i*13%31)*86400000,unsold=i%6===5;rows.push({...row,mode:'closed',ref:String(50000+i),date:new Date(begin).toISOString(),days:90,state:unsold?'cancelled':'expired',...(unsold?{type:items[(n+1)%6][0],price:Math.round(items[(n+1)%6][1]*112)/100,total:items[(n+1)%6][2],left:items[(n+1)%6][2],gone:end}:{clients:row.client==null?[]:[[row.client,amount,0]],exec:[row.date,Math.round(amount*price*100)/100]})})}
   }
   data={accounts:profileOf(people),rows,fees,clients:people.flatMap(p=>buyers.map((x,n)=>[p[2],n,...x])),stock:people.flatMap((p,i)=>items.map(([type,,total],n)=>[p[2],type,places[(i+n)%4],Math.ceil(total*(i+1)/5)]).filter((x,n)=>(n+i)%3).concat([[p[2],995,places[i],2+i,1+i],[p[2],[519,2048,3057,17887][i],places[i],3],[p[2],626,[60012526,60005686,60011893,1035466617946][i],2],...(i?[]:[[p[2],12005,1036000009314,1]])]))}
   books(rows,fees)
@@ -75,9 +77,9 @@ window.emaDemo=(()=>{
    c.known=[[first,Date.now()]]
    // A forecast each Monday: about three weeks of the usual sales of the character, on sale at that time.
    for(let at=(Math.floor((today/day+3)/7)*7-3)*day;at>first+30*day;at-=7*day){
-    const usual=new Map()
-    for(const r of mine)if(r.mode==='trades'&&!r.buy){const x=Date.parse(r.date);if(x<=at&&x>at-30*day){const k=r.type+'|'+r.location,o=usual.get(k)||[r.type,r.location,0,r.price,at+60*day,(items.find(x=>x[0]===r.type)?.[2]||20)/4];o[2]+=r.total;usual.set(k,o)}}
-    const d=days.find(x=>x[0]===id&&x[1]===key(at));if(d&&usual.size)d[2].f={at,m:2,o:[...usual.values()]}
+    // Orders on sale at that moment.
+    const usual=mine.filter(r=>r.mode==='closed'&&!r.buy&&r.days&&Date.parse(r.date)<=at&&(r.gone||Date.parse(r.exec[0]))>at).map(r=>[r.type,r.location,r.left||r.total,r.price,Date.parse(r.date)+90*day,(items.find(x=>x[0]===r.type)?.[2]||20)/4])
+    const d=days.find(x=>x[0]===id&&x[1]===key(at));if(d&&usual.length)d[2].f={at,m:2,o:usual}
    }
   }
   data.ledger={moves,days,next:null}
@@ -119,10 +121,18 @@ window.emaDemo=(()=>{
    finally{e.target.value=''}
   }
  })
+ // Invented messages of the feedback screen: French for a French page, English for the others.
+ const talk=()=>{
+  const fr=lang==='fr',day=n=>Date.now()-n*86400000,official=(id,at,text)=>({id,admin:true,name:null,mine:false,at,text})
+  return [
+   {id:3,admin:false,name:'Rusty Hauler',mine:true,kind:'idea',at:day(1.2),title:fr?'Exporter le Palmarès':'Export the ranking',text:fr?'Pouvoir enregistrer la liste de mes meilleurs clients dans un fichier.':'Being able to save the list of my best clients in a file.',posts:[official(5,day(.4),fr?'Bonne idée, je l’ajoute à la liste des prochaines évolutions.':'Good idea, I am adding it to the list of the next changes.')]},
+   {id:2,admin:false,name:'Quiet Miner',mine:false,kind:'question',at:day(3),title:fr?'Prévision combinée':'Combined forecast',text:fr?'Que veut dire « prudent » exactement ?':'What does “cautious” mean exactly?',posts:[official(4,day(2.7),fr?'Vous avez 9 chances sur 10 de faire au moins aussi bien.':'You have 9 chances out of 10 of doing at least as well.')]},
+   {id:1,admin:false,name:'Jita Tourist',mine:false,kind:'problem',at:day(6),title:fr?'Carte lente sur mon téléphone':'Slow map on my phone',text:fr?'La carte met plusieurs secondes à s’ouvrir.\nLe reste est rapide.':'The map takes several seconds to open.\nThe rest is fast.',posts:[]}]
+ }
  return async(action,params)=>{
   if(action==='language'){lang=params.lang;setTimeout(label)}
   if(action==='profile')setTimeout(label)
-  if(['profile','language'].includes(action))return {lang,admin:false,accounts:data.accounts}
+  if(['profile','language'].includes(action))return {lang,admin:false,feedback:true,accounts:data.accounts}
   if(action==='orders')return {rows:data.rows.map(r=>({...r})),next:null,version:''}
   if(action==='extras')return {fees:data.fees,stock:data.stock,next:null}
   if(action==='ledger')return data.ledger
@@ -130,6 +140,8 @@ window.emaDemo=(()=>{
   if(action==='prefs')return {prefs:params}
   if(action==='prices')return {prices:Object.fromEntries([...items,[519,1150000],[2048,620000]].map(([type,price])=>[type,price]))}
   if(action==='market')return {market:params.items.map(({type,place})=>{const volume=(items.find(x=>x[0]===type)?.[2]||20)*1.5,rivals=type%4+1;return {type,place,pace:volume/2/(1+rivals),volume,rivals}})}
+  if(action==='feedback-news')return {unread:1}
+  if(action==='feedback')return {name:'Rusty Hauler',next:null,topics:talk()}
   if(action==='names')return {names:Object.fromEntries(params.ids.filter(i=>names[i]).map(i=>[i,names[i]]))}
   throw Error('Connexion impossible')
  }

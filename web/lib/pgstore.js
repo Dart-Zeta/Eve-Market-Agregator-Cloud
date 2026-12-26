@@ -5,6 +5,7 @@ import {admins} from './config.js'
 import {readJournal,valuation,offers,joinDay,dayOf} from './ledger.js'
 import {pendingOf,number,carry,link,linkVersion} from './clients.js'
 import {blobStore,backupPage,pack} from './blobstore.js'
+import {feedback,feedbackSchema} from './feedback.js'
 
 // One line per order and transaction. Names, CCP identifiers, tokens and sessions stay encrypted in doc.
 // CCP descriptions of fees can hold names, so ema_fees.note is encrypted too.
@@ -42,7 +43,7 @@ export function pgStore(connectionString){
  const pool=new pg.Pool({connectionString,max:3,idleTimeoutMillis:5000,connectionTimeoutMillis:8000})
  pool.on('error',()=>console.warn('EMA database idle'))
  let prepared
- const prepare=()=>prepared??=tx(async q=>{await q('select pg_advisory_xact_lock(7203141)');await q(schema)},true).catch(e=>{prepared=null;throw e})
+ const prepare=()=>prepared??=tx(async q=>{await q('select pg_advisory_xact_lock(7203141)');await q(schema+feedbackSchema)},true).catch(e=>{prepared=null;throw e})
  async function tx(work,raw){
   if(!raw)await prepare()
   let db
@@ -192,12 +193,12 @@ export function pgStore(connectionString){
    const accepted=mergeMeta(c,snap)
    const refs=[...(snap.open||[]),...(snap.closed||[])].map(r=>r.ref)
    const before=refs.length?(await q("select * from ema_rows where k=$1 and c=$2 and mode in('open','closed') and ref=any($3::text[])",[k,cid,refs])).rows.map(rowOf):[]
-   const market=carry(before,snap.open||[],accepted.found),closed=carry(before,snap.closed||[]),trades=await numbered(q,k,cid,snap.trades||[],snap.people)
+   const market=carry(before,snap.open||[],accepted.found),closed=carry(before,snap.closed||[],undefined,snap.started),trades=await numbered(q,k,cid,snap.trades||[],snap.people)
    if(accepted.has('orders')&&snap.open){
     const still=snap.open.map(r=>r.ref)
     // An order that left the market stays in the history, even if CCP never gives its outcome.
-    await q(`insert into ema_rows select k,c,'closed',ref,date,buy,type,location,total,remaining,price,coalesce(extra,'{}')||'{"state":"unknown"}'
-     from ema_rows where k=$1 and c=$2 and mode='open' and not ref=any($3::text[]) on conflict do nothing`,[k,cid,still])
+    await q(`insert into ema_rows select k,c,'closed',ref,date,buy,type,location,total,remaining,price,coalesce(extra,'{}')||jsonb_build_object('state','unknown','gone',$4::bigint)
+     from ema_rows where k=$1 and c=$2 and mode='open' and not ref=any($3::text[]) on conflict do nothing`,[k,cid,still,snap.started])
     await q("delete from ema_rows where k=$1 and c=$2 and (mode='open' or mode='closed' and extra->>'state'='unknown' and ref=any($3::text[]))",[k,cid,still])
     await insertRows(q,k,cid,market,true)
    }
@@ -397,15 +398,17 @@ export function pgStore(connectionString){
    })
    await tx(async q=>{for(const r of (await q('select h,uid from ema_identities for update')).rows){await q('update ema_identities set uid=$2 where h=$1',[r.h,seal('identity/'+r.h,open('identity/'+r.h,r.uid))]);changed++}})
    await tx(async q=>{for(const r of (await q('select name,value from ema_settings for update')).rows)await q('update ema_settings set value=$2 where name=$1',[r.name,seal('setting/'+r.name,open('setting/'+r.name,r.value))])})
+   await store.feedback.reseal()
    return {changed}
   },
+  feedback:feedback(tx,keyOf),
   // Site settings and the report of the last automatic import. Null when never saved.
   setting:name=>tx(async q=>{const r=await q('select value from ema_settings where name=$1',[name]);return r.rowCount?open('setting/'+name,r.rows[0].value).value:null}),
   saveSetting:(name,value)=>tx(q=>q('insert into ema_settings values($1,$2) on conflict(name) do update set value=excluded.value',[name,seal('setting/'+name,{value})])),
   // Same file format as the Blob store, so one tool checks and restores both.
-  // Steps: profiles (p), character links (i), then files never copied here (b).
+  // Steps: profiles (p), character links (i), feedback (f), then files never copied here (b).
   async backup(cursor){
-   const [,step,at]=/^([pib]):([A-Za-z0-9_-]*)$/.exec(cursor||'p:')||[];requireOk(step)
+   const [,step,at]=/^([pifb]):([A-Za-z0-9_-]*)$/.exec(cursor||'p:')||[];requireOk(step)
    if(step==='p')return tx(async q=>{
     const items=[];let last=at,size=0,unreadable=0
     while(size<1500000&&items.length<50){
@@ -431,8 +434,9 @@ export function pgStore(connectionString){
    })
    if(step==='i')return tx(async q=>{
     const r=await q('select h,uid from ema_identities where h>$1 order by h limit 2000',[at])
-    return {items:r.rows.map(x=>['identity/'+x.h,x.uid]),next:r.rowCount===2000?'i:'+r.rows.at(-1).h:'b:'}
+    return {items:r.rows.map(x=>['identity/'+x.h,x.uid]),next:r.rowCount===2000?'i:'+r.rows.at(-1).h:'f:'}
    })
+   if(step==='f'){requireOk(/^\d*$/.test(at));const {items,last}=await tx(q=>store.feedback.backup(q,at||0));return {items,next:last?'f:'+last:'b:'}}
    const known=new Set(await tx(async q=>[...(await q('select k from ema_profiles')).rows.map(x=>'v2/'+x.k+'.bin'),
     ...(await q('select h from ema_identities')).rows.map(x=>'identity/'+x.h),
     ...(await q('select h from ema_removed')).rows.map(x=>x.h.startsWith('profile/')?'v2/'+x.h.slice(8)+'.bin':'identity/'+x.h)]))
