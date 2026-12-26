@@ -45,7 +45,9 @@ const feedback=(()=>{
  function form(){
   const master=profile.admin,select=$('feedbackKind'),kind=select.value
   select.replaceChildren(...Object.entries(kinds).map(([k,v])=>new Option(t(v),k)));select.value=kind||'idea'
-  $('feedbackNameField').hidden=master||!!name&&!named;$('feedbackAs').hidden=master||!name||named;$('feedbackAs').replaceChildren(t('Vous écrivez sous le nom')+' ')
+  $('feedbackNameField').hidden=master||!!name&&!named;
+  // A hidden required field would block the whole form without a word.
+  $('feedbackName').required=!$('feedbackNameField').hidden;$('feedbackAs').hidden=master||!name||named;$('feedbackAs').replaceChildren(t('Vous écrivez sous le nom')+' ')
   if(name){node($('feedbackAs'),'b',name);const b=node($('feedbackAs'),'button',t('Modifier'),()=>{named=true;$('feedbackName').value=name;form();$('feedbackName').focus()});b.type='button';b.className='link'}
   $('feedbackLeft').textContent=count([...$('feedbackText').value].length)+' / '+count(2000)
  }
