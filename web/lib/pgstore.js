@@ -1,6 +1,7 @@
 import pg from 'pg'
 import {open,seal,hash,requireOk,fail,chars,identityOf} from './util.js'
 import {mergeMeta,past,forgetHistory,forgetCharacters,outdated} from './rows.js'
+import {admins} from './config.js'
 import {readJournal,valuation,offers,joinDay,dayOf} from './ledger.js'
 import {pendingOf,number,carry,link,linkVersion} from './clients.js'
 import {blobStore,backupPage,pack} from './blobstore.js'
@@ -23,6 +24,7 @@ create table if not exists ema_moves(k text not null references ema_profiles on 
 create table if not exists ema_days(k text not null references ema_profiles on delete cascade,c int not null,day date not null,value text not null,primary key(k,c,day));
 create table if not exists ema_events(day date not null default current_date,code text not null,n int not null default 1,primary key(day,code));
 create table if not exists ema_settings(name text primary key,value text not null);
+create table if not exists ema_functions(day date not null,name text not null,phone boolean not null,own boolean not null,n int not null,primary key(day,name,phone,own));
 create table if not exists ema_usage(day date primary key,registered int,active int,accounts int,characters int,signed int not null default 0);
 do $$ begin
  if not exists(select from information_schema.columns where table_schema=current_schema() and table_name='ema_fees' and column_name='note') then alter table ema_fees add column note text; end if;
@@ -31,6 +33,7 @@ do $$ begin
  if not exists(select from information_schema.columns where table_schema=current_schema() and table_name='ema_usage' and column_name='signins') then alter table ema_usage add column signins int; end if;
 end $$;
 `
+const isAdmin=d=>chars(d).some(c=>admins.has(c.cid))
 // Tables holding lines of a character: they leave with it.
 const own=['ema_rows','ema_fees','ema_stock','ema_clients','ema_moves','ema_days']
 const stockOf=s=>[s.type,Number(s.location),Number(s.quantity),...(Number(s.copies)?[Number(s.copies)]:[])]
@@ -330,6 +333,43 @@ export function pgStore(connectionString){
    const {since,measured}=(await q('select min(day)::text since,max(measured) measured from ema_usage')).rows[0]
    return {since,measured:measured&&measured.getTime(),
     days:(await q('select day::text,registered,active,accounts,characters,signed,signins from ema_usage where day>$1::date-92 and day<=$1::date order by day',[today])).rows}
+  }),
+  // Use of the screens and functions. The daily totals hold no player reference; the profile keeps, encrypted, the last day of use of each one.
+  use:(uid,items,guard)=>tx(async q=>{
+   const {k,d}=await locked(q,uid);guard(d)
+   const today=Math.floor(Date.now()/86400000),sums=new Map();let changed=false
+   d.used??={}
+   for(const [name,phone,n] of items){const last=d.used[name]??=[0,0],slot=phone?1:0;if(last[slot]!==today){last[slot]=today;changed=true}const key=name+'|'+phone;sums.set(key,(sums.get(key)||0)+n)}
+   if(changed)await save(q,k,d)
+   // Always in the same order, so that two players never wait for each other.
+   const list=[...sums].sort().map(([key,n])=>({name:key.split('|')[0],phone:key.endsWith('true'),n}))
+   await q(`insert into ema_functions select $1,x.name,x.phone,$2,x.n from jsonb_to_recordset($3::jsonb) as x(name text,phone boolean,n int)
+    on conflict(day,name,phone,own) do update set n=ema_functions.n+excluded.n`,[dayOf(Date.now()),isAdmin(d),JSON.stringify(list)])
+  }),
+  // For the administrator: the last 7, 30 and 90 days, today included. Administrators are counted apart.
+  functions:()=>tx(async q=>{
+   const today=dayOf(Date.now()),last=Math.floor(Date.now()/86400000),spans={}
+   await q('delete from ema_functions where day<$1::date-400',[today])
+   for(const n of [7,30,90]){
+    spans[n]={active:0,list:{}}
+    for(const r of (await q(`select name,coalesce(sum(n) filter(where not own and not phone and day>$1::date-$2::int),0)::float8 computer,coalesce(sum(n) filter(where not own and phone and day>$1::date-$2::int),0)::float8 phone,
+     coalesce(sum(n) filter(where own and day>$1::date-$2::int),0)::float8 own,coalesce(sum(n) filter(where not own and day<=$1::date-$2::int),0)::float8 before from ema_functions where day>$1::date-2*$2::int and day<=$1::date group by name`,[today,n])).rows)spans[n].list[r.name]={players:0,computer:r.computer,phone:r.phone,own:r.own,before:r.before}
+   }
+   for(let from='';;){
+    const {rows}=await q('select k,doc from ema_profiles where k>$1 order by k limit 200',[from])
+    for(const x of rows){
+     let d;try{d=open(purpose(x.k),x.doc)}catch{continue}
+     if(isAdmin(d))continue
+     const used=Object.entries(d.used||{}).map(([name,days])=>[name,Math.max(...days)]),seen=Math.max(Math.floor((d.seen||0)/86400000),...used.map(u=>u[1]))
+     for(const n in spans){
+      if(seen>last-n)spans[n].active++
+      for(const [name,at] of used)if(at>last-n&&spans[n].list[name])spans[n].list[name].players++
+     }
+    }
+    if(rows.length<200)break
+    from=rows.at(-1).k
+   }
+   return {since:(await q('select min(day)::text since from ema_functions')).rows[0].since,today,spans}
   }),
   event:code=>tx(q=>q('insert into ema_events(code) values($1) on conflict(day,code) do update set n=ema_events.n+1',[String(code).slice(0,60)])).catch(()=>{}),
   // Copies every profile of the previous storage. Safe to repeat.

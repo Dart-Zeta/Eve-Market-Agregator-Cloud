@@ -1,0 +1,27 @@
+// Which screens and functions are used: names and counts only, never what the player typed or chose.
+const uses=(()=>{
+ const actions=[
+  ['click','#sync','import'],['change','#accounts,#characters,#phoneWho','who'],['click','#whenDay,#whenAll','period'],['change','#period','period'],
+  ['change','#side,#state','filter'],['click','#category,#meta,#itemType,#place','filter'],['change','#find,#assetFind,#phoneFind','find'],['click','#columns button','sort'],
+  ['change','#step,#split','split'],['click','#figuresShow','split'],['click','#whoBy button,#whatBy button,#whoLines button,#whatLines button,.phonePodium button','rankpick'],
+  ['click','#blocks,#assetBlocks button,#assetCategory,#assetGroup,#assetMeta,#assetPlace','stockfilter'],['click','#mapCategory,#mapItem','mapfilter'],['click','#showFees','fees'],['click','.copy','copy'],
+  ['change','#balanceMonth,#cashStep,#centreBy,#horizon','finance'],['click','#hubMain,#hubAll,#hubs','hubs'],['click','#forecastMarket','market'],['click','#forecastHow','how'],['click','#newsOk,#newsAll','newsbox'],
+  ['change','#lang,[data-use=lang]','lang'],['change','#zone,[data-use=zone]','zone'],['click','#add','add'],['click','#people .switch','switch'],['click','#export','export'],['change','#restoreFile','restore']]
+ let counts=new Map(),timer=0
+ function add(name){
+  if(demo||!profile||!Object.hasOwn(functions,name))return
+  const k=name+(phone.on()?'|phone':'');counts.set(k,(counts.get(k)||0)+1);timer||=setTimeout(flush,60000)
+ }
+ // One message a minute at most, and when the page is left. A failure is silent: these figures never disturb the player.
+ async function flush(){
+  clearTimeout(timer);timer=0;if(!counts.size)return
+  const items=[...counts].map(([k,n])=>[k.split('|')[0],k.endsWith('|phone'),Math.min(n,1000)]);counts.clear()
+  try{await fetch('/api/ema?action=used',{method:'POST',keepalive:true,headers:{'Content-Type':'application/json'},body:JSON.stringify({items})})}catch{}
+ }
+ for(const type of ['click','change'])document.addEventListener(type,e=>{for(const [on,where,name] of actions)if(on===type&&e.target.closest?.(where))return add(name)},true)
+ document.addEventListener('visibilitychange',()=>{if(document.hidden)flush()})
+ return {add,flush,
+  // A screen counts once each time it opens. A reload does not open it again.
+  screen(name){if(profile&&sessionStorage.used!==name){sessionStorage.used=name;add(name)}},
+  clear(){counts.clear();clearTimeout(timer);timer=0;delete sessionStorage.used}}
+})()

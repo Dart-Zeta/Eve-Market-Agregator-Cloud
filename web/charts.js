@@ -126,7 +126,7 @@ const analysis=(()=>{
   put(svg,'rect',{class:'here',x:0,y:top,width:w,height:height-top-bottom,fill:'#fff',opacity:0})
   // The amounts stay in view when a long period scrolls.
   const axis=put(box,'svg',{class:'axis',width:left-2,height:height-bottom+8,'aria-hidden':true})
-  for(const v of ticks)put(axis,'text',{x:left-8,y:y(v)+4,'text-anchor':'end'},n===1?count(v):short(v))
+  const names=n===1?ticks.map(count):marks(ticks);ticks.forEach((v,i)=>put(axis,'text',{x:left-8,y:y(v)+4,'text-anchor':'end'},names[i]))
   const find=e=>{const i=Math.floor((e.clientX-svg.getBoundingClientRect().left-left)/w);return i>=0&&i<steps.length?i:-1}
   const show=(i,cx,cy)=>{
    at=i;for(const b of boxes()){const h=b.querySelector('.here');if(h){h.setAttribute('opacity',i<0?0:.09);if(i>=0)h.setAttribute('x',left+w*i)}}

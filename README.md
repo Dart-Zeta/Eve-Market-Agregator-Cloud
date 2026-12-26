@@ -45,6 +45,7 @@ La version Web est indépendante des programmes Windows décrits plus haut. Raci
 | --- | --- |
 | web/index.html, app.js, app.css | Page joueur, à modifier directement |
 | web/zone.js, news.js | Fuseau horaire choisi, liste des nouveautés (à compléter à chaque publication) |
+| web/functions.js, uses.js | Liste des fonctions comptées et comptage sans nom |
 | web/charts.js, ranking.js, map.js, finance.js, profit.js | Écrans Analyse, Palmarès, Carte, Bilan, Trésorerie, Centres de profit et Prévision |
 | web/mobile.js | Vue simplifiée pour smartphone |
 | web/admin.html, admin.js | Administration : Comptes connectés et Système, sans ordre, prix ni solde |

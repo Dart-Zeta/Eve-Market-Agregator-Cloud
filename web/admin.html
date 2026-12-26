@@ -2,13 +2,15 @@
 <meta name="referrer" content="no-referrer"><link rel="stylesheet" href="/app.css">
 <body class="manage connected"><header><strong>EMA <small>CLOUD</small></strong><a href="/" id="back" data-i="Retour"></a></header>
 <main id="adminMain"><section><div id="statusBox"><p role="status" id="status"></p><button class="secondary" id="statusClose" data-i="Fermer"></button></div><div class="shell">
-<nav class="menu" id="menu"><button id="goPlayers" data-i="Comptes connectés"></button><button id="goUsage" data-i="Fréquentation"></button><button id="goSystem" data-i="Système"></button></nav>
+<nav class="menu" id="menu"><button id="goPlayers" data-i="Comptes connectés"></button><button id="goUsage" data-i="Fréquentation"></button><button id="goFunctions" data-i="Fonctions utilisées"></button><button id="goSystem" data-i="Système"></button></nav>
 <div class="content"><h2 id="screenTitle"></h2>
 <div id="playersView" hidden><p id="playersCount"></p><label id="playersOrder"><span data-i="Trier par"></span><select id="playersSort"></select></label><div class="gridWrap" id="players"><table id="playerRows"><thead><tr></tr></thead><tbody></tbody></table></div></div>
 <div id="usageView" hidden><p id="usageNone" data-i="Disponible seulement avec PostgreSQL."></p><div id="usageBody"><div id="usageTotals" class="totals"></div>
 <div class="row"><p id="usageSince"></p><button class="secondary" id="usageShow"></button></div>
 <div class="gridWrap" id="usageTable" hidden><table id="usageRows"><thead><tr></tr></thead><tbody></tbody></table></div>
 <div id="usageCharts"></div><p class="note" data-i="Actif : connecté au moins une fois sur 30 jours. Chaque joueur compte une fois par jour. Un jour sans mesure reste vide."></p><p class="note" data-i="Connexions totales : chaque passage par la page de connexion d’EVE Online compte. Un joueur dont la session est encore ouverte n’est pas compté."></p><div id="usageTip" class="tip" hidden></div></div></div>
+<div id="functionsView" hidden><p id="functionsNone" data-i="Disponible seulement avec PostgreSQL."></p><div id="functionsBody"><div class="row"><p id="functionsSince"></p><select id="functionsSpan"><option value="7" data-i="7 jours"></option><option value="30" data-i="30 jours" selected></option><option value="90" data-i="90 jours"></option></select></div>
+<div class="gridWrap"><table id="functionRows"><thead><tr></tr></thead><tbody></tbody></table></div><p class="note" data-i="Totaux sans nom : EMA ne montre jamais qui utilise quoi. Les administrateurs sont comptés dans une colonne à part, et dans aucune autre."></p></div></div>
 <div id="systemView" hidden><div id="totals"></div><div id="tools" class="row" hidden>
 <button class="secondary" id="backup" data-i="Télécharger la sauvegarde chiffrée"></button>
 <button class="secondary" id="reseal" data-i="Appliquer la nouvelle clé"></button>
@@ -21,4 +23,4 @@
 <div id="events" hidden><h3 data-i="Incidents des 14 derniers jours"></h3><div class="gridWrap"><table id="orders"><tbody id="lines"></tbody></table></div></div></div>
 </div></div></section></main>
 <dialog id="dialog"><form method="dialog"><p id="dialogText"></p><div class="row"><button id="dialogCancel" class="secondary" value=""></button><button id="dialogOk" class="danger" value="ok"></button></div></form></dialog>
-<script src="/texts.js"></script><script src="/usage.js"></script><script src="/admin.js"></script></html>
+<script src="/texts.js"></script><script src="/usage.js"></script><script src="/functions.js"></script><script src="/admin.js"></script></html>

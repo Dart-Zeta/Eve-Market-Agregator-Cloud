@@ -48,8 +48,8 @@ readAddress()
 // Display choices, saved in the profile: time zone, rows per page, blocks of the Stock screen (EVE categories, -1 for the total) and main hubs of the profit centres.
 const firstBlocks=[-1,6,7,8,18,25]
 const firstHubs=[60003760,60008494,60011866,60004588,60005686],display=['blocks','hubs']
-let prefs={rows:10,blocks:null,hubs:null,zone:null},saving=0
-function readPrefs(p){prefs={rows:p?.rows||10,blocks:p?.blocks||null,hubs:p?.hubs||null,zone:p?.zone||null};setZone(prefs.zone);picked.blocks=new Set(prefs.blocks||firstBlocks);picked.hubs=new Set(prefs.hubs||firstHubs)}
+let prefs={rows:10,blocks:null,hubs:null,zone:null,market:false},saving=0
+function readPrefs(p){prefs={rows:p?.rows||10,blocks:p?.blocks||null,hubs:p?.hubs||null,zone:p?.zone||null,market:!!p?.market};setZone(prefs.zone);picked.blocks=new Set(prefs.blocks||firstBlocks);picked.hubs=new Set(prefs.hubs||firstHubs)}
 function savePrefs(change){
  Object.assign(prefs,change);clearTimeout(saving)
  saving=setTimeout(async()=>{saving=0;try{await api('prefs',prefs)}catch(e){$('status').className='error';$('status').textContent=t(e.message)}},300)
@@ -93,6 +93,7 @@ function switchScreen(){
  $('management').hidden=!manage;$('aboutScreen').hidden=screen!=='about';$('newsScreen').hidden=screen!=='news';for(const id of ['accounts','characters'])$(id).hidden=['about','news'].includes(screen)
  $('screenTitle').textContent=t(screens[screen][1])
  if(profile)sessionStorage.screen=screen
+ uses.screen(screen)
  $('menu').setAttribute('aria-label',t('Menu'))
  for(const [id,name] of [['mapIn','Zoomer'],['mapOut','Dézoomer'],['mapAll','Voir toute la carte']]){$(id).title=t(name);$(id).setAttribute('aria-label',t(name))}
  for(const [name,[id]] of Object.entries(screens))if(name===screen)$(id).setAttribute('aria-current','page');else $(id).removeAttribute('aria-current')
@@ -887,7 +888,7 @@ function eraseAccount(a){
 $('eraseSure').onchange=()=>{$('eraseOk').disabled=!$('eraseSure').checked}
 $('eraseExport').onclick=async()=>{$('eraseExport').disabled=true;await run(exportData);$('eraseExport').disabled=false}
 function clearSession(){
- book=null;jobs=null;clearTimeout(saving);saving=0;readPrefs();stockMap.clear();analysis.clear();finance.clear();phone.clear();feesSize=10;$('jobs').hidden=true;resetFilters();delete sessionStorage.screen
+ book=null;jobs=null;clearTimeout(saving);saving=0;readPrefs();stockMap.clear();analysis.clear();finance.clear();phone.clear();uses.clear();feesSize=10;$('jobs').hidden=true;resetFilters();delete sessionStorage.screen
  history.replaceState(null,'','/');readAddress()
  for(const key of ['lines','itemType','category','itemTypePanel','categoryPanel','counters','tradesDate','tradesEmpty','bars','cash','worth','nextRead','assetBlocks','assetDate','oldest','lastImport','columns','basis','mapBasis','mapDate','mapWarning','assetWarning','placePanel','assetPlacePanel','blocksPanel','hubsPanel','hubs','place','assetPlace','blocks','remaining','orderWarning'])$(key).replaceChildren()
  for(const id of ['assetCategory','assetGroup','assetMeta','meta','mapCategory','mapItem'])for(const x of [id,id+'Panel'])$(x).replaceChildren()
@@ -1023,7 +1024,7 @@ function start(data){run(async()=>{
 })}
 
 $('sso').onclick=()=>start({})
-$('logout').onclick=()=>run(async()=>{await api('logout');clearSession()})
+$('logout').onclick=()=>run(async()=>{await uses.flush();await api('logout');clearSession()})
 // CCP asks which EVE account and character. The new account takes the character's name.
 $('add').onclick=()=>start({})
 // Every character is tried. One failure never stops the others.
@@ -1032,7 +1033,7 @@ $('sync').onclick=()=>{
  if(!on.length&&all().length)run(async()=>t('L’import est désactivé pour tous vos personnages. Réactivez-le dans « Comptes EVE ».'))
  else importAll(on,{skipped:all().filter(c=>c.off).map(c=>c.name)})
 }
-$('logoutAll').onclick=()=>run(async()=>{await api('logout-all');clearSession()})
+$('logoutAll').onclick=()=>run(async()=>{await uses.flush();await api('logout-all');clearSession()})
 $('remove').onclick=async()=>{
  if(await ask(t('Supprimer définitivement le profil et tout son historique ? Exportez d’abord vos données si vous souhaitez les garder.'),{danger:true}))run(async()=>{await api('delete',{confirm:true});clearSession();return t('Terminé.')})
 }
@@ -1052,6 +1053,7 @@ $('privacy').onclick=()=>ask(['EMA enregistre le nom, l’identifiant et l’aut
  'L’administrateur du site voit le nom des comptes et des personnages, leur corporation, les connexions et la date des mises à jour. Il peut effacer un historique. Ses écrans n’affichent ni ordres, ni prix, ni soldes.',
  'EMA garde aussi vos choix d’affichage, comme la langue et le fuseau horaire, et la dernière nouveauté lue.',
  'EMA compte chaque jour les joueurs, les comptes et les personnages, sans aucun nom.',
+ 'EMA compte aussi les écrans et les fonctions utilisés, en totaux sans nom. Votre profil chiffré garde seulement le jour de votre dernière utilisation de chacun. L’administrateur ne voit pas qui utilise quoi.',
  'Vous pouvez aussi effacer les données d’un seul compte EVE. Une sauvegarde faite auparavant par l’administrateur les contient encore.',
  'Elles sont stockées à Francfort, en Allemagne. L’hébergeur, Vercel, est une société américaine.',
  'Un seul cookie, indispensable à la connexion, est utilisé. Il expire après huit heures.',
@@ -1084,7 +1086,7 @@ $('restoreFile').onchange=e=>{
    for(let n=0;n<rows.length;n+=2000)total+=(await api('restore',{id:c.id,rows:rows.slice(n,n+2000)})).restored
   }
   // Display choices of the file. An unusable one is ignored.
-  if(data.prefs)await api('prefs',{rows:data.prefs.rows,blocks:data.prefs.blocks??null,hubs:data.prefs.hubs??null,zone:data.prefs.zone??null}).then(d=>readPrefs(d.prefs)).catch(e=>{if(!profile)throw e})
+  if(data.prefs)await api('prefs',{rows:data.prefs.rows,blocks:data.prefs.blocks??null,hubs:data.prefs.hubs??null,zone:data.prefs.zone??null,market:!!data.prefs.market}).then(d=>readPrefs(d.prefs)).catch(e=>{if(!profile)throw e})
   await loadBook()
   return t('Lignes restaurées')+' : '+count(total)
  })

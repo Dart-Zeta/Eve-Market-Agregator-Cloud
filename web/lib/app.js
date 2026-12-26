@@ -1,10 +1,10 @@
-import {origin,client,admins,keyState,cronSecret,release} from './config.js'
+import {origin,client,admins,keyState,cronSecret,release,functions} from './config.js'
 import {store} from './store.js'
 import {resealPage} from './blobstore.js'
 import {id,hash,requireOk,fail,chars,seal,open} from './util.js'
 import {login,scopes,exchange,revoke} from './sso.js'
 import {download,due,pauseOf,resolve,whois,averages,locate,liquidity} from './esi.js'
-import {thin} from './ledger.js'
+import {largest} from './ledger.js'
 import {plan,shown,readAuto,saveAuto,maxDays,again} from './auto.js'
 const session=28800000,pageSize=12000,feePage=10000,clientPage=20000
 const label=x=>{requireOk(typeof x==='string'&&x.trim()&&x.trim().length<=40);return x.trim()}
@@ -69,7 +69,7 @@ export async function syncCharacter(uid,cid,guard=()=>{},manual=false){
  if(unnamed.length)snap.people=await whois(unnamed)
  snap.prices=await averages()
  // Never a reason to fail: without an answer, the weekly record keeps the player's own sales only.
- const few=thin(c,snap);if(few.length)snap.market=await liquidity(few,6000)
+ const main=largest(c,snap);if(main.length)snap.market=await liquidity(main,6000)
  await store.saveSync(uid,cid,snap,guard)
  return {state:snap.failures.length?'partial':'updated'}
 }
@@ -158,10 +158,10 @@ export async function dispatch(action,p,token){
  if(action==='logout-all'){await store.update(uid,x=>{x.sessions={}});return {end:true}}
  if(action==='language')return profile((await store.update(uid,x=>{guard(x);speak(x,language(p.lang))})).d,current)
  if(action==='prefs'){
-  // Display choices of the player: time zone, blocks of the Stock screen (EVE categories, -1 for the total), rows per page and main hubs of the profit centres.
-  requireOk(p.zone==null||zoneKnown(p.zone))
+  // Display choices of the player: time zone, method of the forecast (market or own sales), blocks of the Stock screen (EVE categories, -1 for the total), rows per page and main hubs of the profit centres.
+  requireOk((p.zone==null||zoneKnown(p.zone))&&(p.market==null||typeof p.market==='boolean'))
   requireOk([10,50,100].includes(p.rows)&&(p.hubs==null||Array.isArray(p.hubs)&&p.hubs.length<=100&&p.hubs.every(x=>Number.isSafeInteger(x)&&x>0))&&(p.blocks===null||Array.isArray(p.blocks)&&p.blocks.length<=100&&p.blocks.every(x=>Number.isSafeInteger(x)&&x>=-1&&x<1000000)))
-  const {d:saved}=await store.update(uid,x=>{guard(x);const hubs=p.hubs===undefined?x.prefs?.hubs:p.hubs,zone=p.zone===undefined?x.prefs?.zone:p.zone;x.prefs={blocks:p.blocks&&[...new Set(p.blocks)],rows:p.rows,...hubs&&{hubs:[...new Set(hubs)]},...zone&&{zone}}})
+  const {d:saved}=await store.update(uid,x=>{guard(x);const hubs=p.hubs===undefined?x.prefs?.hubs:p.hubs,zone=p.zone===undefined?x.prefs?.zone:p.zone,byMarket=p.market===undefined?x.prefs?.market:p.market;x.prefs={blocks:p.blocks&&[...new Set(p.blocks)],rows:p.rows,...hubs&&{hubs:[...new Set(hubs)]},...zone&&{zone},...byMarket&&{market:true}}})
   return {prefs:saved.prefs}
  }
  if(action==='rename'){
@@ -197,6 +197,12 @@ export async function dispatch(action,p,token){
  if(action==='news'){
   requireOk(Number.isSafeInteger(p.last)&&p.last>0&&p.last<=release)
   await store.update(uid,x=>{guard(x);if(x.news>=p.last)return false;x.news=p.last;delete x.since})
+  return {}
+ }
+ if(action==='used'){
+  // Screens and functions used since the last message: a name of the list, on the phone view or not, how many times.
+  requireOk(Array.isArray(p.items)&&p.items.length>0&&p.items.length<=2*functions.length&&p.items.every(x=>Array.isArray(x)&&x.length===3&&functions.includes(x[0])&&typeof x[1]==='boolean'&&Number.isSafeInteger(x[2])&&x[2]>0&&x[2]<=1000))
+  await store.use?.(uid,p.items,guard)
   return {}
  }
  if(action==='extras')return store.extras(uid,d,p.from??null,feePage)
@@ -264,6 +270,7 @@ export async function dispatch(action,p,token){
    await store.measure()
    return {now:Date.now(),...await store.usage()}
   }
+  if(action==='admin-functions')return store.functions?store.functions():{since:null,spans:null}
   if(action==='admin-auto'){
    requireOk(store.setting&&typeof p.on==='boolean'&&Number.isInteger(p.days)&&p.days>=1&&p.days<=maxDays)
    await saveAuto({on:p.on,days:p.days})

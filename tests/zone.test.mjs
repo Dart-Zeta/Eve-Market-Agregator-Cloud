@@ -2,7 +2,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
-import {release} from '../web/lib/config.js'
+import {release,functions as counted} from '../web/lib/config.js'
 const source=name=>readFileSync(new URL('../web/'+name,import.meta.url),'utf8')
 const calendarOf=new Function('localeOf','lang',source('zone.js')+';return calendarOf')(()=>'fr-FR','fr')
 const H=3600000,iso=x=>new Date(x).toISOString().slice(0,16),at=s=>Date.parse(s+'Z')
@@ -32,4 +32,12 @@ test('list of changes: same number as the server, latest first, translated',()=>
  assert.equal(releases[0].id,release);assert(releases.every((r,n)=>r.list.length&&Date.parse(r.at)&&(!n||r.id<releases[n-1].id&&Date.parse(r.at)<Date.parse(releases[n-1].at))))
  const keys=new Set(source('../web.tsv').split('\n').concat(source('../web-more.tsv').split('\n')).map(l=>l.split('|')[0]))
  for(const r of releases)for(const text of r.list)assert(keys.has(text),text)
+})
+test('use of the functions: same names on the page and the server, every screen included',()=>{
+ const {functions,functionScreens}=new Function(source('functions.js')+';return {functions,functionScreens}')(),names=Object.keys(functions)
+ assert.deepEqual(names,counted)
+ const screens=[...source('app.js').match(/const screens=\{(.*)\}/)[1].matchAll(/(\w+):\[/g)].map(m=>m[1]).filter(x=>x!=='more')
+ assert.deepEqual(names.slice(0,functionScreens),screens)
+ const actions=new Set([...source('uses.js').matchAll(/\['(?:click|change)','[^']+','(\w+)'\]/g)].map(m=>m[1]).concat('zoom'))
+ assert.deepEqual([...actions].sort(),names.slice(functionScreens).sort())
 })

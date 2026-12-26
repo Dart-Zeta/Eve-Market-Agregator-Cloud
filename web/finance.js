@@ -202,7 +202,7 @@ const finance=(()=>{
    if(!drag)return
    const [a,b]=show(),{moved}=drag,list=area.columns,before=zoom,step=drawn.step;drop()
    if(!moved)return
-   zoom={from:list[a].from,to:list[b].to}
+   zoom={from:list[a].from,to:list[b].to};uses.add('zoom')
    // Everything taken and nothing more to show: the view stays.
    if(b-a+1===list.length&&detail($('cashStep').value)===step){zoom=before;return}
    opened=true;render(people)

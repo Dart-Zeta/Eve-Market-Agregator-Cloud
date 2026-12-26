@@ -141,42 +141,50 @@ const profit=(()=>{
   for(const {r,at:x} of book.sold)if(x>at-30*day&&x<=at)add(r.character,1,r.total*r.price)
   return id=>{for(const k of [id,0]){const x=paid.get(k);if(x?.[1]&&x[0]>0)return Math.min(.15,x[0]/x[1])}return 0}
  }
- // Market volumes help when an item was sold less than ten times in 30 days: they weigh as much as ten more days of sales.
- // For an item never sold, the days its order already waited count, so the estimate goes down with time.
- const enough=10,credit=10,liquid=new Map()
- let asked=0,reading=false
- function blend(own,market,seen){
-  if(!market||own?.n>=enough)return null
-  return {pace:((own?.quantity||0)+market*credit)/((own?own.span:Math.min(30,seen))+credit)}
- }
- // Reads the market of the orders that need it, the largest first, then draws again. Kept for an hour.
- async function readMarket(orders,at){
-  if(reading||Date.now()-asked<60000)return
-  const sold=paces(at),groups=new Map()
-  for(const o of orders){
-   const k=keyOf(o.type,o.place);if(!o.region||sold.get(k)?.n>=enough||liquid.get(k)?.until>Date.now())continue
-   const g=groups.get(k)||{type:o.type,place:o.place,region:o.region,price:Infinity,own:[],value:0};g.price=Math.min(g.price,o.price);g.own.push(o.ref);g.value+=o.left*o.price;groups.set(k,g)
+ // The other method: the market alone, whatever the player sold. The two are never mixed. CCP's volumes are kept for an hour.
+ const liquid=new Map(),missed=new Map(),chunk=20,atOnce=60,pause=61000
+ let asked=0,reading=false,again=0
+ const byMarket=()=>!!prefs.market
+ const fresh=k=>liquid.get(k)?.until>Date.now()
+ // Orders grouped by item and place, the largest value first. An order without a region cannot be looked up.
+ function wanted(orders){
+  const groups=new Map()
+  for(const o of orders)if(o.region){
+   const k=keyOf(o.type,o.place),g=groups.get(k)||{type:o.type,place:o.place,region:o.region,price:Infinity,own:[],value:0};g.price=Math.min(g.price,o.price);g.own.push(o.ref);g.value+=o.left*o.price;groups.set(k,g)
   }
-  const list=[...groups.values()].sort((x,y)=>y.value-x.value).slice(0,60).map(({value,...g})=>({...g,own:g.own.slice(0,400)}));if(!list.length)return
-  asked=Date.now();reading=true;const mine=book
-  try{for(let n=0;n<list.length;n+=20)for(const x of (await api('market',{items:list.slice(n,n+20)})).market)liquid.set(keyOf(x.type,x.place),{...x,until:Date.now()+3600000})}catch{}
+  return [...groups].sort((x,y)=>y[1].value-x[1].value)
+ }
+ // CCP limits the number of volumes read each minute: sixty items at a time, then the next ones a minute later.
+ async function readMarket(groups){
+  const left=groups.filter(([k])=>!fresh(k)),visible=()=>people&&book&&screen==='forecast'&&byMarket();clearTimeout(again)
+  if(reading||!left.length)return
+  const wait=asked+pause-Date.now();if(wait>0){again=setTimeout(()=>{if(visible())renderBook()},wait);return}
+  asked=Date.now();reading=true;const mine=book,list=left.slice(0,atOnce)
+  for(let n=0;n<list.length&&book===mine;n+=chunk){
+   const part=list.slice(n,n+chunk)
+   try{for(const x of (await api('market',{items:part.map(([,{value,...g}])=>({...g,own:g.own.slice(0,400)}))})).market)liquid.set(keyOf(x.type,x.place),{pace:x.pace,until:Date.now()+3600000})}catch{}
+   // Three times without an answer: left out for ten minutes.
+   for(const [k] of part)if(fresh(k))missed.delete(k);else{const times=(missed.get(k)||0)+1;missed.set(k,times);if(times>2){liquid.set(k,{pace:null,until:Date.now()+600000});missed.delete(k)}}
+   if(n+chunk<list.length&&book===mine&&visible())renderBook()
+  }
   reading=false
-  if(book===mine&&people&&screen==='forecast')renderBook()
+  if(book===mine&&visible())renderBook()
  }
  // Orders for the same item in the same place share one pace, the cheapest first. until: days before the order ends.
  function plan(orders,at){
-  const pace=paces(at),tax=taxes(at),groups=new Map()
+  const market=byMarket(),pace=market?null:paces(at),tax=taxes(at),groups=new Map()
   for(const o of orders){const k=keyOf(o.type,o.place);if(!groups.has(k))groups.set(k,[]);groups.get(k).push({...o,net:o.price*(1-tax(o.id)),until:o.end?Math.max(0,(o.end-at)/day):Infinity})}
   const out=[]
-  for(const [k,list] of groups){list.sort((x,y)=>x.price-y.price);const p=pace.get(k);
-   const seen=Math.max(...list.map(o=>o.seen||0)),market=list.find(o=>o.market!=null)?.market??(orders.now?liquid.get(k)?.pace:null),mix=blend(p,market,seen)
-   list.forEach(o=>{o.pace=mix?mix.pace:p?.pace||0;o.trust=p?.trust||(mix?1:0);o.mixed=!!mix});out.push(list)}
-  // apart: factor of the lines helped by the market, less certain.
-  function run(factor,apart=factor){
+  for(const [k,list] of groups){
+   list.sort((x,y)=>x.price-y.price);const p=pace?.get(k),n=market?orders.now?liquid.get(k)?.pace:list.find(o=>o.market!=null)?.market:p?.pace
+   for(const o of list){o.pace=n||0;o.trust=market?o.pace?1:0:p?.trust||0}
+   out.push(list)
+  }
+  function run(factor){
    const lines=[]
    for(const list of out){let start=0;for(const o of list){
     if(!o.pace){lines.push({o,sold:()=>0,most:0});continue}
-    const speed=o.pace*(o.mixed?apart:factor),begin=Math.min(start,o.until),stop=Math.min(begin+o.left/speed,o.until),most=(stop-begin)*speed
+    const speed=o.pace*factor,begin=Math.min(start,o.until),stop=Math.min(begin+o.left/speed,o.until),most=(stop-begin)*speed
     lines.push({o,begin,stop,speed,most,sold:d=>Math.min(most,Math.max(0,d-begin)*speed)});start=Math.max(start,stop)
    }}
    return lines
@@ -184,14 +192,16 @@ const profit=(()=>{
   return {run,income:(lines,d,mine)=>lines.reduce((v,l)=>mine.has(l.o.id)?v+l.sold(d)*l.o.net:v,0)}
  }
  const readAt=p=>p.synced?p.synced*1000:demo?Date.now():0
- const waiting=()=>book.rows.filter(r=>r.mode==='open'&&!r.buy&&r.left>0&&stateOf(r)==='open').map(r=>({id:r.character,ref:r.ref,region:r.region,type:r.type,place:r.location,left:r.left,price:r.price,seen:Math.max(0,Date.now()-Math.min(Date.parse(r.date),r.first||Infinity))/day,end:r.days?Date.parse(r.date)+r.days*day:0}))
+ const waiting=()=>book.rows.filter(r=>r.mode==='open'&&!r.buy&&r.left>0&&stateOf(r)==='open').map(r=>({id:r.character,ref:r.ref,region:r.region,type:r.type,place:r.location,left:r.left,price:r.price,end:r.days?Date.parse(r.date)+r.days*day:0}))
  // Forecasts recorded each week, compared with what these items really brought.
  function past(){
   const weeks=new Map(),done=[]
   for(const [id,,v] of book.ledger.days)if(v.f){const w=Math.floor((v.f.at/day+3)/7);if(!weeks.has(w))weeks.set(w,[]);weeks.get(w).push({id,...v.f})}
   for(const list of weeks.values()){
-   const mine=list.filter(f=>people.has(f.id));if(!mine.length)continue
-   const at=Math.max(...mine.map(f=>f.at)),p=plan(list.flatMap(f=>f.o.map(([type,place,left,price,end,market,seen])=>({id:f.id,type,place,left,price,end,market,seen}))),at),lines=p.run(1),tax=taxes(at)
+   // For the market, only the orders whose pace was recorded that week.
+   if(byMarket()&&!list.every(f=>f.m===2))continue
+   const mine=list.filter(f=>people.has(f.id)).map(f=>byMarket()?{...f,o:f.o.filter(o=>o[5]!=null)}:f);if(!mine.some(f=>f.o.length))continue
+   const at=Math.max(...mine.map(f=>f.at)),p=plan(list.flatMap(f=>f.o.map(([type,place,left,price,end,market])=>({id:f.id,type,place,left,price,end,market}))),at),lines=p.run(1),tax=taxes(at)
    for(const days of [7,30]){
     if(!mine.every(f=>readAt(people.get(f.id))>=at+days*day))continue
     let real=0
@@ -206,24 +216,29 @@ const profit=(()=>{
  }
  const rhythm=v=>t('{n} par jour').replace('{n}',v.toLocaleString(localeOf(lang),{maximumSignificantDigits:v<10?2:3}))
  const lasting=(key,n)=>t(key).replace('{n}',count(Math.max(1,Math.round(n))))
- const method=['Pour chaque ordre de vente, EMA estime combien d’objets se vendront par jour, puis multiplie par le prix affiché et retire la taxe de vente.','10 ventes ou plus de l’objet en 30 jours au même endroit : seules vos ventes comptent.','De 1 à 9 ventes : EMA mélange vos ventes et le marché.','Aucune vente : l’estimation vient du marché. Elle baisse quand l’ordre attend sans rien vendre.','Rythme du marché : la moitié du volume échangé chaque jour dans la région, partagée entre vous et les ordres de vente au même prix ou moins chers, au même endroit.','Exemple : 100 objets échangés par jour et 4 ordres concurrents. 100 ÷ 2 ÷ 5 = environ 10 ventes par jour pour vous.','Limites : CCP donne les volumes par région, pas par station, et ne dit pas s’ils ont servi des ordres de vente ou d’achat. Cette méthode est provisoire et sera affinée.']
+ const method=['EMA propose deux méthodes, jamais mélangées. L’interrupteur choisit celle de tout l’écran, et votre choix est gardé.',
+  'Dans les deux cas, EMA estime combien d’objets se vendront par jour, multiplie par le prix affiché et retire la taxe de vente.',
+  'VOS VENTES (interrupteur éteint) : le rythme de vos ventes des 30 derniers jours, pour chaque objet et chaque lieu. Un objet que vous n’y avez pas vendu pendant ces 30 jours est affiché, mais pas compté.',
+  'LE MARCHÉ (interrupteur allumé) : la moitié du volume échangé chaque jour dans la région, partagée entre vous et les ordres de vente au même prix ou moins chers, au même endroit. Vos propres ventes ne comptent pas.',
+  'Exemple : 100 objets échangés par jour et 4 ordres concurrents. 100 ÷ 2 ÷ 5 = environ 10 ventes par jour pour vous.',
+  'Limites du marché : EMA ne compare pas votre prix à celui des ventes récentes. Si vous vendez bien plus cher que le marché, le résultat est trop haut. CCP donne les volumes par région, pas par station, et ne dit pas s’ils ont servi des ordres de vente ou d’achat.']
  function renderForecast(){
   const {cards,minus,percent,say,heads,written,line}=kit(),known=[...people.values()].filter(p=>p.balance!=null),read=[...people.values()].map(p=>p.synced||0).filter(Boolean),at=read.length?Math.max(...read)*1000:Date.now(),days=+$('horizon').value
-  const all=Object.assign(waiting(),{now:true}),p=plan(all,at),width=range(at),mid=p.run(1),low=p.run(width.low,Math.min(.4,width.low)),high=p.run(width.high,Math.max(1.8,width.high)),income=(lines,d)=>p.income(lines,d,people)
+  const all=Object.assign(waiting(),{now:true}),market=byMarket(),p=plan(all,at),width=market?{low:.4,high:1.8,fixed:false}:range(at),mid=p.run(1),low=p.run(width.low),high=p.run(width.high),income=(lines,d)=>p.income(lines,d,people)
   const own=mid.filter(l=>people.has(l.o.id)),blind=own.filter(l=>!l.o.pace),balance=known.reduce((v,x)=>v+x.balance,0),want=income(mid,days),about=v=>'≈ '+minus(v)
   state.forecast={at,days,balance,orders:own.length,blind:blind.length,low:income(low,days),mid:want,high:income(high,days),range:width}
-  const helped=own.filter(l=>l.o.mixed),aided=income(helped,days);Object.assign(state.forecast,{helped:helped.length,aided});readMarket(all,at)
+  const groups=market?wanted(all):[],answered=groups.filter(([k])=>fresh(k)).length;Object.assign(state.forecast,{market,read:answered,asked:groups.length})
+  $('forecastMarket').textContent=t('Estimer d’après le marché');$('forecastMarket').setAttribute('aria-checked',String(market));$('forecastHow').textContent=t('Comprendre les deux méthodes')
+  $('forecastMethod').textContent=t(market?'Méthode : le marché':'Méthode : vos ventes')+(answered<groups.length?' · '+t('Lecture du marché : {n} sur {total} objets').replace('{n}',count(answered)).replace('{total}',count(groups.length)):'')
   const inDays=n=>t('Sous {n} jours').replace('{n}',n)
   cards($('forecastCards'),[
    ['Solde actuel',known.length?minus(balance):'—',t('Portefeuille réel au dernier import'),'',known.length?balance:null],
    ['ISK attendu',about(want),inDays(days)+' · '+minus(income(low,days))+' – '+minus(income(high,days)),'',want],
    ['Solde estimé',known.length?about(balance+want):'—',inDays(days)+' · '+t('Sans nouvel achat ni nouvel ordre'),'',known.length?balance+want:null],
    ['Ordres non comptés',minus(blind.reduce((v,l)=>v+l.o.left*l.o.price,0)),t('Sans rythme de vente connu')+' : '+count(blind.length),'',blind.reduce((v,l)=>v+l.o.left*l.o.price,0)]])
-  const note=$('forecastNote');note.replaceChildren();node(note,'b',t('Estimation, pas une promesse.'));note.append(' '+t('EMA suppose que vos ordres se vendent au rythme de vos 30 derniers jours, au prix affiché. Un concurrent moins cher ou un changement du marché peut tout modifier.')+(width.fixed?' '+t('Votre historique est encore court : l’écart entre prudent et favorable est fixé à 50 %.'):''))
-  if(helped.length)note.append(' '+t('Pour les objets que vous avez peu ou pas vendus, EMA s’aide aussi des volumes du marché :')+' '+about(aided)+' ISK.')
-  note.append(' ');Object.assign(node(note,'button',t('Comment est-ce calculé ?'),()=>ask(method.map(t).join('\n\n'),{notice:true})),{type:'button',className:'link',id:'forecastHow'})
+  const note=$('forecastNote');note.replaceChildren();node(note,'b',t('Estimation, pas une promesse.'));note.append(' '+t(market?'EMA suppose que vos ordres prennent leur part des volumes du marché, sans regarder si votre prix est plus haut que celui des ventes récentes. Si vous vendez bien plus cher que le marché, le résultat est trop haut.':'EMA suppose que vos ordres se vendent au rythme de vos 30 derniers jours, au prix affiché. Un concurrent moins cher ou un changement du marché peut tout modifier.')+(width.fixed?' '+t('Votre historique est encore court : l’écart entre prudent et favorable est fixé à 50 %.'):''))
   const body=heads('outlookRows',[7,30,90].map(n=>t('{n} jours').replace('{n}',n))),put=(name,why,lines,cls)=>line(body,t(name),t(why),[7,30,90].map(d=>income(lines,d)),cls)
-  put('Prudent','Rythme de vos semaines les plus lentes',low);put('Probable','Rythme moyen de vos ventes',mid,'sum');put('Favorable','Rythme de vos meilleures semaines',high)
+  put('Prudent',market?'40 % de votre part du marché':'Rythme de vos semaines les plus lentes',low);put('Probable',market?'Votre part moyenne du marché':'Rythme moyen de vos ventes',mid,'sum');put('Favorable',market?'180 % de votre part du marché':'Rythme de vos meilleures semaines',high)
   // Null: not known for this order. Those lines stay at the end, both ways.
   const item=l=>book.types[l.o.type]?.[0]||'#'+l.o.type,late=l=>l.o.left-l.most>=.5
   const columns={item:['Objet',item],left:['Reste à vendre',l=>l.o.left],value:['Valeur au prix affiché',l=>l.o.left*l.o.price],pace:['Rythme de vente',l=>l.o.pace||null],end:['Tout vendu dans',l=>l.o.pace?late(l)?l.o.until:l.stop:null],want:['ISK attendu',l=>l.o.pace?l.sold(days)*l.o.net:null],trust:['Fiabilité',l=>l.o.trust||null]}
@@ -243,7 +258,6 @@ const profit=(()=>{
    else if(late(l)){node(when,'span',lasting('Expire dans {n} j',o.until)).className='late';node(when,'small',t('Invendus estimés')+' : '+count(Math.round(unsold)))}
    else when.textContent=lasting('≈ {n} j',l.stop)
    node(tr,'td',o.pace?minus(l.sold(days)*o.net):t('Non compté'));node(node(tr,'td',''),'span',t(['Inconnue','Faible','Moyenne','Bonne'][o.trust])).className='trust t'+o.trust
-   if(o.mixed)node(tr.lastChild,'small',t('Estimé d’après le marché'))
   }
   $('forecastEmpty').hidden=own.length>0;$('forecastEmpty').textContent=t('Aucun ordre de vente en cours.');$('forecastRows').hidden=!own.length
   const checks=past(),table=heads('pastRows',checks.length?['Durée','Prévu','Réel','Écart'].map(x=>t(x)):[]);state.past=checks
@@ -252,15 +266,16 @@ const profit=(()=>{
   $('pastEmpty').hidden=checks.length>0;$('pastEmpty').textContent=t('EMA enregistre une prévision par semaine. La première comparaison apparaîtra 7 jours après la première prévision.')
   $('forecastEnd').replaceChildren();say($('forecastEnd'),[t('Taxes de vente déduites. Les futurs achats, les nouveaux ordres et les autres dépenses ne sont pas prévus. L’ISK de vos ordres d’achat a déjà quitté votre portefeuille.')])
   curve(at,days,balance,known.length?[low,mid,high].map(lines=>d=>balance+income(lines,d)):null)
+  if(market)readMarket(groups)
  }
  function curve(at,days,balance,lines){
-  const box=$('forecastChart'),{put,scale,short,mark}=tools(),width=box.clientWidth,height=260,left=66,right=22,top=22,bottom=26;box.replaceChildren();if(!width||!lines)return
+  const box=$('forecastChart'),{put,scale,marks,mark}=tools(),width=box.clientWidth,height=260,right=22,top=22,bottom=26;box.replaceChildren();if(!width||!lines)return
   const back=[];for(let n=30;n>0;n--){const x=Math.floor((at-n*day)/day)*day+day;if(x<at)back.push([x,kit().total(x)])}back.push([at,balance])
   const steps=[...Array(31)].map((_,i)=>days*i/30),[low,mid,high]=lines.map(f=>steps.map(d=>[at+d*day,f(d)])),values=[...back.map(p=>p[1]).filter(v=>v!=null),...low.map(p=>p[1]),...high.map(p=>p[1])]
-  const ticks=scale(Math.min(...values),Math.max(...values)),bottomValue=ticks[0],topValue=ticks.at(-1),from=back[0][0],to=at+days*day
+  const ticks=scale(Math.min(...values),Math.max(...values)),names=marks(ticks),left=Math.max(66,16+7*Math.max(...names.map(n=>n.length))),bottomValue=ticks[0],topValue=ticks.at(-1),from=back[0][0],to=at+days*day
   const x=v=>left+(v-from)/(to-from)*(width-left-right),y=v=>top+(topValue-v)/(topValue-bottomValue)*(height-top-bottom),path=list=>list.map((p,i)=>(i?'L':'M')+x(p[0]).toFixed(1)+' '+y(p[1]).toFixed(1)).join('')
   const svg=put(box,'svg',{width,height,role:'img','aria-labelledby':'forecastTitle'})
-  for(const v of ticks){put(svg,'line',{x1:left,x2:width-right,y1:y(v),y2:y(v),stroke:'#1e3047'});put(svg,'text',{x:left-8,y:y(v)+4,'text-anchor':'end'},short(v))}
+  ticks.forEach((v,i)=>{put(svg,'line',{x1:left,x2:width-right,y1:y(v),y2:y(v),stroke:'#1e3047'});put(svg,'text',{x:left-8,y:y(v)+4,'text-anchor':'end'},names[i])})
   for(const [v,anchor] of [[from,'start'],[at,'middle'],[to,'end']])put(svg,'text',{x:x(v),y:height-8,'text-anchor':anchor},mark('day',v))
   put(svg,'path',{d:path(high)+path([...low].reverse()).replace('M','L')+'Z',fill:'#7db0ff',opacity:.22})
   put(svg,'line',{x1:x(at),x2:x(at),y1:top-8,y2:height-bottom,stroke:'#6d88a6','stroke-dasharray':'3 4'})
@@ -272,6 +287,8 @@ const profit=(()=>{
  function render(){if(screen==='centres')renderCentres();else renderForecast()}
  document.addEventListener('DOMContentLoaded',()=>{
   for(const id of ['centreBy','horizon'])$(id).onchange=()=>renderBook()
+  $('forecastMarket').onclick=()=>{savePrefs({market:!byMarket()});forecastPage=0;renderBook()}
+  $('forecastHow').onclick=()=>ask(method.map(t).join('\n\n'),{notice:true})
   $('forecastPrev').onclick=()=>{forecastPage--;renderBook()};$('forecastNext').onclick=()=>{forecastPage++;renderBook()}
   for(const [id,x] of [['hubMain',false],['hubAll',true]])$(id).onclick=()=>{allPlaces=x;renderBook()}
   const seen=new ResizeObserver(list=>{for(const e of list){const now=Math.round(e.contentRect.width),id=e.target.id;if(now&&now!==widths[id]){widths[id]=now;if(book?.ledger&&people&&screen===(id==='centreChart'?'centres':'forecast'))render()}}})
@@ -280,7 +297,7 @@ const profit=(()=>{
  return {
   show(chosen){people=chosen;render();if(screen==='centres'){$('legendInfo').replaceChildren();info($('legendInfo'))}},
   clear(){
-   people=null;state={};allPlaces=false;liquid.clear();asked=0;orderSort='want';orderDirection=-1;$('centreBy').value='place';$('horizon').value='30'
+   people=null;state={};allPlaces=false;liquid.clear();missed.clear();clearTimeout(again);asked=0;orderSort='want';orderDirection=-1;$('centreBy').value='place';$('horizon').value='30'
    for(const id of ['centreCards','centreNote','centreEnd','centreChart','centreMore','forecastCards','forecastNote','forecastEnd','forecastChart'])$(id).replaceChildren()
    for(const id of ['centreRows','outlookRows','forecastRows','pastRows']){$(id).tHead.rows[0].replaceChildren();$(id).tBodies[0].replaceChildren()}
   },

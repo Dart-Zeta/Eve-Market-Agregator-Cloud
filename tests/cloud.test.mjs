@@ -738,6 +738,29 @@ test('time zone of a player: kept, checked, optional',async()=>{
  assert.equal(await save({}),'Europe/Paris')
  for(const zone of ['Mars/Olympus','<b>',5,'x'.repeat(65),'../etc'])await assert.rejects(save({zone}))
  assert.equal((await dispatch('profile',{},token)).prefs.zone,'Europe/Paris');assert.equal(await save({zone:null}),undefined)
+ // Method of the forecast: same rules, and off is the absence of the mark.
+ const way=async x=>(await dispatch('prefs',{rows:10,blocks:null,...x},token)).prefs.market
+ assert.deepEqual([await way({}),await way({market:true}),await way({}),await way({market:false}),await way({})],[undefined,true,true,undefined,undefined]);await assert.rejects(way({market:'yes'}))
+})
+test('use of the functions: totals without names, administrators apart',async()=>{
+ fresh();const boss=await login(),cy=await login('c'),di=await login('d'),used=(who,...items)=>dispatch('used',{items},who.token)
+ for(const items of [[],[['nothing',false,1]],[['map',1,1]],[['map',false,0]],[['map',false,1.5]],[['map',false,1001]],[['map',false]],'map',Array(200).fill(['map',false,1])])await assert.rejects(dispatch('used',{items},cy.token))
+ await assert.rejects(dispatch('used',{items:[['map',false,1]]},''));await assert.rejects(dispatch('admin-functions',{},cy.token),{status:403})
+ if(!isPg){assert.deepEqual(await used(cy,['map',false,1]),{});return assert.equal((await dispatch('admin-functions',{},boss.token)).spans,null)}
+ const read=async()=>{const x=await dispatch('admin-functions',{},boss.token);assert(!/Ana|Cy|Di|9000000|uid/.test(JSON.stringify(x)));return x},of=(x,n,name)=>x.spans[n].list[name]||{players:0,computer:0,phone:0,own:0,before:0}
+ const start=await read(),was=name=>of(start,7,name)
+ await used(cy,['map',false,2],['map',true,1],['forecast',false,1]);await used(cy,['map',false,3]);await used(di,['map',true,4]);await used(boss,['map',false,9],['zoom',false,1])
+ let x=await read(),m=of(x,7,'map');assert.deepEqual([m.players-was('map').players,m.computer-was('map').computer,m.phone-was('map').phone,m.own-was('map').own],[2,5,5,9])
+ // The administrator alone used it: nobody in the players' figures.
+ const z=of(x,7,'zoom');assert.deepEqual([z.players-was('zoom').players,z.computer-was('zoom').computer,z.own-was('zoom').own],[0,0,1]);assert(x.spans[7].active>=2&&x.since)
+ // The profile holds days only, and two messages of the same day write it once.
+ const d=await store.load(open('session',cy.token).uid),today=Math.floor(Date.now()/DAY);assert.deepEqual(d.used,{map:[today,today],forecast:[today,0]})
+ // Ten days later: out of the last 7 days, in the period before, still in the last 30.
+ await later(10*DAY,async()=>{const s=await login();const y=await dispatch('admin-functions',{},s.token),m7=of(y,7,'map');assert.equal(m7.computer,0);assert.equal(m7.before,of(x,7,'map').computer+of(x,7,'map').phone);assert.equal(of(y,30,'map').computer,of(x,30,'map').computer);assert(of(y,30,'map').players>=2&&m7.players===0)})
+ // A closed account leaves the players, not the totals.
+ // The sign-in ten days later ended the older session of the administrator.
+ boss.token=(await login()).token
+ await dispatch('delete',{confirm:true},di.token);x=await read();assert.equal(of(x,7,'map').players,m.players-1);assert.equal(of(x,7,'map').phone,m.phone)
 })
 test('news: nothing for a new player, the previous sign-in for the others, then what was read',async()=>{
  fresh();const a=await login();let p=await dispatch('profile',{},a.token);assert.equal(p.news,release)
@@ -777,7 +800,7 @@ test('market liquidity: pace, own orders, PLEX, failures',async()=>{
  resetPause();world.routes['markets/10000002/history']=()=>reply([]);const start=calls()
  for(let n=0;n<4;n++)await ask(Array(20).fill(0).map((_,i)=>({...item,type:1000+n*20+i})));assert.equal(calls()-start,60)
 })
-test('weekly forecast record: market pace of the items sold less than ten times',async()=>{
+test('weekly forecast record: market pace of every item, whatever was sold',async()=>{
  fresh();market();const recent=new Date(Date.now()-DAY).toISOString()
  world.routes.orders=()=>reply([1,2,3].map(n=>order(n,{is_buy_order:false,type_id:33+n,region_id:10000002,issued:recent})),{expires:1200})
  world.routes['wallet/transactions']=()=>reply([...Array(10).keys()].map(n=>trade(50+n,{date:recent,type_id:36})),{expires:3600})
@@ -785,17 +808,17 @@ test('weekly forecast record: market pace of the items sold less than ten times'
  world.routes['markets/10000002/history']=({url})=>{const type=+url.searchParams.get('type_id');asked.push(type);return type===35?reply({},{status:503}):reply([{date:day,volume:600}])}
  const {token,...p}=await login(),id=cid(p,'Ana').id;await dispatch('sync',{id},token)
  const f=(await dispatch('ledger',{},token)).days.find(d=>d[2].f)[2].f.o.sort((x,y)=>x[0]-y[0])
- // 34: market known. 35: CCP did not answer. 36: sold ten times, not asked.
- assert.deepEqual(asked.sort(),[34,35]);assert.deepEqual(f.map(o=>o.length),[7,5,5]);assert.deepEqual(f[0].slice(5),[10,1])
+ // 34: market known. 35: CCP did not answer. 36: sold ten times, read all the same.
+ assert.deepEqual(asked.sort(),[34,35,36]);assert.deepEqual(f.map(o=>o.length),[6,5,6]);assert.deepEqual(f[0].slice(5),[10])
  // Same week: the market is not read again.
- await later(2*3600000,()=>dispatch('sync',{id},token));assert(asked.length===2||new Date(Date.now()+2*3600000).getUTCDay()===1)
+ await later(2*3600000,()=>dispatch('sync',{id},token));assert(asked.length===3||new Date(Date.now()+2*3600000).getUTCDay()===1)
 })
 test('finances: values per place, weekly list of sell orders',()=>{
  const now=Date.UTC(2026,11,23,12),seen={expires:1},c={balance:5,esi:{wallet:seen,orders:seen,assets:seen}},snap={started:now,open:[],prices:{34:2},failures:[]},ok=new Set(['orders'])
  const many=valuation(c,snap,[],Array(70).fill(0).map((_,i)=>[34,i+1,i+1]));assert.equal(many.l.length,61);assert.deepEqual(many.l.at(-1),[0,2*55,0,0]);assert.equal(many.l.reduce((v,x)=>v+x[1],0),many.s)
  const row=(ref,buy,left,price)=>({ref,mode:'open',buy,type:34,location:7,left,price,date:new Date(now-DAY).toISOString(),days:90})
  const rows=[row('1',false,2,5),row('2',true,9,9),row('3',false,0,5),row('4',false,3,50)]
- assert.deepEqual(offers(c,snap,ok,rows),{at:now,o:[[34,7,3,50,now+89*DAY],[34,7,2,5,now+89*DAY]]})
+ assert.deepEqual(offers(c,snap,ok,rows),{at:now,m:2,o:[[34,7,3,50,now+89*DAY],[34,7,2,5,now+89*DAY]]})
  // Wednesday to Sunday: same week. Monday: a new one, only when the orders were read.
  assert.equal(offers(c,{...snap,started:now+4*DAY},ok,rows),null);assert.equal(offers(c,{...snap,started:now+5*DAY},new Set(),rows),null);assert(offers(c,{...snap,started:now+5*DAY},ok,rows))
  assert.deepEqual(joinDay({f:{at:1}},{m:{at:2},f:{at:2}}),{f:{at:1},m:{at:2}})

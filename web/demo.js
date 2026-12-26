@@ -76,8 +76,8 @@ window.emaDemo=(()=>{
    // A forecast each Monday: about three weeks of the usual sales of the character, on sale at that time.
    for(let at=(Math.floor((today/day+3)/7)*7-3)*day;at>first+30*day;at-=7*day){
     const usual=new Map()
-    for(const r of mine)if(r.mode==='trades'&&!r.buy){const x=Date.parse(r.date);if(x<=at&&x>at-30*day){const k=r.type+'|'+r.location,o=usual.get(k)||[r.type,r.location,0,r.price,at+60*day];o[2]+=r.total;usual.set(k,o)}}
-    const d=days.find(x=>x[0]===id&&x[1]===key(at));if(d&&usual.size)d[2].f={at,o:[...usual.values()]}
+    for(const r of mine)if(r.mode==='trades'&&!r.buy){const x=Date.parse(r.date);if(x<=at&&x>at-30*day){const k=r.type+'|'+r.location,o=usual.get(k)||[r.type,r.location,0,r.price,at+60*day,(items.find(x=>x[0]===r.type)?.[2]||20)/4];o[2]+=r.total;usual.set(k,o)}}
+    const d=days.find(x=>x[0]===id&&x[1]===key(at));if(d&&usual.size)d[2].f={at,m:2,o:[...usual.values()]}
    }
   }
   data.ledger={moves,days,next:null}

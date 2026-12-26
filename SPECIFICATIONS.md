@@ -276,5 +276,18 @@ Ce lot remplace, dans le lot 6, la case « Gain net » de l’Analyse quand les 
 - Données publiques de CCP : seuls la région et le type d’objet sont envoyés. 60 historiques par minute au plus, réponses gardées en mémoire. Sans réponse, la prévision reste celle d’avant. Le relevé hebdomadaire garde le rythme du marché, pour que la comparaison ne change pas ensuite.
 - Aucune nouvelle table ni autorisation EVE. Au premier import, les ordres en cours sont relus une fois pour connaître leur région.
 
+### Lot 19 du 26 décembre 2026
+- Prévision : deux méthodes séparées, jamais mélangées, choisies par un interrupteur enregistré dans le profil (`prefs.market`). Le mélange du lot 18 est supprimé. Cartes, graphique, tableaux et « Prévu et réalisé » suivent la méthode choisie.
+- Méthode « vos ventes », par défaut : rythme des ventes du joueur sur 30 jours, par objet et par lieu. Un objet jamais vendu pendant cette période est affiché, mais pas compté.
+- Méthode « le marché » : rythme du marché du lot 18 pour tous les ordres, sans les ventes du joueur. Prudent et favorable valent 40 % et 180 % de ce rythme, la fiabilité est toujours faible. À la demande de l’administrateur, le prix du joueur n’est pas comparé aux ventes récentes : l’écran dit que le résultat peut être trop haut.
+- Volumes lus seulement quand l’interrupteur est allumé, 60 objets par minute, les plus gros d’abord, avec l’avancement à l’écran. Sans réponse après trois essais, l’objet n’est pas compté pendant dix minutes.
+- Relevé hebdomadaire : rythme du marché des 40 plus gros objets, quelles que soient les ventes (`m:2`). « Prévu et réalisé » du marché n’utilise que ces relevés. Les relevés antérieurs servent toujours à l’autre méthode.
+- Graphiques : l’échelle prend assez de décimales pour que deux graduations ne se ressemblent pas.
+- Fonctions utilisées (Administration, `#functions`, action `admin-functions`, PostgreSQL seulement) : une ligne par écran et par action, même jamais utilisés, sur 7, 30 ou 90 jours. Tendance : comparaison avec la période d’avant, quand elle est mesurée en entier.
+- La page (`web/uses.js`) envoie au plus une fois par minute des noms de la liste et des nombres, jamais ce que le joueur tape ou choisit. Table `ema_functions` : un total par jour, fonction et vue (ordinateur ou smartphone), sans référence à un joueur, 400 jours au plus, hors sauvegarde.
+- Joueurs différents : le profil chiffré garde le jour de la dernière utilisation de chaque fonction (`used`), jamais montré. Les profils qui contiennent un personnage administrateur sont comptés dans une colonne à part.
+- **Nouvel écran ou nouvelle action** : l’ajouter dans `web/functions.js`, `web/uses.js` et `functions` de `web/lib/config.js`. Un test vérifie que les trois listes sont identiques.
+- Confidentialité : le texte décrit ce comptage.
+
 ### Limites
 Les transactions que CCP ne fournit plus restent sans client. Le gain net est un flux de trésorerie : un stock acheté et non vendu compte comme une dépense. Le réglage de l’import automatique ne figure pas dans la sauvegarde : une restauration revient à un import quotidien. Les connexions sont comptées à partir de la mise en ligne de ce menu : les précédentes n’étaient pas enregistrées. Une réinitialisation ne modifie ni les sauvegardes déjà téléchargées ni les anciennes copies Blob. La limitation des requêtes est propre à chaque instance du serveur. Les structures de joueurs gardent leur numéro : leur nom exige un droit CCP supplémentaire. Le journal CCP couvre 30 jours. Après passage à PostgreSQL, un retour à Blob perdrait les nouveautés. Les anciennes copies Blob sont conservées jusqu’à la suppression du compte ou une décision de Patrick. Les traductions n’ont pas été relues par des natifs.

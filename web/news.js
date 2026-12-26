@@ -1,6 +1,9 @@
 // What changed for the players, latest release first. Simple words, nothing about the administration.
 // Add an entry at each release, with the same number as "release" in lib/config.js, and its texts in every language.
 const releases=[
+ {id:19,at:'2026-12-26T10:00:00Z',list:[
+  'La prévision propose deux méthodes séparées : vos ventes ou le marché. Un interrupteur permet de choisir.',
+  'EMA compte les fonctions utilisées, sans aucun nom, pour savoir lesquelles améliorer. Le détail est dans « Confidentialité ».']},
  {id:18,at:'2026-12-25T16:45:00Z',list:[
   'Vous pouvez choisir votre fuseau horaire, à côté de la langue.',
   'La prévision s’aide des volumes du marché pour les objets que vous avez peu ou pas vendus.',

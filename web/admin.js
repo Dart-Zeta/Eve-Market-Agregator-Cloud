@@ -97,20 +97,41 @@ function drawPlayers(){
 }
 // The address keeps the open menu after a reload.
 async function show(){
- const p=await api('profile'),view={'#system':'system','#usage':'usage'}[location.hash]||'players'
+ const p=await api('profile'),view={'#system':'system','#usage':'usage','#functions':'functions'}[location.hash]||'players'
  if(p.lang)lang=p.lang
  document.documentElement.lang=lang
  document.querySelectorAll('[data-i]').forEach(n=>n.textContent=t(n.dataset.i))
  $('menu').setAttribute('aria-label',t('Menu'))
- for(const [id,on] of [['goPlayers',view==='players'],['goUsage',view==='usage'],['goSystem',view==='system']])if(on)$(id).setAttribute('aria-current','page');else $(id).removeAttribute('aria-current')
- $('screenTitle').textContent=t({system:'Système',usage:'Fréquentation',players:'Comptes connectés'}[view])
- for(const v of ['players','usage','system'])$(v+'View').hidden=v!==view
- await({system:showSystem,usage:usage.show,players:showPlayers}[view])()
+ for(const [id,on] of [['goPlayers',view==='players'],['goUsage',view==='usage'],['goFunctions',view==='functions'],['goSystem',view==='system']])if(on)$(id).setAttribute('aria-current','page');else $(id).removeAttribute('aria-current')
+ $('screenTitle').textContent=t({system:'Système',usage:'Fréquentation',functions:'Fonctions utilisées',players:'Comptes connectés'}[view])
+ for(const v of ['players','usage','functions','system'])$(v+'View').hidden=v!==view
+ await({system:showSystem,usage:usage.show,functions:showFunctions,players:showPlayers}[view])()
 }
 $('goPlayers').onclick=()=>{location.hash='#accounts'}
 $('goUsage').onclick=()=>{location.hash='#usage'}
+$('goFunctions').onclick=()=>{location.hash='#functions'}
 $('goSystem').onclick=()=>{location.hash='#system'}
 window.onhashchange=()=>run(show)
+// Use of each screen and function, the most used first. Those nobody uses stay in the list: that is what it is for.
+let used=null
+async function showFunctions(){used=await api('admin-functions');drawFunctions()}
+function drawFunctions(){
+ $('functionsNone').hidden=!!used.spans;$('functionsBody').hidden=!used.spans;if(!used.spans)return
+ const span=+$('functionsSpan').value,{active,list}=used.spans[span],number=v=>v.toLocaleString(localeOf(lang)),percent=v=>v.toLocaleString(localeOf(lang),{style:'percent',maximumFractionDigits:0}),dayMs=86400000
+ // A trend needs a whole earlier period.
+ const compared=used.since&&Date.parse(used.since)<=Date.parse(used.today)-(2*span-1)*dayMs
+ $('functionsSince').textContent=(used.since?t('Mesuré depuis le')+' '+new Date(used.since).toLocaleDateString(localeOf(lang),{timeZone:'UTC'})+' · EVE Time':t('Aucune mesure pour le moment.'))+' · '+t('Joueurs actifs')+' : '+number(active)
+ const none={players:0,computer:0,phone:0,own:0,before:0},rows=Object.entries(functions).map(([key,name],i)=>{const x=list[key]||none;return {...x,name:t(name),kind:t(i<functionScreens?'Écran':'Action'),all:x.computer+x.phone}})
+ rows.sort((a,b)=>b.all-a.all||b.players-a.players||b.own-a.own||a.name.localeCompare(b.name,lang))
+ const names=['Fonction','Type','Utilisations','Joueurs','Part des joueurs actifs','Ordinateur','Smartphone','Tendance','Administrateurs'],head=$('functionRows').tHead.rows[0],body=$('functionRows').tBodies[0];head.replaceChildren();body.replaceChildren()
+ names.forEach((k,i)=>{node(head,'th',t(k)).className=i>1?'num':''})
+ for(const r of rows){
+  const tr=node(body,'tr','');tr.className=r.all?'':'off'
+  const trend=!compared||!r.before?'—':(r.all>=r.before?'+':'−')+percent(Math.abs(r.all/r.before-1))
+  ;[r.name,r.kind,number(r.all),number(r.players),active?percent(r.players/active):'—',number(r.computer),number(r.phone),trend,number(r.own)].forEach((v,i)=>{const td=node(tr,'td',v);td.className=i>1?'num':'';td.dataset.label=t(names[i])})
+ }
+}
+$('functionsSpan').onchange=()=>drawFunctions()
 async function showSystem(){
  const s=await api('admin-status'),number=v=>(v??0).toLocaleString(localeOf(lang))
  $('totals').replaceChildren()

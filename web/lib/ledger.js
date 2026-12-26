@@ -4,7 +4,7 @@ import {taxes} from './esi.js'
 // c.days: [[day,{m,a,b,i,o}]]. m: last valuation of the day. a, b: wallet before the first and after the last journal entry of the day.
 // m.l: [[place,stock,on sale,held by buy orders]], without PLEX. Place 0: the smallest ones together.
 // f: sell orders of the first reading of each week, {at,o:[[item,place,left,price,end]]}, to compare a forecast with what was sold.
-// Two more numbers when CCP answered: pace of the market for this item and place, days since the order was first read.
+// One more number when CCP answered: pace of the market for this item and place. m: number of the market method, for the comparison made later.
 // i, o: executions received and paid according to the journal.
 // c.known: [[from,to]] periods, in milliseconds, whose journal was read without a gap.
 const day=86400000,plex=44992,mostPlaces=60,mostOffers=300
@@ -45,24 +45,23 @@ export function valuation(c,snap,open,stock){
  return m
 }
 const weekOf=at=>Math.floor((at/day+3)/7)
-// Sell orders whose market is worth reading before the weekly record: the largest ones, without the items sold often.
-export function thin(c,snap){
+// Sell orders whose market is read before the weekly record, whatever the player sold: the largest ones.
+export function largest(c,snap){
  if(!snap.open||c.week===weekOf(snap.started))return []
- const sold=new Map(),groups=new Map(),key=r=>r.type+'|'+r.location
- for(const r of snap.trades||[])if(!r.buy&&Date.parse(r.date)>snap.started-30*day)sold.set(key(r),(sold.get(key(r))||0)+1)
- for(const r of snap.open)if(!r.buy&&r.left>0&&r.region&&!(sold.get(key(r))>=10)){
+ const groups=new Map(),key=r=>r.type+'|'+r.location
+ for(const r of snap.open)if(!r.buy&&r.left>0&&r.region){
   const g=groups.get(key(r))||{type:r.type,place:r.location,region:r.region,price:Infinity,own:[],value:0}
   g.price=Math.min(g.price,r.price);g.own.push(r.ref);g.value+=r.left*r.price;groups.set(key(r),g)
  }
- return [...groups.values()].sort((x,y)=>y.value-x.value).slice(0,20)
+ return [...groups.values()].sort((x,y)=>y.value-x.value).slice(0,40)
 }
 // Once a week, counted from Monday, and only with a new list of orders.
 export function offers(c,snap,accepted,open){
  const week=weekOf(snap.started),market=new Map((snap.market||[]).map(x=>[x.type+'|'+x.place,x.pace]))
  if(!accepted.has('orders')||!snap.open||c.week===week)return null
  c.week=week
- const list=open.filter(r=>!r.buy&&r.left>0).map(r=>[r.type,r.location,r.left,r.price,r.days?Date.parse(r.date)+r.days*day:0,...(market.has(r.type+'|'+r.location)?[market.get(r.type+'|'+r.location),Math.round(Math.max(0,snap.started-Math.min(Date.parse(r.date),r.first||Infinity))/day)]:[])])
- return {at:snap.started,o:list.sort((x,y)=>y[2]*y[3]-x[2]*x[3]).slice(0,mostOffers)}
+ const list=open.filter(r=>!r.buy&&r.left>0).map(r=>[r.type,r.location,r.left,r.price,r.days?Date.parse(r.date)+r.days*day:0,...(market.has(r.type+'|'+r.location)?[market.get(r.type+'|'+r.location)]:[])])
+ return {at:snap.started,m:2,o:list.sort((x,y)=>y[2]*y[3]-x[2]*x[3]).slice(0,mostOffers)}
 }
 export function joinDay(old,add){
  const out={...old,...add}

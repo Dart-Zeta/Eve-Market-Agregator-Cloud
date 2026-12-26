@@ -12,4 +12,6 @@ export const admins=new Set((process.env.EMA_ADMIN_CHARACTERS||'').split(/[\s,;]
 export const cronSecret=process.env.CRON_SECRET||''
 export const ready=!!client&&keys.length>0&&!!process.env.BLOB_READ_WRITE_TOKEN
 // Number of the latest release in web/news.js: a new player has nothing to catch up on.
-export const release=18
+export const release=19
+// Screens and functions whose use is counted: the same names as in web/functions.js, which holds their texts.
+export const functions=['summary','open','all','analysis','ranking','stock','map','balance','treasury','centres','forecast','accounts','about','news','import','who','period','filter','find','sort','split','rankpick','stockfilter','mapfilter','fees','copy','zoom','finance','hubs','market','how','newsbox','lang','zone','add','switch','export','restore']
