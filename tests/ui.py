@@ -414,7 +414,8 @@ try:
         go('goUsage');settle();real=g.is_visible('#usageBody');ok('frequentation : stockage',real!=g.is_visible('#usageNone'))
         if real:
             ok('frequentation : aujourd’hui',g.locator('#usageTotals b').all_inner_texts()[0]>='1' and g.locator('#usageCharts svg').count()==4 and all(x in g.inner_text('#usageCharts') for x in ('Joueurs uniques connectés par jour','Nombre total de connexions par jour')) and 'Mesuré depuis le' in g.inner_text('#usageSince') and 'Mis à jour à' in g.inner_text('#usageSince'))
-            g.click('#usageShow');ok('frequentation : valeurs',g.locator('#usageRows tbody tr').count()==1);g.click('#usageShow')
+            # The test server moves its clock two hours ahead: two days exist after 22:00 UTC.
+            g.click('#usageShow');ok('frequentation : valeurs',g.locator('#usageRows tbody tr').count() in (1,2));g.click('#usageShow')
             g.locator('#usageCharts svg').first.focus();g.keyboard.press('End');ok('frequentation : clavier','Joueurs inscrits' in g.inner_text('#usageTip'));g.keyboard.press('ArrowLeft');ok('frequentation : jour vide','Aucune mesure' in g.inner_text('#usageTip'));g.keyboard.press('Escape')
             # Three months of fictitious figures, with days without a measure.
             def fake(r):
