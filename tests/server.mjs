@@ -32,6 +32,7 @@ Object.assign(world.routes,{
  'markets/prices/':()=>reply([{type_id:34,average_price:4},{type_id:36,average_price:70}],{expires:3600}),
  // Prices of the valuation only: the forecast asks for the sell orders alone and keeps its own checks.
  'markets/10000002/orders':({url})=>reply(url.searchParams.get('order_type')==='all'?[{order_id:1,location_id:60003760,price:url.searchParams.get('type_id')==='36'?80:5,is_buy_order:false}]:[]),
+ 'markets/10000043/orders':({url})=>reply(url.searchParams.get('type_id')==='36'?[1,2,3].map(n=>({order_id:n,location_id:60008494,price:87+n,is_buy_order:false})):[]),
  'characters/affiliation/':({options})=>reply(JSON.parse(options.body).map(id=>({character_id:id,corporation_id:800000+id%3}))),
  'universe/names/':({options})=>reply(JSON.parse(options.body).map(id=>({id,category:id>=800000&&id<900000?'corporation':'character',name:({34:'Tritanium',35:'Pyerite',36:'Mexallon',60003760:'Jita IV - Moon 4'})[id]||'Nom '+id})))
 })

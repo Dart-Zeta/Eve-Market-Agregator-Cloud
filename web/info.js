@@ -1,0 +1,39 @@
+// Information points: a small "i" beside a notion that needs its logic understood. A click opens a short explanation with an example.
+// The examples are invented and always the same: never the player's own figures. [title, explanation, example]
+const info=(()=>{
+ const notes={
+  span:['Évolution sur','La période ne change pas votre stock, qui est celui du dernier import. Elle montre comment sa valeur a changé depuis le début de la période.','Exemple : sur 30 jours, la valeur passe de 2 à 2,5 milliards. Une partie vient des prix, une autre de vos achats et de vos ventes.'],
+  price:['Choix du prix','EMA prend l’ordre de vente le moins cher : à Jita, à Amarr, ou dans la station où se trouve l’objet. Sans vendeur ou avec un prix anormal, le prix de Jita le remplace.','Exemple : un Vexor est vendu 15 M à Jita, 15,5 M à Amarr et 17 M à Rens. Pour un Vexor rangé à Rens, le marché local donne 17 M.'],
+  effect:['Effet des prix','Ce que la variation des prix a fait gagner ou perdre au stock que vous aviez déjà. Vos achats et vos ventes changent aussi la valeur du stock, mais ils ne comptent pas ici.','Exemple : vous avez 10 Vexor et leur prix passe de 15 à 16 M. L’effet des prix est de +10 M.'],
+  gain:['Gain latent','Ce que vous gagneriez en vendant tout au prix choisi, après frais et taxes, par rapport à votre prix d’achat moyen. Rien n’est gagné tant que l’objet n’est pas vendu. Un objet dont EMA ne connaît pas l’achat n’est pas compté.','Exemple : un objet acheté 100 M vaut 120 M. Avec 6 M de frais et taxes, le gain latent est de 14 M.'],
+  spread:['Spread','La différence de prix avec Jita, en pourcentage. En vue « Marché local », c’est le prix de la station comparé à Jita. Dans les deux autres vues, c’est le prix d’Amarr comparé à Jita. Le signe ⚠ prévient quand il n’y a qu’un ou deux vendeurs : ce prix est peu fiable et ne compte pas dans le total.','Exemple : 110 M sur place et 100 M à Jita donnent un spread de +10 %.'],
+  onsale:['Part en vente','La part de la valeur de votre stock qui se trouve déjà dans vos ordres de vente.','Exemple : 400 M en vente pour un stock de 1 milliard donnent 40 %.'],
+  pace:['Durée d’écoulement','Le temps nécessaire pour tout vendre au rythme de vos ventes des 30 derniers jours. EMA compte les ventes de tous vos personnages pour le même objet. Ce n’est pas une promesse.','Exemple : vous avez 60 objets et vous en avez vendu 30 en 30 jours. La durée est de 60 jours.'],
+  still:['Sans vente sur 30 jours','La valeur des objets que vous possédez et qu’aucun de vos personnages n’a vendus depuis 30 jours.','Exemple : un Tengu à 200 M, jamais vendu ce mois-ci, ajoute 200 M à ce montant.'],
+  net:['Gain net','Vos ventes, moins vos achats, moins les frais et taxes, sur la période choisie. Un objet acheté et pas encore vendu compte donc comme une dépense.','Exemple : 500 M de ventes, 300 M d’achats et 20 M de frais donnent un gain net de 180 M.'],
+  worth:['Valeur nette','Tout ce que vous possédez : portefeuille, stock, objets en vente et ISK bloqué dans vos ordres d’achat.','Exemple : 1 milliard en portefeuille, 2 de stock et 0,5 bloqué dans des achats font 3,5 milliards.'],
+  gap:['Écart non expliqué','La différence entre la valeur mesurée et ce qu’EMA peut expliquer. Elle apparaît quand CCP donne les données à des heures différentes ou quand un mouvement manque.','Exemple : vos avoirs baissent de 50 M et EMA retrouve 45 M de dépenses. L’écart est de 5 M.'],
+  ready:['Disponible tout de suite','La part de vos avoirs qui est en ISK dans votre portefeuille. Le reste est dans le stock ou bloqué dans des ordres.','Exemple : 500 M en portefeuille pour 2 milliards d’avoirs donnent 25 %.'],
+  locked:['ISK bloqué dans les achats','Quand vous placez un ordre d’achat, le jeu met de côté une partie de son montant. Cet argent est toujours à vous et revient si vous annulez l’ordre.','Exemple : un ordre d’achat de 100 M entièrement garanti retire 100 M du portefeuille jusqu’à l’achat ou l’annulation.'],
+  cost:['Coût d’achat connu','La part de vos ventes pour laquelle EMA a vu l’achat. Le résultat ne compte que cette part. Elle augmente avec votre historique.','Exemple : sur 1 milliard de ventes, l’achat est connu pour 700 M. La part est de 70 %.'],
+  yield:['Meilleur rendement','Le lieu ou le personnage qui gagne le plus par rapport à l’ISK qu’il immobilise, et pas celui qui gagne le plus au total.','Exemple : gagner 50 M avec 200 M immobilisés (25 %) est un meilleur rendement que 100 M avec 1 milliard (10 %).'],
+  range:['Prudent, probable, favorable','Trois résultats possibles. Probable est le milieu. Prudent montre un résultat plus faible, favorable un résultat meilleur. Plus ils sont éloignés, moins la prévision est sûre.','Exemple : 300 M, 500 M et 800 M. Attendez-vous à environ 500 M, sans être surpris par 300 ou 800 M.'],
+  chance:['Chance de vente','La part de l’ordre qui devrait être vendue dans la durée choisie, d’après vos ordres passés.','Exemple : un ordre de 100 M avec une chance de 30 % compte pour environ 30 M.']}
+ let from=null
+ function show(key){
+  const [title,text,example]=notes[key];$('infoTitle').textContent=t(title);$('infoText').textContent=t(text);$('infoExample').textContent=t(example)
+  from=document.activeElement?.dataset?.about;$('infoBox').showModal()
+ }
+ function point(key){
+  const b=document.createElement('button');b.type='button';b.className='info';b.textContent='i';b.dataset.about=key;b.title=t('Explication');b.setAttribute('aria-label',t('Explication')+' : '+t(notes[key][0]));b.setAttribute('aria-haspopup','dialog')
+  b.onclick=e=>{e.stopPropagation();show(key)}
+  return b
+ }
+ document.addEventListener('DOMContentLoaded',()=>{
+  const box=$('infoBox');$('infoClose').onclick=()=>box.close();box.onclick=e=>{if(e.target===box)box.close()}
+  // The screen may have been drawn again meanwhile: the focus goes back to the same point.
+  box.onclose=()=>{if(from&&!document.activeElement?.dataset?.about)document.querySelector('.info[data-about="'+from+'"]')?.focus()}
+ })
+ // scan: the points written in the page, again when the language changes.
+ return {point,notes,scan(){for(const e of document.querySelectorAll('[data-info]'))e.replaceChildren(point(e.dataset.info))}}
+})()

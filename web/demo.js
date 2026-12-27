@@ -87,6 +87,8 @@ window.emaDemo=(()=>{
  // Valuation: quantities of each day, worked out backwards from today's stock, and invented prices that move a little every day.
  const wave=(seed,n)=>Math.sin(seed*12.9+n*.21)*.6+Math.sin(seed*7.3+n*.083)*.9+Math.sin(seed*3.1+n*.57)*.25
  const priced=[...items,[519,1150000],[2048,620000]],jitaOf=(type,n)=>{const p=priced.find(x=>x[0]===type)?.[1];return p?Number((p*1.04*(1+.045*wave(type%17+1,-n))).toPrecision(5)):null}
+ // Amarr: the same price as the local one for what lies there. A few items have no seller there.
+ const amarrOf=(type,n,jita)=>{if(type===44992)return [jita,14,null];const own=type%11+type%7,sellers=[7,11,0,2,14,5][own%6];return [sellers?Number((jita*(1.03+.05*wave(own,-n))).toPrecision(5)):null,sellers,null]}
  function records(ids,span){
   const day=86400000,today=Math.floor(Date.now()/day)*day,out=[],average=Object.fromEntries(priced.map(([type,p])=>[type,p]))
   for(const c of data.accounts.flatMap(a=>a.characters))if(ids.includes(c.id)){
@@ -97,8 +99,8 @@ window.emaDemo=(()=>{
    for(let n=0;n<=(span||119);n++){
     const list=[]
     for(const k of new Set([...held.keys(),...sale.keys()])){
-     const [type,place]=k.split('|').map(Number),jita=jitaOf(type,n),far=[1,1.02,1.07,1.18][places.indexOf(place)]??1.25,own=type%5+place%7,sellers=place===places[0]?14:own%9
-     if(jita)list.push([type,place,held.get(k)||0,sale.get(k)||0,average[type],jita,14+type%9,null,sellers?place===places[0]?jita:Number((jita*(far+.05*wave(own,-n))).toPrecision(5)):null,sellers,null])
+     const [type,place]=k.split('|').map(Number),jita=jitaOf(type,n),far=[1,1.02,1.07,1.18][places.indexOf(place)]??1.25,own=type%5+place%7,sellers=place===places[0]?14:own%9,there=amarrOf(type,n,jita)
+     if(jita)list.push([type,place,held.get(k)||0,sale.get(k)||0,average[type],jita,14+type%9,null,...place===places[1]||type===44992?there:[sellers?place===places[0]?jita:Number((jita*(far+.05*wave(own,-n))).toPrecision(5)):null,sellers,null],...there])
     }
     out.push([new Date(today-n*day).toISOString().slice(0,10),c.id,{at:today-n*day,u:1,left:0,l:list}])
     // Half of the trades came from or went to this stock: the rest was handled elsewhere.
@@ -159,7 +161,7 @@ window.emaDemo=(()=>{
   if(action==='orders')return {rows:data.rows.map(r=>({...r})),next:null,version:''}
   if(action==='extras')return {fees:data.fees,stock:data.stock,next:null}
   if(action==='ledger')return data.ledger
-  if(action==='worth')return (await import('/valuation.js')).study(example?records(params.characters,params.days):[])
+  if(action==='worth')return (await import('/valuation.js')).study(example?records(params.characters,params.days):[],'',{types:params.types,places:params.places})
   if(action==='price-history'){
    const list=k=>Array.from({length:420},(_,i)=>{const n=420-i,p=(jitaOf(params.type,n)||1000)*k*(1+.02*wave(k*9,n*3));return [new Date(Date.now()-(n+1)*86400000).toISOString().slice(0,10),p,p*.98,p*1.02,100]})
    return {curves:[{region:10000002,name:'The Forge',days:list(1)},...(params.place&&params.place!==places[0]?[{region:10000030,name:'Heimatar',days:list(1.15)}]:[])]}

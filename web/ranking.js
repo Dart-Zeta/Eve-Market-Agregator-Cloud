@@ -39,11 +39,12 @@ const ranking=(()=>{
  }
  // A row of the table, or a card of the podium for the first three.
  function line(box,x,block,rank,card){
-  const b=node(box,'button','',()=>{chosen=chosen?.block===block&&chosen.key===x.key?null:{block,key:x.key,name:x.name};at[other[block]]=0;renderBook();document.querySelector('#'+block+'Lines [data-key="'+x.key+'"]')?.focus()})
-  b.type='button';b.className=(card?'podium':'rank')+(x.key===unknown?' lost':'');b.dataset.key=x.key;b.setAttribute('aria-pressed',String(chosen?.block===block&&chosen.key===x.key))
-  const part=(cls,text,unit)=>{const e=node(b,'span','');e.className=cls;if(unit)node(e,'span',unit).className='unit';e.append(text);return e}
+  const el=node(box,'div',''),b=node(el,'button','',()=>{chosen=chosen?.block===block&&chosen.key===x.key?null:{block,key:x.key,name:x.name};at[other[block]]=0;renderBook();document.querySelector('#'+block+'Lines [data-key="'+x.key+'"]')?.focus()})
+  el.className=(card?'podium':'rank')+(x.key===unknown?' lost':'')+(chosen?.block===block&&chosen.key===x.key?' chosen':'');b.type='button';b.className='cover';b.setAttribute('aria-label',x.name);b.dataset.key=x.key;b.setAttribute('aria-pressed',String(chosen?.block===block&&chosen.key===x.key))
+  const part=(cls,text,unit)=>{const e=node(el,'span','');e.className=cls;if(unit)node(e,'span',unit).className='unit';e.append(text);return e}
   part('no'+(card?' medal'+rank:''),rank?count(rank):'')
-  part('who',x.name).title=x.name;part('detail',x.detail,x.unit).title=x.unit+x.detail
+  const who=part('who','');node(who,'span',x.name).className='name';who.title=x.name;if(block==='what'&&by.what==='item')who.append(copyButton(x.name))
+  part('detail',x.detail,x.unit).title=x.unit+x.detail
   part('amount',x.amount[1],x.amount[0]);part('value',amount(x.value)).title=exact(x.value)+' ISK';part('pct',finance.kit.percent(x.part))
  }
  function draw(block,sales,any){

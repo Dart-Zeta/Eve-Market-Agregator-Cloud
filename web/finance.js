@@ -37,12 +37,12 @@ const finance=(()=>{
  }
  function cards(box,list){
   box.replaceChildren()
-  for(const [name,value,detail,cls,full] of list){const el=node(box,'div','');if(cls)el.className=cls;node(el,'p',t(name));const b=node(el,'b',value);if(full!=null){b.title=exact(full);node(b,'small','ISK')}node(el,'span',detail)}
+  for(const [name,value,detail,cls,full,about] of list){const el=node(box,'div','');if(cls)el.className=cls;const title=node(el,'p',t(name));if(about)title.append(info.point(about));const b=node(el,'b',value);if(full!=null){b.title=exact(full);node(b,'small','ISK')}node(el,'span',detail)}
  }
- // One line of a table: name, explanation, then amounts. Null: nothing to show.
- function line(body,name,why,values,cls=''){
+ // One line of a table: name, explanation, then amounts. Null: nothing to show. about: information point.
+ function line(body,name,why,values,cls='',about){
   const tr=node(body,'tr','');tr.className=cls
-  const th=node(tr,'th','');th.scope='row';node(th,'b',name);if(why)node(th,'small',why)
+  const th=node(tr,'th','');th.scope='row';const title=node(th,'b',name);if(about)title.append(info.point(about));if(why)node(th,'small',why)
   for(const v of values){const td=node(tr,'td',v==null?'—':minus(v));if(v!=null){td.title=exact(v);if(Math.round(v)<0)td.className='neg'}}
  }
  function heads(id,names){const row=$(id).tHead.rows[0];row.replaceChildren();row.hidden=!names.length;node(row,'td','');for(const n of names)node(row,'th',n).scope='col';const body=$(id).tBodies[0];body.replaceChildren();return body}
@@ -64,18 +64,18 @@ const finance=(()=>{
   if(!s.ends.length){$('balanceBody').hidden=true;say(box,[t('Aucune valeur enregistrée pour cette période.')]);drawn={balance:null};return}
   const single=s.ends.every(e=>e.open===e.close)
   cards($('balanceCards'),[
-   ['Valeur nette',minus(b.all),!single&&a.all?(b.all>=a.all?'+':'')+percent(b.all/a.all-1)+' · '+t('Depuis le').toLocaleLowerCase(lang)+' '+written(s.opened):t('Première mesure'),'',b.all],
+   ['Valeur nette',minus(b.all),!single&&a.all?(b.all>=a.all?'+':'')+percent(b.all/a.all-1)+' · '+t('Depuis le').toLocaleLowerCase(lang)+' '+written(s.opened):t('Première mesure'),'',b.all,'worth'],
    ['Résultat de la période',minus(v.result),t('Commerce et autres activités'),v.result<0?'loss':'gain',v.result],
    ['Marge du commerce',v.sell?percent(v.trade/v.sell):'—',t('Résultat du commerce ÷ ventes')],
-   ['Disponible tout de suite',b.all?percent(b.w/b.all):'—',t('Portefeuille ÷ total de l’actif')]])
+   ['Disponible tout de suite',b.all?percent(b.w/b.all):'—',t('Portefeuille ÷ total de l’actif'),'',null,'ready']])
   say(box,[single&&t('Première mesure')+' : '+moment(s.closed,eveTime)+'. '+t('Le résultat apparaîtra après les prochains imports.'),t('La valeur nette compte aussi les objets en vente et l’ISK bloqué dans les achats. Elle est donc plus élevée que la « Valeur totale » de la Synthèse.')])
   if(s.missing.length)say(box,[t('Pas encore mesuré')+' : '+names(s.missing)],'warn')
   const dates=[written(s.opened),written(s.closed)],average=t('Prix moyen de CCP')
   let body=heads('assetSide',dates)
-  line(body,t('Stock'),average,[a.s,b.s]);line(body,t('Objets en vente'),t('Quantités restantes, prix moyen de CCP'),[a.o,b.o]);line(body,t('ISK bloqué dans les achats'),t('Garantie de vos ordres d’achat'),[a.e,b.e]);line(body,t('Portefeuille'),t('ISK disponible'),[a.w,b.w]);line(body,t('Total de l’actif'),'',[a.all,b.all],'sum')
+  line(body,t('Stock'),average,[a.s,b.s]);line(body,t('Objets en vente'),t('Quantités restantes, prix moyen de CCP'),[a.o,b.o]);line(body,t('ISK bloqué dans les achats'),t('Garantie de vos ordres d’achat'),[a.e,b.e],'','locked');line(body,t('Portefeuille'),t('ISK disponible'),[a.w,b.w]);line(body,t('Total de l’actif'),'',[a.all,b.all],'sum')
   body=heads('sourceSide',dates)
   line(body,t('Capital de départ'),t('Vos avoirs à la première mesure'),[s.capital,s.capital]);line(body,t('Résultats précédents'),t('Accumulés avant la période'),[p.result,p.result]);line(body,t('Résultat de la période'),t('Repris du compte de résultat'),[null,v.result]);line(body,t('Apports et retraits'),t('Dons, échanges et PLEX'),[p.given,p.given+v.given])
-  const gaps=[p.gap,p.gap+v.gap];if(gaps.some(x=>Math.abs(x)>=1))line(body,t('Écart non expliqué'),t('Données lues à des heures différentes ou absentes'),gaps)
+  const gaps=[p.gap,p.gap+v.gap];if(gaps.some(x=>Math.abs(x)>=1))line(body,t('Écart non expliqué'),t('Données lues à des heures différentes ou absentes'),gaps,'','gap')
   line(body,t('Total du passif'),'',[a.all,b.all],'sum')
   body=heads('resultRows',[])
   line(body,t('Ventes'),t('Exécutions de la période'),[v.sell]);line(body,t('Achats'),t('Exécutions de la période'),[v.buy]);line(body,t('Variation du stock'),t('Stock et objets en vente, fin moins début'),[v.stock]);line(body,t('Frais et taxes de marché'),t('Prélèvements réels du journal'),[v.fee]);line(body,t('Résultat du commerce'),'',[v.trade],'sum')

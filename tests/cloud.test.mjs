@@ -785,7 +785,7 @@ test('news: nothing for a new player, the previous sign-in for the others, then 
 test('valuation rules: exact sums, new character, missing or odd prices',()=>{
  const J=60003760,A=60008494,X=1035466617946,near=(a,b)=>assert(Math.abs(a-b)<1e-6,a+' '+b)
  // One line: [item, place, stock, on sale, average, Jita, orders, buyer, local, orders, buyer].
- const l=(type,place,held,sale,avg,jp,jn,lp,ln)=>[type,place,held,sale,avg,jp,jn,null,lp,ln,null],rec=(...x)=>({at:1,u:0,left:0,l:x})
+ const l=(type,place,held,sale,avg,jp,jn,lp,ln,...am)=>[type,place,held,sale,avg,jp,jn,null,lp,ln,null,...am.length?[...am,null]:[]],first2=x=>x.map(v=>v.slice(0,2)),rec=(...x)=>({at:1,u:0,left:0,l:x})
  assert.deepEqual([odd(31,10),odd(30,10),odd(3,10),odd(4,10),odd(5,0)],[true,false,true,false,false])
  assert.deepEqual([J,A,60004588,X].map(regionOf),[10000002,10000043,10000030,undefined])
  // Orders and stock of the day: without blueprint copies nor purchases, one line per item and place, unknown price counted apart.
@@ -793,21 +793,30 @@ test('valuation rules: exact sums, new character, missing or odd prices',()=>{
  assert.deepEqual([h.at,h.u,h.left,h.l.map(x=>x.slice(0,5))],[5,1,0,[[34,J,7,3,10],[34,A,2,0,10]]])
  const big=holdings(5,[],Array.from({length:mostLines+2},(_,n)=>[n+1,J,1,0]),Object.fromEntries(Array.from({length:mostLines+2},(_,n)=>[n+1,n+1])));assert.deepEqual([big.l.length,big.left],[mostLines,3])
  // Second import of the day: new quantities, same prices. An older reading never wins.
- const one=rec(l(34,J,5,0,10,11,4,11,4)),two={...rec(l(34,J,8,0,10,null,null,null,null)),at:2};assert.deepEqual(joinRecord(one,two).l,[l(34,J,8,0,10,11,4,11,4)]);assert.equal(joinRecord(two,one),two)
+ const one=rec(l(34,J,5,0,10,11,4,11,4)),two={...rec(l(34,J,8,0,10,null,null,null,null,null,null)),at:2};assert.deepEqual(joinRecord(one,two).l,[l(34,J,8,0,10,11,4,11,4)]);assert.equal(joinRecord(two,one),two)
  const days=[['2026-12-01',1,rec(l(34,A,10,0,10,10,9,12,3))],['2026-12-02',1,rec(l(34,A,6,2,10,11,9,15,3))],
   // Another character comes in: outside the effects. The third day nobody sells there, the fourth the price is a mistake.
   ['2026-12-03',1,rec(l(34,A,8,0,10,11,9,null,0))],['2026-12-03',2,rec(l(35,X,5,0,100,90,9,null,0))],['2026-12-05',1,rec(l(34,A,8,0,10,12,9,900,1))]]
  const s=study(days);assert.deepEqual(s.days.map(d=>d.day),['2026-12-01','2026-12-02','2026-12-03','2026-12-05'])
- assert.deepEqual(s.days.map(d=>d.value),[[100,120],[88,120],[538,538],[546,546]]);assert.deepEqual(s.days[1].price,[10,30]);assert.deepEqual(s.days[1].quantity,[-22,-30]);assert.deepEqual(s.days[2].joined,[450,450])
+ assert.deepEqual(first2(s.days.map(d=>d.value)),[[100,120],[88,120],[538,538],[546,546]]);assert.deepEqual(s.days[1].price,[10,30,null]);assert.deepEqual(s.days[1].quantity,[-22,-30,null]);assert.deepEqual(s.days[2].joined,[450,450,null])
  for(let n=1;n<s.days.length;n++)for(const m of [0,1]){const a=s.days[n-1],b=s.days[n];near(b.value[m],a.value[m]+b.price[m]+b.quantity[m]+b.joined[m])}
- for(const m of [0,1]){near(s.types.reduce((v,t)=>v+t.price[m],0),s.days.reduce((v,d)=>v+d.price[m],0));near(s.types.reduce((v,t)=>v+t.value[m],0),s.days.at(-1).value[m])}
- assert.deepEqual([s.alone,s.strange,s.late,s.gaps.length],[1,1,0,0])
+ for(const m of [0,1]){near(s.lines.reduce((v,t)=>v+t.price[m],0),s.days.reduce((v,d)=>v+d.price[m],0));near(s.lines.reduce((v,t)=>v+t.quantity*t.now[m],0),s.days.at(-1).value[m])}
+ // The last word of the market on each line: an odd price is not one, nobody sells the other item there, and Amarr was never read.
+ assert.deepEqual(s.lines.map(x=>[x.type,x.place,x.market,x.orders]),[[34,A,[12,null,null],[9,1,null]],[35,X,[90,null,null],[9,0,null]]])
  // The start may come before the period: same last day, effects of the period only.
- const cut=study(days,'2026-12-03');assert.deepEqual(cut.days.map(d=>d.day),['2026-12-03','2026-12-05']);assert.deepEqual(cut.days[0].price,[0,0]);assert.deepEqual(cut.days[1].value,s.days[3].value)
+ const cut=study(days,'2026-12-03');assert.deepEqual(cut.days.map(d=>d.day),['2026-12-03','2026-12-05']);assert.deepEqual(cut.days[0].price,[0,0,null]);assert.deepEqual(cut.days[1].value,s.days[3].value)
+ // Amarr starts with its first reading, never mixed with the days before. Nobody sells there or odd price: the Jita price.
+ const am=[['2026-12-01',1,rec(l(34,J,10,0,10,10,9,10,9),l(35,A,2,0,100,100,9,100,9))],['2026-12-02',1,rec(l(34,J,10,0,10,11,9,11,9,13,5),l(35,A,2,0,100,100,9,null,0,null,0))],
+  ['2026-12-03',1,rec(l(34,J,12,0,10,11,9,11,9,14,5),l(35,A,2,0,100,100,9,900,1,900,1))],['2026-12-04',1,rec(l(34,J,12,0,10,11,9,11,9,null,0),l(35,A,2,0,100,100,9,120,4,120,4))]],a=study(am)
+ assert.deepEqual(a.days.map(d=>d.value[2]),[null,330,368,372]);assert.deepEqual(a.days.map(d=>d.price[2]),[null,0,10,4]);assert.deepEqual(a.days.map(d=>d.quantity[2]),[null,0,28,0]);assert.equal(study(am,'2026-12-03').days[0].price[2],0)
+ assert.deepEqual(a.lines.map(x=>[x.now[2],x.first[2],x.price[2],x.exact[2],x.market[2],x.orders[2]]),[[11,13,-26,false,null,0],[120,100,40,true,120,4]]);assert.equal(a.late,0)
+ // Items and places kept: the parts add up to the whole, each day and at each price.
+ for(const [x,y] of [[{types:[34]},{types:[35]}],[{places:[J]},{places:[A]}]]){const p=study(am,'',x),q=study(am,'',y);for(const k of ['value','price','quantity','joined'])a.days.forEach((d,n)=>d[k].forEach((v,m)=>v==null?assert.equal(p.days[n][k][m],null):near(p.days[n][k][m]+q.days[n][k][m],v)))}
+ assert.deepEqual(study(am,'',{types:[]}).days.map(d=>d.value),[[0,0,null],[0,0,0],[0,0,0],[0,0,0]])
  // Gap: on the latest day, for what both characters hold there.
- const g=study([['2026-12-01',1,rec(l(34,A,10,0,10,10,9,12,3))],['2026-12-01',2,rec(l(34,A,1,1,10,10,9,12,3),l(44992,A,1,0,5e6,5e6,9,5e6,9),l(34,J,1,0,10,10,9,10,9))]]);assert.deepEqual(g.gaps,[{type:34,place:A,quantity:12,local:12,jita:10,orders:3}])
+ const g=study([['2026-12-01',1,rec(l(34,A,10,0,10,10,9,12,3))],['2026-12-01',2,rec(l(34,A,1,1,10,10,9,12,3),l(44992,A,1,0,5e6,5e6,9,5e6,9),l(34,J,1,0,10,10,9,10,9))]]);assert.deepEqual([g.lines[0].type,g.lines[0].place,g.lines[0].quantity,g.lines[0].market,g.lines[0].orders],[34,A,12,[10,12,null],[9,3,null]])
  // Not read yet: CCP's average, and a line to read. An old price serves for a week.
- const w=study([['2026-12-01',1,rec(l(34,A,1,0,10,14,9,16,9))],['2026-12-04',1,rec(l(34,A,1,0,10,null,null,null,null))],['2026-12-20',1,rec(l(34,A,1,0,10,null,null,null,null))]]);assert.deepEqual(w.days.map(d=>d.value),[[14,16],[14,16],[10,10]]);assert.equal(w.late,1)
+ const w=study([['2026-12-01',1,rec(l(34,A,1,0,10,14,9,16,9))],['2026-12-04',1,rec(l(34,A,1,0,10,null,null,null,null))],['2026-12-20',1,rec(l(34,A,1,0,10,null,null,null,null))]]);assert.deepEqual(first2(w.days.map(d=>d.value)),[[14,16],[14,16],[10,10]]);assert.equal(w.late,1)
  assert.deepEqual(study([]).days,[])
 })
 test('valuation: prices of the day, owner only, price history, erasure',async()=>{
@@ -815,22 +824,23 @@ test('valuation: prices of the day, owner only, price history, erasure',async()=
  world.routes.orders=()=>reply([order(1),order(2,{is_buy_order:false})],{expires:1200});world.routes.assets=()=>reply([{item_id:100,type_id:34,location_id:A,quantity:5},{item_id:101,type_id:44992,location_id:A,quantity:2}])
  world.routes['markets/prices/']=()=>reply([{type_id:34,average_price:10},{type_id:44992,average_price:1000}],{expires:3600})
  const note=(f)=>x=>{seen.push([x.url.pathname+x.url.search,x.options.headers]);return f(x)}
- world.routes['markets/10000002/orders']=note(()=>reply([sale(1,12,60003760),sale(2,11,60003760),sale(3,1,60000000),sale(4,9,60003760,true)]));world.routes['markets/10000043/orders']=note(()=>reply([sale(5,14,A)]))
+ world.routes['markets/10000002/orders']=note(()=>reply([sale(1,12,60003760),sale(2,11,60003760),sale(3,1,60000000),sale(4,9,60003760,true)]));world.routes['markets/10000043/orders']=note(()=>reply([sale(5,14,A),sale(8,13,60008495)]))
  world.routes['markets/19000001/orders']=note(()=>reply([sale(6,1100,7),sale(7,1050,8)]))
  const {token,...p}=await login(),id=cid(p,'Ana').id,uid=open('session',token).uid,ask=(days=7,characters=[id],t=token)=>dispatch('worth',{days,characters},t)
  assert.deepEqual((await ask()).days,[]);await dispatch('sync',{id},token)
- let x=await ask();assert.equal(x.days.length,1);assert.deepEqual([x.late,x.days[0].value],[3,[2090,2090]])
+ let x=await ask();assert.equal(x.days.length,1);assert.deepEqual([x.late,x.days[0].value],[3,[2090,2090,null]])
  // The import does not wait for the prices: they come with a second call, and are read once.
  assert.equal(seen.length,0);assert.deepEqual(await dispatch('worth-read',{},token),{left:0});assert.equal(seen.length,3)
- x=await ask();assert.deepEqual([x.late,x.days[0].value],[0,[4*11+5*11+2*1050,4*11+5*14+2*1050]]);assert.deepEqual(x.gaps,[{type:34,place:A,quantity:5,local:14,jita:11,orders:1}])
+ x=await ask();assert.deepEqual([x.late,x.days[0].value],[0,[4*11+5*11+2*1050,4*11+5*14+2*1050,9*14+2*1050]]);assert.deepEqual(x.lines.filter(l=>l.type===34).map(l=>[l.place,l.quantity,l.market,l.orders]).sort((a,b)=>a[0]-b[0]),[[60003760,4,[11,11,14],[2,2,1]],[A,5,[11,14,14],[2,1,1]]])
+ assert.deepEqual((await dispatch('worth',{days:7,characters:[id],types:[34],places:[A]},token)).days[0].value,[55,70,70]);for(const q of [{types:'34'},{types:[0]},{places:[1.5]},{types:Array(5001).fill(1)}])await assert.rejects(dispatch('worth',{days:7,characters:[id],...q},token),{status:400})
  await dispatch('worth-read',{},token);assert.equal(seen.length,3);assert(!/Authorization|90000001|Ana/.test(JSON.stringify(seen))&&seen.every(s=>/^\/markets\/\d+\/orders\?order_type=all&type_id=\d+&page=1$/.test(s[0])))
  // Same day, other quantity: the prices stay. The next day CCP does not answer: the last prices serve.
  world.routes.assets=()=>reply([{item_id:100,type_id:34,location_id:A,quantity:6},{item_id:101,type_id:44992,location_id:A,quantity:2}])
  await store.update(uid,d=>{for(const a of d.accounts)for(const c of a.characters)delete c.esi})
  resetPause();await dispatch('sync',{id},token);x=await ask();assert.deepEqual(x.days.map(d=>d.value[1]),[4*11+6*14+2*1050]);assert.equal(x.late,0)
  for(const r of ['10000002','10000043','19000001'])world.routes['markets/'+r+'/orders']=()=>reply({},{status:503})
- await later(DAY,async()=>{const t=(await login()).token;resetPause();await dispatch('sync',{id},t);assert.equal((await dispatch('worth-read',{},t)).left,3);x=await ask(7,[id],t);assert.equal(x.days.length,2);assert.equal(x.late,3);assert.deepEqual(x.days[1].value,x.days[0].value);assert.deepEqual(x.days[1].price,[0,0])
-  world.routes['markets/10000002/orders']=()=>reply([sale(1,13,60003760)]);resetPause();assert.equal((await dispatch('worth-read',{},t)).left,2)})
+ await later(DAY,async()=>{const t=(await login()).token;resetPause();await dispatch('sync',{id},t);assert.equal((await dispatch('worth-read',{},t)).left,3);x=await ask(7,[id],t);assert.equal(x.days.length,2);assert.equal(x.late,3);assert.deepEqual(x.days[1].value,x.days[0].value);assert.deepEqual(x.days[1].price,[0,0,0])
+  world.routes['markets/10000002/orders']=()=>reply([sale(1,13,60003760)]);resetPause();assert.equal((await dispatch('worth-read',{},t)).left,3);x=await ask(7,[id],t);assert.deepEqual(x.lines.find(l=>l.place===60003760).orders,[1,1,null])})
  // Rights and forms.
  const other=await login('c');for(const list of [[],[cid(other,'Cy').id]])assert.deepEqual((await ask(0,list,other.token)).days,[]);await assert.rejects(ask(7,[999],other.token),{status:400});assert.deepEqual(await dispatch('worth-read',{},other.token),{left:0})
  // The sign-in of the next day ended the first session.

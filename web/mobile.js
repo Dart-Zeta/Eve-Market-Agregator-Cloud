@@ -30,10 +30,10 @@ const phone=(()=>{
   $('phoneNav').setAttribute('aria-label',t('Menu'))
   for(const b of $('phoneNav').querySelectorAll('button'))if(b.dataset.to===(short&&screen!=='ranking'?screen:'more'))b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')
  }
- function line(box,name,detail,value,under,cls,open){
-  const b=node(box,'button','',open);b.type='button';b.className='phoneLine'
-  const a=node(b,'span','');node(a,'b',name);node(a,'small',detail)
-  const c=node(b,'span','');node(c,'b',value).className=cls||'';const last=node(c,'small',under);return {a,last}
+ // copy: name of the item to copy, nothing for a client or a category.
+ function line(box,name,detail,value,under,cls,open,copy=name){
+  const [a,c]=tapLine(box,name,open,copy).querySelectorAll(':scope>span');node(a,'small',detail)
+  node(c,'b',value).className=cls||'';const last=node(c,'small',under);return {a,last}
  }
  // Detail of a line, from the bottom of the screen.
  function detail(title,tag,cls,rows){
@@ -60,9 +60,9 @@ const phone=(()=>{
   const sell=sum(today.filter(r=>!r.buy),value),buy=sum(today.filter(r=>r.buy),value),fees=sum(chosenFees(people,day),f=>-f.amount),net=sell-buy-fees
   const card=node(box,'div','');card.className='phoneCard'
   const top=node(card,'div','');top.className='two'
-  const big=(name,v,cls)=>{const x=node(top,'p',t(name)),b=node(x,'b',v==null?'—':short(v));b.className=cls;if(v!=null)b.title=exact(v)+' ISK'}
+  const big=(name,v,cls,about)=>{const x=node(top,'p',t(name));if(about)x.append(info.point(about));const b=node(x,'b',v==null?'—':short(v));b.className=cls;if(v!=null)b.title=exact(v)+' ISK'}
   const types=assetTypes(),worth=worthOf(people,book.rows.filter(r=>r.mode==='stock'&&people.has(r.character)).map(r=>assetLine(r,types,people)))
-  big('Gain net du jour',net,net<0?'loss':'sell');big('Valeur totale',worth.ready?worth.cash+worth.stock:null,'')
+  big('Gain net du jour',net,net<0?'loss':'sell','net');big('Valeur totale',worth.ready?worth.cash+worth.stock:null,'')
   figures(card,[['Ventes',sell,'sell'],['Achats',buy,'buy'],['Frais et taxes',fees,'fee']])
   if(worth.ready)figures(card,[['Portefeuille',worth.cash,''],['Stock',worth.stock,'']])
   node(box,'h3',t('Dernières exécutions'))
@@ -144,21 +144,22 @@ const phone=(()=>{
   if(first.length){
    const top=node(box,'div','');top.className='phonePodium'
    for(const x of first){
-    const b=node(top,'button','',()=>open(x));b.type='button'
+    const b=node(top,'div',''),cover=node(b,'button','',()=>open(x));cover.type='button';cover.className='cover';cover.setAttribute('aria-label',x.name)
     for(const [cls,text] of [['no medal'+x.rank,x.rank],['who',x.name],['detail',x.unit+x.detail||' '],['value',short(x.value)],['pct',percent(x.part)]])node(b,'span',text).className=cls
+    if(block==='what'&&ranking.by.what==='item')b.append(copyButton(x.name))
    }
   }
   if(kept.length||!first.length)many(box,kept,(lines,x)=>{
-   line(lines,(x.rank?x.rank+'. ':'')+x.name,[x.unit+x.detail,x.amount.join('')].filter(Boolean).join(' · '),short(x.value),percent(x.part),'',()=>open(x))
+   line(lines,(x.rank?x.rank+'. ':'')+x.name,[x.unit+x.detail,x.amount.join('')].filter(Boolean).join(' · '),short(x.value),percent(x.part),'',()=>open(x),block==='what'&&ranking.by.what==='item'&&x.name)
   },sales.length?'Aucun résultat avec ces filtres':'Aucune vente enregistrée')
   warn(box,people)
  }
  function more(box){
-  const list=()=>{const el=node(box,'div','');el.className='phoneList';return el},go=(el,to,name)=>{const b=node(el,'button',(name||t(screens[to][1]))+(to==='valuation'?' (Beta)':''),()=>{location.hash=to});b.type='button';b.className='phoneGo'}
+  const list=()=>{const el=node(box,'div','');el.className='phoneList';return el},go=(el,to,name)=>{const b=node(el,'button',(name||t(screens[to][1]))+(['review','valuation'].includes(to)?' (Beta)':''),()=>{location.hash=to});b.type='button';b.className='phoneGo'}
   const first=list();if(!demo)go(first,'accounts');go(first,'all');go(first,'ranking');go(first,'about');go(first,'news');if(feedback.allowed()){go(first,'feedback');first.lastChild.dataset.unread='';feedback.badge()}
   const row=node(first,'label',t('Langue'));row.className='phoneGo';const pick=node(row,'select','');pick.dataset.use='lang';for(const [k,v] of Object.entries(labels))pick.add(new Option(v,k));pick.value=lang;pick.disabled=importing;pick.onchange=()=>{$('lang').value=pick.value;$('lang').onchange({target:$('lang')})}
   const where=node(first,'label',t('Fuseau horaire'));where.className='phoneGo';const clock=node(where,'select','');clock.dataset.use='zone';fillZones(clock);clock.disabled=importing;clock.onchange=()=>pickZone(clock.value)
-  node(box,'h3',t('Écrans détaillés'));const second=list();for(const x of ['analysis','valuation','map','balance','treasury','centres','forecast'])go(second,x)
+  node(box,'h3',t('Écrans détaillés'));const second=list();for(const x of ['analysis','review','valuation','map','balance','treasury','centres','forecast'])go(second,x)
   if(profile.admin){const a=node(second,'a',t('Administration'));a.href='/admin.html';a.className='phoneGo'}
   node(box,'button',t('Passer à la vue complète'),()=>choose(true)).className='secondary wide'
   if(!demo){const out=node(box,'button',t('Se déconnecter'),()=>$('logout').click());out.className='secondary wide';out.disabled=importing}

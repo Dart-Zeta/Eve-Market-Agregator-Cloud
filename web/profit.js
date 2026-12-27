@@ -7,7 +7,7 @@ const profit=(()=>{
  const isHub=x=>hubs.find(([id])=>id===x)
  const placeLabel=x=>x?isHub(x)?.[1]||placeName(x):t('Autres lieux')
  const brief=(text,most)=>text.length>most?text.slice(0,most-1).trimEnd()+'…':text
- function info(parent){
+ function tiedPoint(parent){
   const b=node(parent,'button','i',()=>ask([t('ISK immobilisé'),t('C’est l’argent déjà engagé dans votre commerce, que vous ne pouvez pas dépenser tout de suite. Il additionne :'),['la valeur de votre stock','la valeur de vos objets en vente','l’ISK bloqué dans vos ordres d’achat'].map(x=>'• '+t(x)).join('\n'),t('« Dont ordres en cours » ne compte que les objets en vente et l’ISK de vos ordres d’achat, sans le stock.'),t('Le stock et les objets en vente sont estimés au prix moyen de CCP. L’ISK de votre portefeuille n’est pas compté, car il reste disponible.')].join('\n\n'),{notice:true}))
   b.type='button';b.className='info';b.title=t('Explication');b.setAttribute('aria-label',t('Explication')+' : '+t('ISK immobilisé'))
  }
@@ -74,15 +74,15 @@ const profit=(()=>{
   const watch=real.filter(r=>tiedShare(r)-share(r)>=.1).sort((x,y)=>tiedShare(y)-share(y)-tiedShare(x)+share(x))[0]
   cards($('centreCards'),[
    ['Résultat du commerce',minus(total.result),t('Ventes − coût d’achat − frais'),total.result<0?'loss':'gain',total.result],
-   ['Meilleur rendement',best?brief(title(best),26):'—',best?percent(rate(best))+' · '+t('Résultat ÷ ISK immobilisé'):t('Résultat ÷ ISK immobilisé')],
+   ['Meilleur rendement',best?brief(title(best),26):'—',best?percent(rate(best))+' · '+t('Résultat ÷ ISK immobilisé'):t('Résultat ÷ ISK immobilisé'),'',null,'yield'],
    ['À surveiller',watch?brief(title(watch),26):'—',watch?t('ISK immobilisé')+' : '+percent(tiedShare(watch))+' · '+t('Résultat')+' : '+percent(share(watch)):t('Beaucoup d’ISK immobilisé pour peu de résultat')],
-   ['Coût d’achat connu',total.sell?percent(known/total.sell):'—',t('Part des ventes comptée dans le résultat')]])
+   ['Coût d’achat connu',total.sell?percent(known/total.sell):'—',t('Part des ventes comptée dans le résultat'),'',null,'cost']])
   const note=$('centreNote'),end=$('centreEnd');note.replaceChildren();end.replaceChildren()
   if(total.sell&&known/total.sell<.7)say(note,[t('Une grande partie des ventes a un coût d’achat inconnu. Cette part diminue à mesure que votre historique grandit.')],'warn')
   if(!c.tied)say(note,[t('ISK immobilisé : aucune valeur enregistrée pour cette période. EMA l’enregistre à chaque import.')],'warn')
   else if(c.missing)say(note,[t('ISK immobilisé : certains personnages ne sont pas encore mesurés.')],'warn')
   const body=heads('centreRows',['Ventes','Dont coût inconnu','Coût d’achat','Frais et taxes','Résultat','Marge','ISK immobilisé','Dont ordres en cours','Rendement'].map(x=>t(x))),head=$('centreRows').tHead.rows[0]
-  head.cells[0].textContent=t({place:allPlaces?'Station':'Hub',account:'Compte',character:'Personnage'}[by]);info(head.cells[7])
+  head.cells[0].textContent=t({place:allPlaces?'Station':'Hub',account:'Compte',character:'Personnage'}[by]);tiedPoint(head.cells[7])
   function put(name,why,r,cls='',loose){
    const tr=node(body,'tr',''),th=node(tr,'th','');tr.className=cls;th.scope='row';node(th,'b',name);if(why)node(th,'small',why)
    const sure=r.sell-r.unknown,money=v=>{const td=node(tr,'td',minus(v));td.title=exact(v);if(Math.round(v)<0)td.className='neg'}
@@ -309,7 +309,7 @@ const profit=(()=>{
    ['Solde estimé',known.length?about(balance+want):'—',inDays(days)+' · '+t('Sans nouvel achat ni nouvel ordre'),'',known.length?balance+want:null],
    ['Ordres non comptés',minus(blind.reduce((v,l)=>v+l.o.left*l.o.price,0)),t('Sans rythme de vente connu')+' : '+count(blind.length),'',blind.reduce((v,l)=>v+l.o.left*l.o.price,0)]])
   const note=$('forecastNote');note.replaceChildren();node(note,'b',t('Estimation, pas une promesse.'));note.append(' '+t(way==='combined'?'Chaque ordre compte selon sa chance d’être vendu, apprise sur vos propres ordres. EMA ne connaît ni les prix de vos concurrents, ni les effets d’une guerre ou d’une mise à jour du jeu.':market?'EMA suppose que vos ordres prennent leur part des volumes du marché, sans regarder si votre prix est plus haut que celui des ventes récentes. Si vous vendez bien plus cher que le marché, le résultat est trop haut.':'EMA suppose que vos ordres se vendent au rythme de vos 30 derniers jours, au prix affiché. Un concurrent moins cher ou un changement du marché peut tout modifier.')+(width.fixed?' '+t('Votre historique est encore court : l’écart entre prudent et favorable est fixé à 50 %.'):''))
-  const body=heads('outlookRows',[7,30,90].map(n=>t('{n} jours').replace('{n}',n))),put=(name,why,k,cls)=>line(body,t(name),t(why),[7,30,90].map(d=>band(d)[k]),cls),drawn=way==='combined'
+  const body=heads('outlookRows',[7,30,90].map(n=>t('{n} jours').replace('{n}',n))),put=(name,why,k,cls)=>line(body,t(name),t(why),[7,30,90].map(d=>band(d)[k]),cls,k==='mid'?'range':null),drawn=way==='combined'
   put('Prudent',drawn?'9 chances sur 10 de faire au moins autant':market?'40 % de votre part du marché':'Rythme de vos semaines les plus lentes','low');put('Probable',drawn?'Autant de chances de faire plus que moins':market?'Votre part moyenne du marché':'Rythme moyen de vos ventes','mid','sum');put('Favorable',drawn?'1 chance sur 10 de faire mieux':market?'180 % de votre part du marché':'Rythme de vos meilleures semaines','high')
   // Null: not known for this order. Those lines stay at the end, both ways.
   const item=l=>book.types[l.o.type]?.[0]||'#'+l.o.type,late=l=>l.o.left-l.most>=.5
@@ -318,12 +318,13 @@ const profit=(()=>{
   for(const [key,[name]] of Object.entries(columns)){
    const th=node(head,'th',''),on=key===orderSort;th.scope='col';if(on)th.setAttribute('aria-sort',orderDirection===1?'ascending':'descending')
    node(th,'button',t(name)+(on?orderDirection===1?' ↑':' ↓':''),()=>{orderDirection=on?-orderDirection:['item','end'].includes(key)?1:-1;orderSort=key;forecastPage=0;renderBook()}).className=''
+   if(key==='pace'&&drawn)th.append(info.point('chance'))
   }
   const of=columns[orderSort][1],worth=l=>l.o.left*l.o.price
   own.sort((x,y)=>{const a=of(x),b=of(y);return (a==null)-(b==null)||(a==null?0:orderDirection*(typeof a==='string'?textSort(a,b):a-b))||worth(y)-worth(x)})
   forecastPage=turn('forecast',forecastPage,own.length);state.order=own.map(l=>of(l))
   for(const l of own.slice(forecastPage*prefs.rows,(forecastPage+1)*prefs.rows)){
-   const o=l.o,tr=node(rows,'tr',''),th=node(tr,'th',''),unsold=o.left-l.most;th.scope='row';node(th,'b',item(l));node(th,'small',placeLabel(o.place)+(people.size>1?' · '+people.get(o.id).name:''))
+   const o=l.o,tr=node(rows,'tr',''),th=node(tr,'th',''),unsold=o.left-l.most;th.scope='row';node(th,'b',item(l)).append(copyButton(item(l)));node(th,'small',placeLabel(o.place)+(people.size>1?' · '+people.get(o.id).name:''))
    node(tr,'td',count(o.left));node(tr,'td',minus(o.left*o.price)).title=exact(o.left*o.price);node(tr,'td',!o.pace?'—':drawn?percent(l.sold(days)/o.left):rhythm(o.pace))
    const when=node(tr,'td','')
    if(!o.pace)when.textContent='—'
@@ -368,7 +369,7 @@ const profit=(()=>{
   for(const id of ['centreChart','forecastChart'])seen.observe($(id))
  })
  return {
-  show(chosen){people=chosen;render();if(screen==='centres'){$('legendInfo').replaceChildren();info($('legendInfo'))}},
+  show(chosen){people=chosen;render();if(screen==='centres'){$('legendInfo').replaceChildren();tiedPoint($('legendInfo'))}},
   clear(){
    people=null;state={};allPlaces=false;if($('adviceBox').open)$('adviceBox').close();$('adviceText').replaceChildren();liquid.clear();missed.clear();clearTimeout(again);asked=0;orderSort='want';orderDirection=-1;$('centreBy').value='place';$('horizon').value='30'
    for(const id of ['centreCards','centreNote','centreEnd','centreChart','centreMore','forecastCards','forecastNote','forecastEnd','forecastChart'])$(id).replaceChildren()

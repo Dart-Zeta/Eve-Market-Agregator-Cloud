@@ -29,7 +29,7 @@ let book=null,page=0,feesPage=0,feesPushed=false
 // Name of the administrator's character in the game, public at their request.
 const administrator='Dart Ofrez'
 // One address per screen, so the browser's back button and the administration return to it.
-const screens={summary:['goSummary','Synthèse'],open:['goOpen','Ordres en cours'],all:['goAll','Historique'],analysis:['goAnalysis','Analyse'],ranking:['goRanking','Palmarès'],stock:['goStock','Mes stocks'],valuation:['goValuation','Valorisation'],map:['goMap','Carte'],balance:['goBalance','Bilan'],treasury:['goTreasury','Trésorerie'],centres:['goCentres','Centres de profit'],forecast:['goForecast','Prévision'],accounts:['goAccounts','Comptes EVE'],about:['goAbout','À propos'],news:['goNews','Nouveautés'],feedback:['goFeedback','Feedback'],more:['goMore','Plus']}
+const screens={summary:['goSummary','Synthèse'],open:['goOpen','Ordres en cours'],all:['goAll','Historique'],analysis:['goAnalysis','Analyse'],ranking:['goRanking','Palmarès'],stock:['goStock','Mes stocks'],review:['goReview','Analyse du stock'],valuation:['goValuation','Valorisation'],map:['goMap','Carte'],balance:['goBalance','Bilan'],treasury:['goTreasury','Trésorerie'],centres:['goCentres','Centres de profit'],forecast:['goForecast','Prévision'],accounts:['goAccounts','Comptes EVE'],about:['goAbout','À propos'],news:['goNews','Nouveautés'],feedback:['goFeedback','Feedback'],more:['goMore','Plus']}
 let screen='summary',feesOpen=false
 const isBrief=name=>name==='summary',onBook=['summary','open','all','analysis','ranking'],onFinance=['balance','treasury','centres','forecast']
 // Today's sales first on the summary, everything elsewhere: each keeps its own choice of side and period.
@@ -59,7 +59,7 @@ function savePrefs(change){
 }
 const filters=['side','period','state','find','assetFind']
 // Ticked categories and items. Null means all, including what a later import brings.
-const picked={category:null,itemType:null,meta:null,place:null,assetCategory:null,assetGroup:null,assetMeta:null,assetPlace:null,mapCategory:null,mapItem:null,blocks:new Set(firstBlocks),hubs:new Set(firstHubs)}
+const picked={category:null,itemType:null,meta:null,place:null,assetCategory:null,assetGroup:null,assetMeta:null,assetPlace:null,mapCategory:null,mapItem:null,worthPlace:null,blocks:new Set(firstBlocks),hubs:new Set(firstHubs)}
 // CCP average prices, asked when the Stocks screen opens.
 let prices=null,pricesAt=0,asking=false,assetPage=0,assetSort='value',assetDirection=-1
 // Latest executions of the summary.
@@ -75,7 +75,7 @@ function resetFilters(){
  otherChoice=firstChoice(!isBrief(screen));ownPeriod=false
  // The choices of blocks and hubs are display choices, not filters.
  for(const id in picked){if(!display.includes(id))picked[id]=null;closePanel(id)}
- page=assetPage=tradesPage=forecastPage=0;ranking.clear()
+ page=assetPage=tradesPage=forecastPage=0;ranking.clear();worth.reset()
 }
 // A reset button is grey when the screen already shows its first choices.
 const shownFilters={summary:['side','period','find','category','itemType','place'],open:['side','period','find','category','itemType','place'],all:['side','period','state','find','category','itemType','place'],analysis:['side','period','category','meta','place'],ranking:['period','find','category','itemType','place'],stock:['assetFind','assetCategory','assetGroup','assetMeta','assetPlace'],map:['mapCategory','mapItem']}
@@ -91,7 +91,7 @@ function switchScreen(){
  const manage=screen==='accounts'
  document.body.classList.toggle('manage',manage)
  document.body.classList.toggle('connected',!!profile||loading||failed)
- $('book').hidden=!book||!onBook.includes(screen);$('summary').hidden=!isBrief(screen);$('ordersPart').hidden=!['open','all'].includes(screen);$('ranking').hidden=screen!=='ranking';$('side').parentNode.hidden=screen==='ranking';$('analysis').hidden=$('metaField').hidden=screen!=='analysis';$('totals').hidden=screen==='ranking';$('counters').hidden=['analysis','ranking'].includes(screen);$('itemTypeField').hidden=$('findField').hidden=screen==='analysis';$('assets').hidden=$('blocksField').hidden=!book||screen!=='stock';$('mapView').hidden=!book||screen!=='map';$('valuation').hidden=!book||screen!=='valuation'
+ $('book').hidden=!book||!onBook.includes(screen);$('summary').hidden=!isBrief(screen);$('ordersPart').hidden=!['open','all'].includes(screen);$('ranking').hidden=screen!=='ranking';$('side').parentNode.hidden=screen==='ranking';$('analysis').hidden=$('metaField').hidden=screen!=='analysis';$('totals').hidden=screen==='ranking';$('counters').hidden=['analysis','ranking'].includes(screen);$('itemTypeField').hidden=$('findField').hidden=screen==='analysis';$('blocksField').hidden=!book||!['stock','valuation'].includes(screen);$('assets').hidden=!book||screen!=='stock';$('mapView').hidden=!book||screen!=='map';$('valuation').hidden=!book||screen!=='valuation';$('review').hidden=!book||screen!=='review'
  $('finance').hidden=!book||!onFinance.includes(screen);$('financeZone').hidden=zone===eveTime;for(const id of ['balanceMonth','cashStep','centreBy','horizon'])if($('finance').hidden)$(id).hidden=true
  for(const el of document.querySelectorAll('.mapField'))el.hidden=$('mapView').hidden
  $('management').hidden=!manage;$('aboutScreen').hidden=screen!=='about';$('newsScreen').hidden=screen!=='news';$('feedbackScreen').hidden=screen!=='feedback';for(const id of ['accounts','characters'])$(id).hidden=['about','news','feedback'].includes(screen)
@@ -308,7 +308,7 @@ function renderTotals(trades,people,start){
  const link=node(el,'button',t('Voir les prélèvements')+' →');link.className='link';link.id='showFees'
  link.onclick=()=>{feesPage=0;feesPushed=true;location.hash=screen+'/fees'}
  // Analysis: the net gain is given without the fees, and a message above the charts says so.
- const gain=zero?sell-buy:partial?null:sell-buy-fees,net=card('net','Gain net','±',gain,zero?'Ventes − achats, hors frais':partial?'Non calculable avec ce filtre : les frais ne sont pas liés à un objet.':'Ventes − achats − frais et taxes')
+ const gain=zero?sell-buy:partial?null:sell-buy-fees,net=card('net','Gain net','±',gain,zero?'Ventes − achats, hors frais':partial?'Non calculable avec ce filtre : les frais ne sont pas liés à un objet.':'Ventes − achats − frais et taxes');net.firstChild.append(info.point('net'))
  if(gain<0)net.classList.add('loss')
  net.title=t('Un stock acheté et pas encore vendu compte comme une dépense.')
  return late.length?Date.parse(late.map(c=>known.get(c)).sort().at(-1)):0
@@ -338,7 +338,7 @@ function placeChoices(id,held){
 const placeWords=['Tous les lieux','Lieux','Aucun lieu sélectionné']
 const itemWords=['Tous les objets','Objets','Aucun objet sélectionné'],categoryWords=['Toutes les catégories','Catégories','Aucune catégorie sélectionnée']
 const metaWords=['Tous les méta-groupes','Méta-groupes','Aucun méta-groupe sélectionné']
-const words={category:categoryWords,itemType:itemWords,assetCategory:categoryWords,assetGroup:['Tous les types','Types','Aucun type sélectionné'],assetMeta:metaWords,meta:metaWords,place:placeWords,assetPlace:placeWords,mapCategory:categoryWords,mapItem:itemWords,blocks:['Tous les blocs','Blocs affichés','Aucun bloc affiché'],hubs:['Tous les lieux','Hubs affichés','Aucun hub affiché']}
+const words={category:categoryWords,itemType:itemWords,assetCategory:categoryWords,assetGroup:['Tous les types','Types','Aucun type sélectionné'],assetMeta:metaWords,meta:metaWords,place:placeWords,assetPlace:placeWords,mapCategory:categoryWords,mapItem:itemWords,worthPlace:placeWords,blocks:['Tous les blocs','Blocs affichés','Aucun bloc affiché'],hubs:['Tous les lieux','Hubs affichés','Aucun hub affiché']}
 const lists=Object.fromEntries(Object.keys(words).map(id=>[id,[]])),everything={...lists},most=500
 // Lists where only one line can be chosen.
 const single=new Set(['mapItem'])
@@ -455,6 +455,13 @@ function copyButton(name){
  }
  return b
 }
+// A line opened by a touch anywhere, with a copy button of its own beside the name: one button cannot hold another, so the first one lies under the text.
+function tapLine(box,name,open,copy,cls='phoneLine'){
+ const el=node(box,'div','');el.className=cls
+ if(open){const b=node(el,'button','',open);b.type='button';b.className='cover';b.setAttribute('aria-label',name)}
+ const title=node(node(el,'span',''),'b',name);if(copy)title.append(copyButton(copy===true?name:copy));node(el,'span','')
+ return el
+}
 function renderBook(){
  if(isBrief(screen)&&profile&&book&&!ownPeriod)$('period').value=soldToday(chosenPeople())?'day':''
  renderResets()
@@ -462,6 +469,7 @@ function renderBook(){
  if(phone.shortScreen()){phone.render();return}
  if(screen==='stock'){renderAssets();return}
  if(screen==='map'){renderMap();return}
+ if(screen==='review'){review.render(chosenPeople());return}
  if(screen==='valuation'){worth.render(chosenPeople());return}
  if(onFinance.includes(screen)){finance.show(chosenPeople());return}
  const people=chosenPeople(),every=screen==='all',brief=isBrief(screen),charts=screen==='analysis'
@@ -684,7 +692,7 @@ async function loadPrices(){
  pricesAt=Date.now();asking=true
  try{prices=(await api('prices')).prices||prices}catch{}
  asking=false
- if(['summary','stock','map'].includes(screen)&&profile&&book)renderBook()
+ if(['summary','stock','review','map'].includes(screen)&&profile&&book)renderBook()
 }
 const assetTypes=()=>new Map(Object.entries(book.types).map(([id,[name,cat,category,group,groupName,meta,metaName]])=>[+id,{id:+id,name,cat:cat??0,category:cat==null?t('Sans catégorie'):category||'#'+cat,group,groupName:groupName||'—',meta,metaName}]))
 // A stock line as shown. Value is an estimate: CCP average price, never for a blueprint copy.
@@ -711,11 +719,38 @@ function renderMap(){
  renderResets()
 }
 // Blocks of the stock: a quick way to the category filter, which they share. The first click keeps one category, the next ones add or remove.
-function pickBlock(id){
- const held=everything.assetCategory,now=new Set(id===-1?[]:held.filter(x=>picked.assetCategory?.has(x)))
+function pickBlock(id,before,held){
+ const now=new Set(id===-1?[]:held.filter(x=>before?.has(x)))
  if(id!==-1&&!now.delete(id))now.add(id)
- picked.assetCategory=!now.size||now.size===held.length?null:now
- assetPage=0;renderBook()
+ return !now.size||now.size===held.length?null:now
+}
+// Blocks of Mes stocks and Valorisation, with the same choice of blocks. ids: categories held. found: lines of every category, rows: those of the chosen ones.
+// now: chosen categories, null for all. ready: the prices are known. all: name of the total. pick: called with a category, or -1 for the total.
+function drawBlocks(boxId,{ids,found,rows,now,ready,all,pick}){
+ // Blocks to show: the usual ones, every category held and those already chosen.
+ const cats=new Map(ids.map(x=>[x,catalogue.cats[x]||Object.values(book.types).find(i=>i[1]===x)?.[2]||t('Sans catégorie')]))
+ for(const x of [...firstBlocks,...picked.blocks])if(x!==-1&&!cats.has(x))cats.set(x,catalogue.cats[x]||'#'+x)
+ const parts=[{id:-1,name:t(all)},...[...cats].map(([id,name])=>({id,name})).sort((a,b)=>textSort(a.name,b.name))]
+ choices('blocks',parts,parts)
+ const box=$(boxId),sum=(list,key)=>list.reduce((v,r)=>v+(r[key]||0),0),before=box.contains(document.activeElement)?document.activeElement.dataset.cat:null,left=box.scrollLeft;box.replaceChildren()
+ function block(cls,name,list,id){
+  const el=node(box,'button','',()=>pick(id)),on=id===-1?!now:!now||now.has(id);el.type='button';el.dataset.cat=id;el.disabled=id!==-1&&!ids.includes(id)
+  el.className=cls+(list.length?'':' none')+(now&&id!==-1?on?' on':' off':'');el.setAttribute('aria-pressed',String(on))
+  if(!el.disabled)el.title=t(id===-1?'Afficher toutes les catégories':'Cliquez pour n’afficher que cette catégorie, puis sur d’autres blocs pour les ajouter ou les retirer.')
+  node(el,'span',name);// Nothing priced in a block: a dash, not a value of zero.
+  const priced=ready&&(!list.length||list.some(r=>r.value!=null)),b=node(el,'b',priced?amount(sum(list,'value')):'—');b.title=priced?exact(sum(list,'value')):'';if(priced)node(b,'small','ISK')
+  if(cls!=='all')node(el,'span',t('Quantité')+' : '+count(sum(list,'quantity')))
+  return b
+ }
+ box.hidden=!parts.some(p=>picked.blocks.has(p.id))
+ // The total counts every category, shown or not.
+ for(const p of parts)if(picked.blocks.has(p.id)){
+  if(p.id!==-1){block('c'+p.id,p.name,found.filter(r=>r.cat===p.id),p.id);continue}
+  const unpriced=ready?rows.filter(r=>r.value==null).length:0,b=block('all',p.name,rows,-1)
+  if(unpriced)b.title+='\n'+t('Lignes sans prix')+' : '+count(unpriced)
+ }
+ if(before!=null)box.querySelector('[data-cat="'+before+'"]')?.focus()
+ box.scrollLeft=left
 }
 // Stock: CCP's inventory.
 function renderAssets(){
@@ -734,29 +769,8 @@ function renderAssets(){
  const typed=plain($('assetFind').value).split(/\s+/).filter(Boolean),wanted=new Set(all.filter(i=>{const name=plain(i.name);return ofGroup(i)&&(!picked.assetMeta||picked.assetMeta.has(i.meta))&&typed.every(x=>name.includes(x))}).map(i=>i.id))
  // A block keeps its amount when its category is not chosen: every filter but the category.
  const found=base.filter(r=>wanted.has(r.type)&&(!picked.assetPlace||picked.assetPlace.has(r.location))).map(r=>assetLine(r,types,people)),rows=found.filter(chosen)
- // Blocks to show: the usual ones, every category held and those already chosen.
- const cats=new Map(unique(all,'cat','category').map(c=>[c.id,c.name]))
- for(const x of [...firstBlocks,...picked.blocks])if(x!==-1&&!cats.has(x))cats.set(x,catalogue.cats[x]||'#'+x)
- const parts=[{id:-1,name:t('Total des assets')},...[...cats].map(([id,name])=>({id,name})).sort((a,b)=>textSort(a.name,b.name))]
- choices('blocks',parts,parts)
- const box=$('assetBlocks'),sum=(list,key)=>list.reduce((v,r)=>v+(r[key]||0),0),before=box.contains(document.activeElement)?document.activeElement.dataset.cat:null;box.replaceChildren()
- function block(cls,name,list,id){
-  const el=node(box,'button','',()=>pickBlock(id)),on=id===-1?!picked.assetCategory:chosen({cat:id});el.type='button';el.dataset.cat=id;el.disabled=id!==-1&&!everything.assetCategory.includes(id)
-  el.className=cls+(list.length?'':' none')+(picked.assetCategory&&id!==-1?on?' on':' off':'');el.setAttribute('aria-pressed',String(on))
-  if(!el.disabled)el.title=t(id===-1?'Afficher toutes les catégories':'Cliquez pour n’afficher que cette catégorie, puis sur d’autres blocs pour les ajouter ou les retirer.')
-  node(el,'span',name);// Nothing priced in a block: a dash, not a value of zero.
-  const priced=prices&&(!list.length||list.some(r=>r.value!=null)),b=node(el,'b',priced?amount(sum(list,'value')):'—');b.title=priced?exact(sum(list,'value')):'';if(priced)node(b,'small','ISK')
-  if(cls!=='all')node(el,'span',t('Quantité')+' : '+count(sum(list,'quantity')))
-  return b
- }
- box.hidden=!parts.some(p=>picked.blocks.has(p.id))
- // The total counts every category, shown or not.
- for(const p of parts)if(picked.blocks.has(p.id)){
-  if(p.id!==-1){block('c'+p.id,p.name,found.filter(r=>r.cat===p.id),p.id);continue}
-  const unpriced=prices?rows.filter(r=>r.value==null).length:0,b=block('all',p.name,rows,-1)
-  if(unpriced)b.title+='\n'+t('Lignes sans prix')+' : '+count(unpriced)
- }
- if(before!=null)box.querySelector('[data-cat="'+before+'"]')?.focus()
+ const sum=(list,key)=>list.reduce((v,r)=>v+(r[key]||0),0)
+ drawBlocks('assetBlocks',{ids:everything.assetCategory,found,rows,now:picked.assetCategory,ready:!!prices,all:'Total des assets',pick:id=>{picked.assetCategory=pickBlock(id,picked.assetCategory,everything.assetCategory);assetPage=0;renderBook()}})
  assetNotes(people,'assetBasis','assetDate','assetWarning')
  const columns=[['item','Nom'],['meta','Méta-groupe'],['category','Catégorie'],['group','Groupe'],['person','Personnage'],['place','Lieu'],['quantity','Quantité'],['value','Valeur']],head=$('assetRows').tHead.rows[0],body=$('assetRows').tBodies[0]
  head.replaceChildren();body.replaceChildren()
@@ -806,7 +820,7 @@ $('feesNext').onclick=()=>{feesPage++;renderFees()}
 $('prev').onclick=()=>{page--;renderBook()}
 $('next').onclick=()=>{page++;renderBook()}
 function resetAll(){resetFilters();draw()}
-const resets=['reset','tradesReset','assetReset','analysisReset','rankingReset','mapReset']
+const resets=['reset','tradesReset','assetReset','analysisReset','rankingReset','mapReset','worthReset']
 for(const id of resets)$(id).onclick=resetAll
 for(const [id,period] of [['whenDay','day'],['whenAll','']])$(id).onclick=()=>{$('period').value=period;if(isBrief(screen))ownPeriod=true;tradesPage=0;renderBook()}
 $('tradesPrev').onclick=()=>{tradesPage--;renderBook()}
@@ -831,7 +845,7 @@ function ask(text,{value,notice,danger}={}){
 function draw(){
  document.documentElement.lang=lang
  $('lang').value=lang;sessionStorage.lang=lang;try{localStorage.emaLang=lang}catch{}
- document.querySelectorAll('[data-i]').forEach(n=>n.textContent=t(n.dataset.i))
+ document.querySelectorAll('[data-i]').forEach(n=>n.textContent=t(n.dataset.i));info.scan()
  const [before,after='']=t('Pour contacter l’administrateur, écrivez à {nom} dans EVE Online.').split('{nom}');$('contact').replaceChildren(before);node($('contact'),'b',administrator).append(copyButton(administrator));$('contact').append(after)
  $('assetFind').placeholder=t('Nom anglais, même incomplet')
  const [first,last='']=t('Pour une question ou une erreur, écrivez à {nom} dans EVE Online.').split('{nom}');$('aboutContact').replaceChildren(first);node($('aboutContact'),'b',administrator).append(copyButton(administrator));$('aboutContact').append(last)
@@ -896,7 +910,7 @@ function eraseAccount(a){
 $('eraseSure').onchange=()=>{$('eraseOk').disabled=!$('eraseSure').checked}
 $('eraseExport').onclick=async()=>{$('eraseExport').disabled=true;await run(exportData);$('eraseExport').disabled=false}
 function clearSession(){
- book=null;jobs=null;clearTimeout(saving);saving=0;readPrefs();stockMap.clear();analysis.clear();finance.clear();worth.clear();feedback.clear();phone.clear();uses.clear();feesSize=10;$('jobs').hidden=true;resetFilters();delete sessionStorage.screen
+ book=null;jobs=null;clearTimeout(saving);saving=0;readPrefs();stockMap.clear();analysis.clear();finance.clear();worth.clear();review.clear();feedback.clear();phone.clear();uses.clear();feesSize=10;$('jobs').hidden=true;resetFilters();delete sessionStorage.screen
  history.replaceState(null,'','/');readAddress()
  for(const key of ['lines','itemType','category','itemTypePanel','categoryPanel','counters','tradesDate','tradesEmpty','bars','cash','worth','nextRead','assetBlocks','assetDate','oldest','lastImport','columns','basis','mapBasis','mapDate','mapWarning','assetWarning','placePanel','assetPlacePanel','blocksPanel','hubsPanel','hubs','place','assetPlace','blocks','remaining','orderWarning'])$(key).replaceChildren()
  for(const id of ['assetCategory','assetGroup','assetMeta','meta','mapCategory','mapItem'])for(const x of [id,id+'Panel'])$(x).replaceChildren()

@@ -2,6 +2,13 @@
 // Add an entry at each release, with the same number as "release" in lib/config.js, and its texts in every language.
 // "list" holds what EMA can do, "look" what only changes the interface and its ease of use.
 const releases=[
+ {id:25,at:'2026-12-27T14:30:00Z',list:[
+  'Nouvel écran « Analyse du stock », en bêta : comparez ce que possède chaque personnage, ce qui est en vente, et le temps nécessaire pour tout vendre.',
+  'La Valorisation propose aussi le prix d’Amarr et affiche, pour chaque objet, sa station et son spread avec Jita.',
+  'Les blocs de catégories et le filtre Hub de la Valorisation s’appliquent à tout l’écran, courbes comprises.'],look:[
+  'Un petit « i » explique les notions difficiles, avec un exemple, sur les écrans de stock, de finances et de synthèse.',
+  'Le bouton pour copier le nom est à droite de chaque objet, sur tous les écrans, y compris sur smartphone.',
+  'L’effet des quantités n’est plus affiché dans la Valorisation.']},
  {id:24,at:'2026-12-27T11:33:00Z',list:[
   'Nouvel écran « Valorisation », en bêta, dans le menu Stock : la valeur de votre stock jour après jour, au prix de Jita ou au prix du marché local.',
   'Il sépare l’effet des prix de celui des quantités, estime le gain latent et montre l’écart entre le marché local et Jita.',

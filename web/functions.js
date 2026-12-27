@@ -7,6 +7,7 @@ const functions={
  analysis:'Analyse',
  ranking:'Palmarès',
  stock:'Mes stocks',
+ review:'Analyse du stock',
  valuation:'Valorisation',
  map:'Carte',
  balance:'Bilan',
@@ -28,6 +29,7 @@ const functions={
  rankpick:'Choix dans le Palmarès',
  stockfilter:'Filtres du stock',
  mapfilter:'Filtres de la carte',
+ reviewpick:'Choix d’un personnage dans l’analyse du stock',
  worth:'Réglages de la valorisation',
  curve:'Historique des prix d’un objet',
  fees:'Détail des prélèvements',
@@ -39,6 +41,7 @@ const functions={
  combined:'Prévision combinée',
  advice:'Conseil de prévision',
  how:'Explication de la prévision',
+ info:'Points d’information',
  newsbox:'Fenêtre des nouveautés',
  menu:'Menu masqué ou affiché',
  post:'Message ou réponse dans Feedback',
@@ -49,4 +52,4 @@ const functions={
  export:'Export des données',
  restore:'Restauration d’un export'
 }
-const functionScreens=16
+const functionScreens=17
