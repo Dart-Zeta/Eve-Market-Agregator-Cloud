@@ -619,6 +619,8 @@ test('administration: accounts, sign-ins and history reset',async()=>{
  const find=(l,name)=>l.filter(p=>p.accounts.some(x=>x.characters.some(c=>c.name===name))).sort((p,q)=>q.seen-p.seen)[0]
  const list=await players(),bo=find(list,'Bo')
  assert(!find(list,'Ana')&&!JSON.stringify(list).includes('90000001'),'the administrator is not in the list')
+ const everyone=[];let from=null;do{const r=await dispatch('admin-players',{cursor:from,everyone:true},a.token);everyone.push(...r.players);from=r.next}while(from)
+ assert(find(everyone,'Ana'),'the report of the daily import keeps every account')
  assert.equal(bo.signins,2);assert.equal(bo.sessions,2);assert(bo.signinsFrom<=bo.seen);assert(bo.lines>=3)
  assert(!/secret|60003760|balance|price|owner|"uid"/.test(JSON.stringify(list)))
  await assert.rejects(dispatch('admin-players',{},b.token),{status:403})

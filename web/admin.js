@@ -26,9 +26,10 @@ function confirmReset(text){
  return new Promise(done=>{box.onclose=()=>done(box.returnValue==='ok')})
 }
 const day=v=>v?new Date(v).toLocaleString(localeOf(lang),{timeZone:'UTC',dateStyle:'short',timeStyle:'short'})+' EVE Time':'—'
-async function readPlayers(){
+// everyone: with the administrators, for the report of the daily import.
+async function readPlayers(everyone=false){
  const all=[];let cursor=null,unreadable=0
- do{const part=await api('admin-players',{cursor});all.push(...part.players);unreadable+=part.unreadable;cursor=part.next}while(cursor)
+ do{const part=await api('admin-players',{cursor,everyone});all.push(...part.players);unreadable+=part.unreadable;cursor=part.next}while(cursor)
  return {all,unreadable}
 }
 // Lines left open, kept when the list is read again.
@@ -162,7 +163,7 @@ async function showAuto(auto){
  const run=auto.run
  $('autoLast').textContent=t('Dernier passage')+' : '+(run?day(run.started)+(run.finished?'':' · '+t('Interrompu')):t('Jamais'))
  $('autoNext').textContent=t('Prochain passage')+' : '+(auto.next?new Date(auto.next).toLocaleDateString(localeOf(lang),{timeZone:'UTC'})+' · 04:00–05:00 EVE Time':'—')
- const {all}=await readPlayers(),order=Object.keys(results),accounts=[]
+ const {all}=await readPlayers(true),order=Object.keys(results),accounts=[]
  for(const p of all)for(const a of p.accounts){
   const states=a.characters.map(c=>c.auto||'none')
   accounts.push({a,states,state:order.find(k=>states.includes(k))})

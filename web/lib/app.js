@@ -344,9 +344,9 @@ export async function dispatch(action,p,token){
   requireOk(admins.has(chars(d).find(c=>c.id===current)?.cid),403)
   if(action==='admin-status')return {...await store.stats(),storage:store.kind,keys:keyState,auto:{configured:cronSecret.length>=16,adjustable:!!store.setting,...await shown()},region:process.env.VERCEL_REGION||'',commit:(process.env.VERCEL_GIT_COMMIT_SHA||'').slice(0,7)}
   if(action==='admin-players'){
-   // Names and visits only: no order, price, balance or token. The profiles of the administrators are left out.
+   // Names and visits only: no order, price, balance or token. The profiles of the administrators are left out, except for the report of the daily import (everyone).
    const {items,unreadable,next}=await store.players(p.cursor),results=(await readAuto()).run?.results||{}
-   return {unreadable,next,players:items.filter(({d})=>!chars(d).some(c=>admins.has(c.cid))).map(({ref,d,lines})=>({ref:seal('admin-player',{ref,until:Date.now()+3600000}),lines,signins:d.signins||0,signinsFrom:d.signinsFrom||null,seen:d.seen||null,reset:d.reset||null,
+   return {unreadable,next,players:items.filter(({d})=>p.everyone===true||!chars(d).some(c=>admins.has(c.cid))).map(({ref,d,lines})=>({ref:seal('admin-player',{ref,until:Date.now()+3600000}),lines,signins:d.signins||0,signinsFrom:d.signinsFrom||null,seen:d.seen||null,reset:d.reset||null,
     sessions:Object.values(d.sessions).filter(v=>v>Date.now()).length,
     accounts:d.accounts.map(a=>({label:a.label,characters:a.characters.map(({id,cid,name,synced,status})=>({cid,name,synced:synced||null,status:status||'',auto:results[ref]?.[id]||null}))}))}))}
   }
