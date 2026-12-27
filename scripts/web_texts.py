@@ -5,7 +5,7 @@ root=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(root))
 from localweb import catalogue,LANGS
 # Languages of the web version only. Their table repeats the French text, then one column per language.
-MORE={'is':'Íslenska','nl':'Nederlands','ko':'한국어','ja':'日本語'}
+MORE={'is':'Íslenska','nl':'Nederlands','ko':'한국어','ja':'日本語','pl':'Polski'}
 labels={**LANGS,**MORE}
 texts={lang:{} for lang in labels}
 for name in ('player','scripts/preview','web'):

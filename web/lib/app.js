@@ -9,7 +9,7 @@ import {plan,shown,readAuto,saveAuto,maxDays,again} from './auto.js'
 const session=28800000,pageSize=12000,feePage=10000,clientPage=20000
 const label=x=>{requireOk(typeof x==='string'&&x.trim()&&x.trim().length<=40);return x.trim()}
 // The last four came with batch 5. They are kept in "tongue", so that an earlier version of the page still finds a language it knows.
-const recent=['is','nl','ko','ja'],language=x=>{requireOk(['en','fr','it','de','es','ru','pt','zh-CN',...recent].includes(x));return x}
+const recent=['is','nl','ko','ja','pl'],language=x=>{requireOk(['en','fr','it','de','es','ru','pt','zh-CN',...recent].includes(x));return x}
 const speak=(d,x)=>{delete d.tongue;d.lang=x;if(recent.includes(x)){d.lang='en';d.tongue=x};return d}
 // A name of the IANA list. None means EVE Time.
 const zoneKnown=x=>{if(typeof x!=='string'||!/^[A-Za-z0-9_+/-]{1,64}$/.test(x))return false;try{new Intl.DateTimeFormat('en',{timeZone:x});return true}catch{return false}}

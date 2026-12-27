@@ -31,7 +31,7 @@ try:
             for w in (1366,1024,390):
                 g.set_viewport_size({'width':w,'height':768});g.wait_for_timeout(60)
                 if not g.evaluate("document.documentElement.scrollWidth<=innerWidth&&[...document.querySelectorAll('#welcome *,#login *')].every(e=>e.scrollWidth<=e.clientWidth+1||getComputedStyle(e).display==='inline')") or g.locator('#sso').bounding_box()['y']>690:bad.append(w)
-                if lang in('de','ja','fr'):shot('accueil-'+lang+'-'+str(w))
+                if lang in('de','ja','pl','fr'):shot('accueil-'+lang+'-'+str(w))
             ok('accueil '+lang,not bad and 'undefined' not in g.inner_text('body') and (lang=='fr' or 'Tous vos comptes' not in g.inner_text('#welcome')));bad and print('  ',bad)
         g.set_viewport_size({'width':1366,'height':850});g.select_option('#lang','fr');g.close();g=c.new_page()
         g.on('pageerror',lambda e:errors.append(str(e)));g.on('console',lambda m:errors.append(m.text) if 'Content Security' in m.text else None);g.route('https://login.eveonline.com/**',sso);g.set_default_timeout(8000)
@@ -321,11 +321,11 @@ try:
         go('goAll');ok('nouveau : ordres en cours seulement',g.locator('.new').count()==0);go('goOpen')
         ok('comptes a jour',g.inner_text('#lastImport').endswith('2/3 comptes') and g.inner_text('#nextRead')!='');g.click('#lastImport button');ok('detail du dernier import',all(x in g.inner_text('#dialogText') for x in ('Ana','Bo','Cy')));g.click('#dialogOk')
         g.click('#jobsClose');ok('progression fermee',g.is_hidden('#jobs'));g.evaluate("fetch('/test?slow=0')");g.wait_for_timeout(1000)
-        for lang in ('en','ru','zh-CN','pt','it','de','es','is','nl','ko','ja','fr'):
+        for lang in ('en','ru','zh-CN','pt','it','de','es','is','nl','ko','ja','pl','fr'):
             g.select_option('#lang',lang);settle();ok('langue '+lang,g.inner_text('#category')!='' and (lang=='fr' or 'Toutes' not in g.inner_text('#category')) and g.get_attribute('html','lang')==lang and 'undefined' not in g.inner_text('body') and 'Pyerite' in g.inner_text('#lines') and 'EVE Time' in g.inner_text('#lastImport') and g.is_hidden('#statusBox') and not g.evaluate("/[AP]M|오전|오후|上午|下午|午[前後]/.test(document.querySelector('#lastImport').textContent)") and g.evaluate("(e=>e.scrollWidth<=e.clientWidth+1)(document.querySelector('#book .gridWrap'))"))
             go('goAnalysis');g.wait_for_timeout(120);ok('analyse '+lang,g.evaluate("document.documentElement.scrollWidth<=innerWidth") and 'undefined' not in g.inner_text('body') and (lang=='fr' or 'Nombre' not in g.inner_text('#title1')));shot('analyse-'+lang);go('goAccounts');ok('comptes '+lang,g.evaluate("document.documentElement.scrollWidth<=innerWidth&&(e=>e.scrollWidth<=e.clientWidth+1)(document.querySelector('#list'))"));shot('comptes-'+lang);go('goOpen')
             ok('titre sur une ligne '+lang,all((g.click('#'+s),g.wait_for_timeout(80),g.locator('.head').first.bounding_box()['height']<50 and g.evaluate("document.documentElement.scrollWidth<=innerWidth"))[2] for s in ('goSummary','goStock','goMap','goBalance','goTreasury','goCentres','goForecast','goAbout','goOpen')))
-            if lang in('is','nl','ko','ja'):
+            if lang in('is','nl','ko','ja','pl'):
                 shot('langue-'+lang);go('goSummary');g.wait_for_timeout(150);shot('synthese-'+lang);ok('synthese '+lang,g.evaluate("document.documentElement.scrollWidth<=innerWidth"));go('goOpen')
         g.reload();g.wait_for_selector('#profile:not([hidden])');settle();ok('session conservee',g.is_visible('#profile') and g.locator('#lines tr').count()==14 and g.input_value('#perPage')=='50')
         # Time zone: hours and days follow it everywhere but in the Finances screens.

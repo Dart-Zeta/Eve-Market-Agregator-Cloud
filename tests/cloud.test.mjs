@@ -394,8 +394,8 @@ test('player structures: region from the own orders, system from public orders, 
 })
 test('languages added later leave a readable profile to an earlier version',async()=>{
  fresh()
- const x=await login();for(const lang of ['is','nl','ko','ja'])assert.equal((await dispatch('language',{lang},x.token)).lang,lang)
- assert.equal((await login()).lang,'ja');assert.equal((await store.load(open('session',x.token).uid)).lang,'en')
+ const x=await login();for(const lang of ['is','nl','ko','ja','pl'])assert.equal((await dispatch('language',{lang},x.token)).lang,lang)
+ assert.equal((await login()).lang,'pl');assert.equal((await store.load(open('session',x.token).uid)).lang,'en')
  assert.equal((await dispatch('language',{lang:'it'},x.token)).lang,'it');await assert.rejects(dispatch('language',{lang:'ar'},x.token))
 })
 test('nested containers count at their place',()=>{
@@ -963,7 +963,7 @@ if(!isPg){
   await dispatch('feedback-name',{name:'Autre'},other.token)
   await assert.rejects(say(other,{topic:x.id,text:'Bonjour'}),{status:400})
   await assert.rejects(dispatch('feedback-delete',{id:x.id,answer:false},other.token),{reason:'feedback_gone'})
-  await say(player,{topic:x.id,text:'Précision',admin:true});await say(adm,{topic:x.id,text:'Réponse'})
+  await say(player,{topic:x.id,text:'Précision',admin:true});await say(adm,{topic:x.id,text:'Réponse'});await wait(5)
   x=(await read(player)).topics.find(t=>t.id===x.id)
   assert.deepEqual(x.posts.map(o=>[o.text,o.admin,o.name,o.mine]),[['Précision',false,'Vieux loup',true],['Réponse',true,null,false]])
   await assert.rejects(dispatch('feedback-delete',{id:x.posts[1].id,answer:true},player.token),{reason:'feedback_gone'})
