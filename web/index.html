@@ -36,7 +36,7 @@
 </nav>
 <div class="content">
 <div id="phoneTop" hidden><div><h2 id="phoneTitle"></h2><p id="phoneSince"></p></div><button id="phoneSync" data-i="Importer"></button></div>
-<div class="row head"><h2 id="screenTitle"></h2>
+<div class="row head"><button type="button" class="secondary" id="menuFold" aria-controls="menu" data-unread=""><span aria-hidden="true">☰</span> <span data-i="Menu"></span></button><h2 id="screenTitle"></h2>
 <div class="row" id="scopeLeft"><select id="accounts"></select><select id="characters"></select>
 <div class="pair" id="when" role="group" hidden><button type="button" id="whenDay" data-i="Aujourd’hui"></button><button type="button" id="whenAll" data-i="Tout l’historique"></button></div>
 <div class="field" id="blocksField" hidden><button type="button" class="choice" id="blocks" aria-expanded="false"></button><div class="panel" id="blocksPanel" role="group" aria-labelledby="blocks" hidden></div></div>
@@ -175,7 +175,8 @@
   <div class="row"><label><span data-i="Type"></span><select id="feedbackKind"></select></label><label class="grow"><span data-i="Titre"></span><input id="feedbackTitle" required minlength="3" maxlength="100" autocomplete="off"></label></div>
   <label><span data-i="Message"></span><textarea id="feedbackText" rows="5" required minlength="3" maxlength="2000"></textarea></label>
   <p class="small"><span data-i="N’écrivez ni mot de passe ni information privée."></span> <span id="feedbackLeft"></span></p>
-  <div class="row"><button data-i="Publier"></button><p id="feedbackAs"></p></div></form></details>
+  <div class="row" id="feedbackSend"><button data-i="Publier"></button><p id="feedbackAs"></p></div></form></details>
+ <p id="feedbackSaid" role="status" hidden></p>
  <div id="feedbackList"></div>
 </div>
 
@@ -228,4 +229,4 @@
 <nav id="phoneNav" hidden><button data-to="summary"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-7 9 7v9H3z"/><path d="M10 20v-6h4v6"/></svg><span data-i="Synthèse"></span></button><button data-to="open"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10"/></svg><span data-i="Ordres"></span></button><button data-to="stock"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8l9-5 9 5v8l-9 5-9-5z"/><path d="M3 8l9 5 9-5M12 13v8"/></svg><span data-i="Stock"></span></button><button data-to="more" data-unread="" id="goMore"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h.01M12 12h.01M19 12h.01"/></svg><span data-i="Plus"></span></button></nav>
 <dialog id="phoneSheet" aria-labelledby="phoneName"><h2 id="phoneName"></h2><dl id="phoneFacts"></dl><p id="phoneCopy"></p><button class="secondary" id="phoneClose" data-i="Fermer"></button></dialog>
 <noscript>JavaScript is required.</noscript>
-<script src="/texts.js"></script><script src="/zone.js"></script><script src="/map.js"></script><script src="/charts.js"></script><script src="/finance.js"></script><script src="/odds.js"></script><script src="/profit.js"></script><script src="/ranking.js"></script><script src="/feedback.js"></script><script src="/mobile.js"></script><script src="/news.js"></script><script src="/functions.js"></script><script src="/uses.js"></script><script src="/app.js"></script></html>
+<script src="/texts.js"></script><script src="/zone.js"></script><script src="/map.js"></script><script src="/charts.js"></script><script src="/finance.js"></script><script src="/odds.js"></script><script src="/profit.js"></script><script src="/ranking.js"></script><script src="/feedback.js"></script><script src="/menu.js"></script><script src="/mobile.js"></script><script src="/news.js"></script><script src="/functions.js"></script><script src="/uses.js"></script><script src="/app.js"></script></html>

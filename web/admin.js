@@ -103,7 +103,7 @@ async function show(){
  document.querySelectorAll('[data-i]').forEach(n=>n.textContent=t(n.dataset.i))
  $('menu').setAttribute('aria-label',t('Menu'))
  for(const [id,on] of [['goPlayers',view==='players'],['goUsage',view==='usage'],['goFunctions',view==='functions'],['goSystem',view==='system']])if(on)$(id).setAttribute('aria-current','page');else $(id).removeAttribute('aria-current')
- $('screenTitle').textContent=t({system:'Système',usage:'Fréquentation',functions:'Fonctions utilisées',players:'Comptes connectés'}[view])
+ menu.draw();$('screenTitle').textContent=t({system:'Système',usage:'Fréquentation',functions:'Fonctions utilisées',players:'Comptes connectés'}[view])
  for(const v of ['players','usage','functions','system'])$(v+'View').hidden=v!==view
  await({system:showSystem,usage:usage.show,functions:showFunctions,players:showPlayers}[view])()
 }

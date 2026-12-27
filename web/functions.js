@@ -37,6 +37,7 @@ const functions={
  advice:'Conseil de prévision',
  how:'Explication de la prévision',
  newsbox:'Fenêtre des nouveautés',
+ menu:'Menu masqué ou affiché',
  post:'Message ou réponse dans Feedback',
  lang:'Choix de la langue',
  zone:'Choix du fuseau horaire',

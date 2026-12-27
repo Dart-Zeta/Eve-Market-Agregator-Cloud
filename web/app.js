@@ -101,7 +101,7 @@ function switchScreen(){
  $('menu').setAttribute('aria-label',t('Menu'))
  for(const [id,name] of [['mapIn','Zoomer'],['mapOut','Dézoomer'],['mapAll','Voir toute la carte']]){$(id).title=t(name);$(id).setAttribute('aria-label',t(name))}
  for(const [name,[id]] of Object.entries(screens))if(name===screen)$(id).setAttribute('aria-current','page');else $(id).removeAttribute('aria-current')
- feedback.frame();phone.frame()
+ menu.draw();feedback.frame();phone.frame()
 }
 // Public names, in English for every language: local catalogue first, then CCP names, kept in this browser.
 let catalogue={types:{},groups:{},metas:{},cats:{},stations:{}},catalogueReady=false,known={}
@@ -951,6 +951,8 @@ async function received(d,action){
  }
  return d
 }
+// What the player reads after a failure.
+const errorText=e=>(Object.hasOwn(texts[lang],e.message)?t(e.message):t('Une erreur inattendue est survenue. Rechargez la page.'))+(e.expected?'':' ['+(e.reason||'interface')+']')
 async function run(fn){
  if(busy)return
  clearTimeout(fading)
@@ -959,8 +961,7 @@ async function run(fn){
  try{const said=await fn();$('status').textContent=typeof said==='string'?said:''}
  catch(e){
   $('status').className='error'
-  const text=Object.hasOwn(texts[lang],e.message)?t(e.message):t('Une erreur inattendue est survenue. Rechargez la page.')
-  $('status').textContent=text+(e.expected?'':' ['+(e.reason||'interface')+']')
+  $('status').textContent=errorText(e)
  }
  finally{busy=false;$('lang').disabled=$('zone').disabled=false;document.querySelector('section').inert=false;draw()}
  // A success leaves by itself, an error stays until it is closed.
@@ -1020,7 +1021,7 @@ async function importAll(people,{skipped=[],keep}={}){
    renderJobs()
   }
   await loadBook()
- }catch(e){$('status').className='error';$('status').textContent=(Object.hasOwn(texts[lang],e.message)?t(e.message):t('Une erreur inattendue est survenue. Rechargez la page.'))+(e.expected?'':' ['+(e.reason||'interface')+']')}
+ }catch(e){$('status').className='error';$('status').textContent=errorText(e)}
  finally{clearInterval(ticking);importing=busy=false;lock();draw()}
  if(keep)fading=setTimeout(()=>{if(!$('status').className)$('status').textContent=''},8000)
  if(jobs?.every(fine))closing=setTimeout(closeJobs,10000)

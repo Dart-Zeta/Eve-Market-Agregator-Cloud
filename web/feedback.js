@@ -15,32 +15,54 @@ const feedback=(()=>{
   topics=more?[...topics,...d.topics.filter(x=>!topics.some(y=>y.id===x.id))]:d.topics;next=d.next;name=d.name
   if(!more){unread=0;badge()}
  }
- const act=fn=>run(async()=>{await fn();await load()})
+ // One notice, always next to what the player has just done: the top of the page is out of sight on a phone.
+ // where: "form" beside its button, "new" in place of the form, a topic, {row} where a deleted topic was, "end" after the list.
+ let note=null
+ function say(where,text,cls=''){note={where,text,cls,fresh:cls!=='wait'};place()}
+ function place(){
+  const el=$('feedbackSaid'),box=$('feedbackList');el.hidden=!note
+  if(!note){box.before(el);return}
+  el.textContent=note.text();el.className=note.cls
+  const {where}=note,topic=[...box.querySelectorAll('.topic')].find(x=>x.dataset.id===String(where))
+  if(where==='form')$('feedbackSend').after(el);else if(topic)topic.append(el);else if(where==='end')box.append(el);else if(where.row!=null&&box.children[where.row])box.children[where.row].before(el);else box.before(el)
+  // Once the page has its final shape. The same message twice must be heard twice.
+  if(!note.fresh||busy)return
+  note.fresh=false;const {top,bottom}=el.getBoundingClientRect();if(top<110||bottom>innerHeight-110)el.scrollIntoView({block:'center'})
+ }
+ // fn does the work, done says it, at then. Once the work is done, a list that cannot be read again is not a failure of the work.
+ const act=(where,fn,done,then=where)=>run(async()=>{
+  say(where,()=>t('En cours…'),'wait')
+  try{await fn()}catch(e){if(!profile)throw e;say(where,()=>errorText(e),'bad');if(e.reason!=='feedback_gone')return}
+  if(note.cls!=='bad')say(then,()=>t(done))
+  try{await load()}catch(e){if(!profile)throw e}
+ })
  function author(box,x){
   const p=node(box,'p','');p.className='by';node(p,'b',x.admin?t('Administrateur'):x.name||t('Joueur')).className=x.admin?'official':''
   p.append(' · '+moment(x.at)+(x.mine?' · '+t('Vous'):''));return p
  }
- function remove(box,x,answer){
-  const b=node(box,'button',t('Supprimer'),async()=>{if(await ask(t(answer?'Supprimer cette réponse ? Cette action est définitive.':'Supprimer ce message et ses réponses ? Cette action est définitive.'),{danger:true}))act(()=>api('feedback-delete',{id:x.id,answer}))});b.type='button';b.className='link'
+ function remove(box,x,answer,topic){
+  const b=node(box,'button',t('Supprimer'),async()=>{if(await ask(t(answer?'Supprimer cette réponse ? Cette action est définitive.':'Supprimer ce message et ses réponses ? Cette action est définitive.'),{danger:true}))act(topic,()=>api('feedback-delete',{id:x.id,answer}),answer?'Réponse supprimée.':'Message supprimé.',answer?topic:{row:topics.findIndex(y=>y.id===topic)})});b.type='button';b.className='link'
  }
- function list(){
+ // The notice leaves the list before it is emptied, or it would be lost with it.
+ function list(){$('feedbackList').before($('feedbackSaid'));fill();place()}
+ function fill(){
   const box=$('feedbackList');box.replaceChildren()
   if(!topics){node(box,'p',t(failed?'Connexion impossible':'En cours…'));return}
   if(!topics.length)node(box,'p',t('Aucun message pour le moment. Écrivez le premier.')).className='none'
   for(const x of topics){
-   const el=node(box,'article','');el.className='topic';const head=node(el,'div','');head.className='row';node(head,'h3',x.title);node(head,'span',t(kinds[x.kind]||x.kind)).className='kind '+x.kind;if(x.posts.some(o=>o.admin))node(head,'span',t('Répondu')).className='kind done'
+   const el=node(box,'article','');el.className='topic';el.dataset.id=x.id;const head=node(el,'div','');head.className='row';node(head,'h3',x.title);node(head,'span',t(kinds[x.kind]||x.kind)).className='kind '+x.kind;if(x.posts.some(o=>o.admin))node(head,'span',t('Répondu')).className='kind done'
    author(el,x);node(el,'p',x.text).className='words'
-   for(const o of x.posts){const post=node(el,'div','');post.className='post'+(o.admin?' official':'');const by=author(post,o);node(post,'p',o.text).className='words';if(o.mine||profile.admin)remove(by,o,true)}
+   for(const o of x.posts){const post=node(el,'div','');post.className='post'+(o.admin?' official':'');const by=author(post,o);node(post,'p',o.text).className='words';if(o.mine||profile.admin)remove(by,o,true,x.id)}
    if(!x.mine&&!profile.admin)continue
    const tools=node(el,'div','');tools.className='row tools'
    if(open===x.id){
     const area=node(el,'textarea','');area.maxLength=2000;area.rows=4;area.value=drafts.get(x.id)||'';area.setAttribute('aria-label',t('Votre réponse'));area.oninput=()=>drafts.set(x.id,area.value);el.insertBefore(area,tools)
     node(tools,'button',t('Annuler'),()=>{open=null;list()}).type='button'
-    const send=node(tools,'button',t('Envoyer'),()=>{if(area.value.trim().length<3){area.focus();return}act(async()=>{await api('feedback-write',{topic:x.id,text:area.value});drafts.delete(x.id);open=null})});send.type='button';send.className='send'
-   }else node(tools,'button',t('Répondre'),()=>{open=x.id;list();$('feedbackList').querySelector('textarea').focus()}).type='button'
-   remove(tools,x,false)
+    const send=node(tools,'button',t('Envoyer'),()=>{if(area.value.trim().length<3){area.focus();return}act(x.id,async()=>{await api('feedback-write',{topic:x.id,text:area.value});drafts.delete(x.id);open=null},'Merci ! Votre réponse est publiée.')});send.type='button';send.className='send'
+   }else node(tools,'button',t('Répondre'),()=>{open=x.id;note=null;list();$('feedbackList').querySelector('textarea').focus()}).type='button'
+   remove(tools,x,false,x.id)
   }
-  if(next!=null)node(box,'button',t('Afficher plus'),()=>run(()=>load(true))).className='secondary wide'
+  if(next!=null)node(box,'button',t('Afficher plus'),()=>run(async()=>{try{await load(true);note=null}catch(e){if(!profile)throw e;say('end',()=>errorText(e),'bad')}})).className='secondary wide'
  }
  function form(){
   const master=profile.admin,select=$('feedbackKind'),kind=select.value
@@ -58,19 +80,20 @@ const feedback=(()=>{
  }
  document.addEventListener('DOMContentLoaded',()=>{
   $('feedbackText').oninput=form
+  $('feedbackNew').ontoggle=()=>{if($('feedbackNew').open&&!busy&&note?.where!=='form'){note=null;place()}}
   $('feedbackForm').onsubmit=e=>{
    e.preventDefault()
-   act(async()=>{
+   act('form',async()=>{
     if(!profile.admin&&(named||!name)){name=(await api('feedback-name',{name:$('feedbackName').value})).name;named=false}
     await api('feedback-write',{kind:$('feedbackKind').value,title:$('feedbackTitle').value,text:$('feedbackText').value})
     $('feedbackTitle').value=$('feedbackText').value='';$('feedbackNew').open=false
-   })
+   },'Merci ! Votre message est publié.','new')
   }
  })
  // Asked once, then every ten minutes at most while the player moves between screens.
  function frame(){$('goFeedback').hidden=!allowed();badge();if(allowed()&&Date.now()-checked>600000){checked=Date.now();check()}}
  return {show,frame,badge,allowed,
   // Read again each time the screen opens.
-  entered(){if(screen==='feedback'&&!reading)topics=null;failed=false;open=null},
-  clear(){topics=next=name=open=null;unread=checked=0;named=failed=false;drafts.clear();$('feedbackList').replaceChildren();$('feedbackForm').reset();$('feedbackNew').open=false;$('feedbackAs').replaceChildren();badge()}}
+  entered(){if(screen==='feedback'&&!reading)topics=null;failed=false;open=note=null},
+  clear(){topics=next=name=open=note=null;place();unread=checked=0;named=failed=false;drafts.clear();$('feedbackList').replaceChildren();$('feedbackForm').reset();$('feedbackNew').open=false;$('feedbackAs').replaceChildren();badge()}}
 })()
