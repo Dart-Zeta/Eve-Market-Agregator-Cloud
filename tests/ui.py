@@ -648,6 +648,18 @@ try:
             go(n);g.wait_for_timeout(250);long=g.evaluate("[...document.querySelectorAll('#profile table')].filter(e=>e.offsetParent&&!e.closest('#balance,#treasury,.fixed,#reviewWho')).map(e=>[e.id||e.parentElement.id,[...e.tBodies].reduce((n,b)=>n+[...b.rows].filter(r=>!r.matches('.sum,.more')).length,0)]).filter(x=>x[1]>10)")
             ok('dix lignes : '+n,not long) if not long else (print('  ',long),ok('dix lignes : '+n,False))
         go('goValuation');ready();g.select_option('#worthItemsMore select','50');g.wait_for_timeout(150);ok('cinquante lignes, partout',g.locator('#worthItems tbody tr').count()>10 and g.evaluate('pages.size()')==50);go('goOpen');ok('cinquante lignes : autre ecran',g.input_value('#perPage')=='50');go('goValuation');ready();g.select_option('#worthItemsMore select','10');g.wait_for_timeout(150);ok('dix lignes a nouveau',g.locator('#worthItems tbody tr').count()==10)
+        # Every list to tick, on every screen: small boxes, readable names, and a line unticked by a real click leaves the choice.
+        for n in g.locator('#menu [id^=go]').evaluate_all('a=>a.filter(e=>e.offsetParent).map(e=>e.id)'):
+            go(n);g.wait_for_timeout(200)
+            for x in g.locator('#profile .choice').evaluate_all('a=>a.filter(e=>e.offsetParent&&document.getElementById(e.id+"Panel")).map(e=>e.id)'):
+                g.click('#'+x);lines=g.locator(f'#{x}Panel label');q=lines.count()
+                if q:
+                    sizes=g.evaluate("x=>{const p=document.getElementById(x+'Panel');return [...p.querySelectorAll('label')].filter(e=>e.offsetParent).every(l=>{const i=l.querySelector('input').getBoundingClientRect(),r=document.createRange();r.selectNodeContents(l.lastChild);const w=r.getBoundingClientRect(),b=l.getBoundingClientRect();return i.width<=24&&i.height<=24&&b.height<60&&w.width>4&&w.left>=i.right&&w.left<p.getBoundingClientRect().right-20})&&p.querySelector('.ticks').scrollWidth<=p.querySelector('.ticks').clientWidth}",x);first=lines.first.locator('input');was=first.is_checked();text=g.inner_text('#'+x);lines.first.click();turned=first.is_checked()!=was;other=g.inner_text('#'+x);lines.first.click();g.wait_for_timeout(50)
+                    ok('liste a cocher : '+n+' '+x,sizes and turned and (q==1 or other!=text) and first.is_checked()==was)
+                g.keyboard.press('Escape')
+        go('goValuation');ready()
+        for x,name in (('worthCategory','Accessories'),('worthGroup',None),('worthMeta',None),('worthPlace','Jita')):
+            before=digits(g.inner_text('#worthCards b >> nth=0'));g.click('#'+x);g.locator(f'#{x}Panel .row button').nth(1).click();target=g.locator(f'#{x}Panel label').filter(has_text=name).first if name else g.locator(f'#{x}Panel label').first;target.click();g.keyboard.press('Escape');ready();ok('valorisation : filtre '+x,0<digits(g.inner_text('#worthCards b >> nth=0'))<before);g.click('#worthReset');ready()
         # Items CCP no longer publishes are in the catalogue; its internal category 0 never shows.
         ok('catalogue : sans categorie',g.evaluate("!('0' in catalogue.cats)&&Object.keys(catalogue.types||catalogue.items||{}).length>32000"))
         go('goReview');g.wait_for_selector('#reviewWho tbody tr')
