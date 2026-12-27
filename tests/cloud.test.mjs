@@ -659,6 +659,18 @@ test('administration: daily use, figures only',async()=>{
  const first=await last();assert(first.registered>=1&&first.active>=1&&first.accounts>=1&&first.characters>=first.accounts&&first.signed>=1&&first.signins>=first.signed)
  await login();assert.deepEqual(await last(),first,'an administrator is counted nowhere')
  await login('c');assert.deepEqual(await last(),{...first,signins:first.signins+1},'a second sign-in the same day adds to the total only')
+ // The days measured with the administrators, before batch 28, are corrected when read and never rewritten.
+ {const pg=(await import('pg')).default,db=new pg.Client({connectionString:process.env.DATABASE_URL});await db.connect()
+ const masters=async()=>{let n=[0,0,0],cursor=null;const plain=new Set();do{const r=await dispatch('admin-players',{cursor},x.token);for(const p of r.players)plain.add(p.accounts.flatMap(a=>a.characters.map(c=>c.cid)).join());cursor=r.next}while(cursor)
+  cursor=null;do{const r=await dispatch('admin-players',{cursor,everyone:true},x.token);for(const p of r.players)if(!plain.has(p.accounts.flatMap(a=>a.characters.map(c=>c.cid)).join())){n[0]++;n[1]+=p.accounts.length;n[2]+=p.accounts.flatMap(a=>a.characters).length}cursor=r.next}while(cursor);return n}
+ const [profiles,accounts,characters]=await masters();assert(profiles>=1)
+ const line=(back,signins)=>db.query("insert into ema_usage(day,registered,active,accounts,characters,signed,signins) values((now() at time zone 'UTC')::date-$1::int,50,40,60,70,45,$2)",[back,signins])
+ try{
+  await line(2,null);await line(1,12);await line(0,99)
+  const r=await dispatch('admin-usage',{},x.token);assert.equal(r.days.length,3);assert.equal(r.since,r.days[0].day);assert.equal(r.mixed,r.days[2].day)
+  for(const [n,signins] of [[0,null],[1,12]]){const {day,...v}=r.days[n];assert.deepEqual(v,{registered:50-profiles,active:40-profiles,accounts:60-accounts,characters:70-characters,signed:45-profiles,signins})}
+  assert.equal(r.days[2].signins,first.signins+1);assert.equal((await db.query('select sum(registered)::int n from ema_usage')).rows[0].n,150)
+ }finally{await db.query('delete from ema_usage');await db.end()}}
  try{
   // Just before and just after midnight, EVE time. The administrator x never counts.
   Date.now=()=>start-1000;const z=await login('c');x.token=(await login()).token;assert.equal((await last()).signed,1);assert.equal((await last()).active,1)

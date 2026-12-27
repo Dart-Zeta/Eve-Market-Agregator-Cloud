@@ -449,10 +449,10 @@ try:
             # Three months of fictitious figures, with days without a measure.
             def fake(r):
                 now=int(time.time()*1000);day=lambda n:time.strftime('%Y-%m-%d',time.gmtime(now/1000-n*86400))
-                r.fulfill(json={'now':now,'since':day(91),'days':[{'day':day(n),'registered':140-n,'active':90-n//2,'accounts':410-3*n,'characters':1130-8*n,'signed':20+n*7%13,**({'signins':31+n*7%13} if n<30 else {})} for n in range(91,-1,-1) if n not in(40,41,42)]})
+                r.fulfill(json={'now':now,'since':day(91),'mixed':day(10),'days':[{'day':day(n),'registered':140-n,'active':90-n//2,'accounts':410-3*n,'characters':1130-8*n,'signed':20+n*7%13,**({'signins':31+n*7%13} if n<30 else {})} for n in range(91,-1,-1) if n not in(40,41,42)]})
             c.route('**/api/ema?action=admin-usage',fake)
             for width in (1366,390):
-                g.set_viewport_size({'width':width,'height':900});g.reload();g.wait_for_selector('#usageCharts svg');settle();ok(f'frequentation : 3 mois {width}',[g.locator('#usageCharts svg').nth(n).locator('rect.mark').count() for n in range(4)].count(0)==2 and g.locator('#usageCharts rect.mark').count()==89+30 and g.locator('#usageTotals b').all_inner_texts()[2:4]==['20','31'] and g.evaluate("document.documentElement.scrollWidth<=innerWidth"));shot(f'frequentation-{width}')
+                g.set_viewport_size({'width':width,'height':900});g.reload();g.wait_for_selector('#usageCharts svg');settle();ok(f'frequentation : jours avec administrateur {width}',g.locator('#usageCharts rect.mark[opacity="0.45"]').count()==19 and 'compte aussi l’administrateur' in g.inner_text('#usageMixed'));ok(f'frequentation : 3 mois {width}',[g.locator('#usageCharts svg').nth(n).locator('rect.mark').count() for n in range(4)].count(0)==2 and g.locator('#usageCharts rect.mark').count()==89+30 and g.locator('#usageTotals b').all_inner_texts()[2:4]==['20','31'] and g.evaluate("document.documentElement.scrollWidth<=innerWidth"));shot(f'frequentation-{width}')
                 go('goPlayers');g.wait_for_selector('#playerRows tbody tr');settle();ok(f'comptes connectes : largeur {width}',g.evaluate("document.documentElement.scrollWidth<=innerWidth"));shot(f'admin-comptes-{width}');go('goUsage')
             c.unroute('**/api/ema?action=admin-usage');g.set_viewport_size({'width':1366,'height':900})
         go('goSystem');g.wait_for_selector('#tools:visible');settle();g.reload();g.wait_for_selector('#tools:visible');settle();ok('administration','Joueurs' in g.inner_text('#totals'))

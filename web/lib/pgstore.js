@@ -30,7 +30,7 @@ create table if not exists ema_events(day date not null default current_date,cod
 create table if not exists ema_settings(name text primary key,value text not null);
 create table if not exists ema_functions(day date not null,name text not null,phone boolean not null,own boolean not null,n int not null,primary key(day,name,phone,own));
 create table if not exists ema_usage(day date primary key,registered int,active int,accounts int,characters int,signed int not null default 0);
--- The same daily figures for the players alone, since batch 28. ema_usage counted the administrators too: it is kept, no longer written nor shown.
+-- The same daily figures for the players alone, since batch 28. ema_usage counted the administrators too: it is kept, no longer written, and read for the older days only.
 create table if not exists ema_visits(day date primary key,registered int,active int,accounts int,characters int,signed int not null default 0,signins int,measured timestamptz);
 do $$ begin
  if not exists(select from information_schema.columns where table_schema=current_schema() and table_name='ema_fees' and column_name='note') then alter table ema_fees add column note text; end if;
@@ -357,8 +357,28 @@ export function pgStore(connectionString){
   usage:()=>tx(async q=>{
    const today=dayOf(Date.now())
    const {since,measured}=(await q('select min(day)::text since,max(measured) measured from ema_visits')).rows[0]
-   return {since,measured:measured&&measured.getTime(),
-    days:(await q('select day::text,registered,active,accounts,characters,signed,signins from ema_visits where day>$1::date-92 and day<=$1::date order by day',[today])).rows}
+   const days=(await q('select day::text,registered,active,accounts,characters,signed,signins from ema_visits where day>$1::date-92 and day<=$1::date order by day',[today])).rows
+   // Days measured before batch 28 counted the administrators too. They are taken out when read, nothing is rewritten. A character is there from its first recorded day,
+   // and an administrator is supposed to sign in every day. The total of sign-ins cannot be split: "mixed" says so.
+   const old=(await q('select day::text,registered,active,accounts,characters,signed,signins from ema_usage where day<$2::date and day>$1::date-92 order by day',[today,since||today])).rows
+   if(!old.length)return {since,measured:measured&&measured.getTime(),days}
+   const masters=[]
+   for(let from='';;){
+    const {rows}=await q('select k,doc from ema_profiles where k>$1 order by k limit 200',[from])
+    for(const x of rows){
+     let d;try{d=open(purpose(x.k),x.doc)}catch{continue}
+     if(!isAdmin(d))continue
+     const first=new Map((await q('select c,min(day)::text as day from ema_days where k=$1 group by c',[x.k])).rows.map(r=>[r.c,r.day])),start=[...first.values()].sort()[0]
+     masters.push(d.accounts.map(a=>a.characters.map(c=>{const day=first.get(c.id);return !day||day===start?'':day})))
+    }
+    if(rows.length<200)break
+    from=rows.at(-1).k
+   }
+   const less=(v,n)=>v==null?v:Math.max(0,v-n),sum=of=>masters.reduce((n,m)=>n+of(m),0)
+   return {since:old[0].day,measured:measured&&measured.getTime(),mixed:since,days:[...old.map(o=>{
+    const here=c=>c<=o.day,accounts=sum(m=>m.filter(a=>a.some(here)).length),characters=sum(m=>m.flat().filter(here).length)
+    return {...o,registered:less(o.registered,masters.length),active:less(o.active,masters.length),accounts:less(o.accounts,accounts),characters:less(o.characters,characters),signed:less(o.signed,masters.length)}
+   }),...days]}
   }),
   // Use of the screens and functions by the players, administrators left out. The daily totals hold no player reference; the profile keeps, encrypted, the last day of use of each one.
   use:(uid,items,guard)=>tx(async q=>{
