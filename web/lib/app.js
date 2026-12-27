@@ -20,6 +20,9 @@ function profile(d,current){
  // news: last release read. since: without one, the previous sign-in, where the list of changes starts.
  return {lang:d.tongue||d.lang,feedback:!!store.feedback,prefs:d.prefs||{},places:d.places||{},news:d.news??null,since:d.news==null?d.since??d.seen??0:null,admin:admins.has(chars(d).find(c=>c.id===current)?.cid),accounts:d.accounts.map(a=>({id:a.id,label:a.label,characters:a.characters.map(({id,cid,name,balance,counts,synced,failures,status,esi,looks,off,areas,known})=>({id,cid,name,balance,counts,synced,failures,status,off:!!off,known:known||[],areas:Object.entries(areas||{}).map(([place,[region,system]])=>[Number(place),region,system]),fresh:looks?.[0]||0,stocked:esi?.assets?.v?esi.assets.at:null,ordered:esi?.orders?.expires?[esi.orders.at,esi.orders.expires]:null,current:id===current}))}))}
 }
+// An EVE account holds three characters at most. CCP never says which account a character belongs to: the player does.
+const full=a=>a.characters.filter(c=>c.status!=='transfer').length>=3
+const unused=(d,name)=>{let x=name;for(let n=2;d.accounts.some(a=>a.label===x);n++)x=name+' '+n;return x}
 // Add the character to the profile. Pure, so it can run again after a conflict.
 function attach(d,info){
  const c=info.c
@@ -27,6 +30,7 @@ function attach(d,info){
  let person=chars(d).find(x=>same(x,c))
  if(!person){
   let a=d.accounts.find(x=>x.id===info.account)
+  if(a&&full(a))return {error:'link_changed'}
   if(!a){
    const name=info.title||c.name
    if(d.accounts.some(x=>x.label===name))return {error:'account_name'}
@@ -154,17 +158,16 @@ export async function dispatch(action,p,token){
   if(token){
    const existing=d.accounts.find(a=>a.characters.some(x=>same(x,c)))
    // Without a chosen name, the character's name is used and never joins another account by accident.
-   if(!existing&&info.account==null&&!info.title){
-    info.title=c.name
-    for(let n=2;d.accounts.some(a=>a.label===info.title);n++)info.title=c.name+' '+n
-   }
-   const target=existing||d.accounts.find(a=>a.id===info.account||a.label===info.title)
+   if(!existing&&info.account==null&&!info.title)info.title=unused(d,c.name)
+   let target=existing||d.accounts.find(a=>a.id===info.account||a.label===info.title),refused
+   // No room left in the account asked for: the character gets an account of its own, and the page says so.
+   if(!existing&&target&&full(target)){refused=target.label;target=undefined;info.account=null;info.title=unused(d,c.name)}
    const reuse=!!target&&!existing&&info.account===null
    if(target)info.account=target.id
    const owner=await store.identity(c)
    info.external=!!owner&&owner!==uid
    info.destination=target?.label||info.title
-   return {ticket:seal('confirm',{...info,bind:hash(token),until:Date.now()+180000}),name:c.name,label:info.destination,external:info.external,reuse}
+   return {ticket:seal('confirm',{...info,bind:hash(token),until:Date.now()+180000}),name:c.name,label:info.destination,external:info.external,reuse,...(refused&&{full:refused})}
   }
   // The identity is reserved first: two simultaneous logins share one profile.
   uid=await store.identity(c)||await store.claim(c,id())
@@ -304,6 +307,21 @@ export async function dispatch(action,p,token){
   const {error,state}=await syncCharacter(uid,p.id,guard,true)
   if(error)return {error}
   return {...profile(await store.load(uid),current),state}
+ }
+ if(action==='move'){
+  // To another account of the profile, or to a new one (account null). The character keeps its number, so all its history follows.
+  requireOk(p.account===null||Number.isSafeInteger(p.account))
+  const {d:saved}=await store.update(uid,x=>{
+   guard(x)
+   const from=x.accounts.find(a=>a.characters.some(c=>c.id===p.id));requireOk(from)
+   const c=from.characters.find(c=>c.id===p.id)
+   let to
+   if(p.account===null){requireOk(from.characters.length>1);to={label:unused(x,c.name),id:x.next++,characters:[]};x.accounts.push(to)}
+   else{to=x.accounts.find(a=>a.id===p.account);requireOk(to&&to!==from);if(full(to))throw fail('account_full')}
+   from.characters=from.characters.filter(y=>y!==c);to.characters.push(c)
+   x.accounts=x.accounts.filter(a=>a.characters.length)
+  })
+  return profile(saved,current)
  }
  if(action==='unlink'){
   const c=chars(d).find(x=>x.id===p.id)

@@ -381,3 +381,6 @@ body:lang(ko){word-break:keep-all}
 #playersNew{margin:0 0 12px}#playersNew p{margin:0;color:#a8bed6}#playersNew button{width:auto;margin:0;min-height:44px;color:#9be8b0;border:1px solid #3f8a5a;background:#12301f;text-align:left}#playersNew [aria-pressed=true]{background:#1d5534;color:#fff}
 #playerRows td span.fresh{width:max-content;margin:4px 0 0;padding:1px 9px;border-radius:20px;background:#1d5534;color:#c9f7d5;white-space:nowrap}
 .phone #aboutForum{display:inline-flex;align-items:center;min-height:44px}
+#people .account td>span.tooMany{display:block;margin:4px 0 0;color:#ffd696;white-space:normal}#dialogSelect{width:100%;min-height:44px;margin:0 0 14px}#dialogSelect[hidden]{display:none}
+#people .pilot .tools{white-space:normal}#people .pilot .tools button{white-space:nowrap;margin-top:2px;margin-bottom:2px}
+@media(min-width:561px) and (max-width:1250px){#people .tools{white-space:normal}#people td,#people th{padding-left:7px;padding-right:7px}#profile #people .tools button{white-space:nowrap;margin:2px 0 2px 6px}}

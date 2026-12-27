@@ -207,6 +207,24 @@ test('duplicate account name is proposed, not refused',async()=>{
  assert.equal(ticket.reuse,true);assert.equal(result.accounts.length,1);assert.equal(result.accounts[0].characters.length,2)
  await assert.rejects(dispatch('rename',{account:result.accounts[0].id,label:' '},x.token))
 })
+test('an EVE account holds three characters at most, and a character can change account',async()=>{
+ fresh();market()
+ const x=await login(),first=x.accounts[0].id,join=async(code,account)=>{const s=await dispatch('start',{lang:'fr',account},x.token),t=await dispatch('finish',{code,state:s.state,nonce:s.nonce},x.token);return {t,r:await dispatch('confirm',{ticket:t.ticket,syncOnly:!!t.external},x.token)}}
+ await join('b',first);const three=await join('c',first);assert.equal(three.t.full,undefined);assert.equal(three.r.accounts[0].characters.length,3)
+ const names=r=>r.accounts.map(a=>[a.label,a.characters.map(c=>c.name).join()])
+ let {t,r}=await join('d',first);assert.equal(t.full,'Ana');assert.equal(t.label,'Di');assert.deepEqual(names(r),[['Ana','Ana,Bo,Cy'],['Di','Di']])
+ // A renewal in a full account is not a new character.
+ const again=await join('b',first);assert.equal(again.t.full,undefined);assert.deepEqual(names(again.r),names(r))
+ const move=(name,account)=>dispatch('move',{id:cid(r,name).id,account},x.token)
+ await assert.rejects(move('Di',first).then(v=>{if(v.error)throw Error(v.error)}))
+ await dispatch('sync',{id:cid(r,'Bo').id},x.token);const lines=async()=>(await dispatch('orders',{},x.token)).rows.filter(l=>l.character===cid(r,'Bo').id).length,before=await lines();assert(before>0)
+ assert.deepEqual(names(await move('Bo',r.accounts[1].id)),[['Ana','Ana,Cy'],['Di','Di,Bo']]);assert.equal(await lines(),before,'the history follows')
+ for(const bad of [r.accounts[1].id,999,'1',undefined])await assert.rejects(move('Bo',bad))
+ assert.deepEqual(names(await move('Bo',null)),[['Ana','Ana,Cy'],['Di','Di'],['Bo','Bo']])
+ await assert.rejects(move('Bo',null));await assert.rejects(dispatch('move',{id:999,account:first},x.token))
+ // An account left empty goes.
+ assert.deepEqual(names(await move('Bo',first)),[['Ana','Ana,Cy,Bo'],['Di','Di']])
+})
 test('an account is added from the CCP sign-in alone',async()=>{
  fresh()
  const x=await login(),{ticket,result}=await add(x.token,'b')

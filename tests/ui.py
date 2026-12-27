@@ -311,6 +311,17 @@ try:
             before=g.locator('.pilot').count();g.click('#add');g.wait_for_function('n=>document.querySelectorAll(".pilot").length>n',arg=before,timeout=15000);settle();who={'b':'Bo','c':'Cy'}[pilot];ok('ajout sans fenetre '+who,not g.is_visible('#dialog') and who+' est ajouté au compte '+who+'.' in g.inner_text('#status'));shot('ajout-'+pilot)
         ok('stocks des comptes',g.locator('.pilot').first.locator('td').nth(4).inner_text()=='5' and 'connecté' in g.locator('.pilot').first.inner_text() and g.locator('#people .account').count()==3 and g.locator('.pilot').first.bounding_box()['height']<60 and g.evaluate("(e=>e.scrollWidth<=e.clientWidth+1)(document.querySelector('#list'))"))
         ok('trois personnages',g.locator('.pilot').count()==3);shot('comptes')
+        folk=lambda:g.evaluate("profile.accounts.map(a=>a.label+':'+a.characters.map(c=>c.name))");was=folk();rows=lambda:g.evaluate("book.rows.length");kept=rows()
+        g.locator('.move').nth(1).click();ok('changer de compte : choix','Bo' in g.inner_text('#dialogText') and g.is_visible('#dialogSelect') and g.is_hidden('#dialogInput') and g.locator('#dialogSelect option').count()>=1);shot('changer-compte');g.click('#dialogCancel');ok('changer de compte : annuler',folk()==was)
+        g.locator('.move').nth(1).click();g.select_option('#dialogSelect',label='Ana');g.click('#dialogOk');settle();ok('changer de compte',folk()[0]=='Ana:Ana,Bo' and len(folk())==2 and rows()==kept and 'Bo est maintenant dans le compte Ana' in g.inner_text('#status'))
+        g.locator('.pilot',has_text='Bo').locator('.move').click();g.select_option('#dialogSelect',label='Nouveau compte');g.click('#dialogOk');settle();ok('changer de compte : nouveau',sorted(folk())==['Ana:Ana','Bo:Bo','Cy:Cy'] and rows()==kept)
+        # Back to the first order, for the checks that follow.
+        for label in ('Ana','Nouveau compte'):g.locator('.pilot',has_text='Cy').locator('.move').click();g.select_option('#dialogSelect',label=label);g.click('#dialogOk');settle()
+        ok('changer de compte : retour',folk()==['Ana:Ana','Bo:Bo','Cy:Cy']);g.click('#statusClose') if g.is_visible('#statusClose') else None
+        g.evaluate("window.safe=JSON.stringify(profile);profile.accounts[0].characters.push(...[1,2,3].map(n=>({...profile.accounts[0].characters[0],id:900+n,name:'Nom'+n,current:false})));draw()")
+        full=lambda:g.is_visible('.tooMany') and '3 personnages au plus' in g.inner_text('.tooMany') and g.evaluate('document.documentElement.scrollWidth<=innerWidth')
+        ok('compte trop rempli',full());shot('compte-trop-rempli');g.set_viewport_size({'width':390,'height':844});g.wait_for_timeout(200);ok('compte trop rempli : smartphone',full());shot('compte-trop-rempli-390');g.set_viewport_size({'width':1366,'height':850})
+        g.evaluate("profile=JSON.parse(safe);draw()")
         toggle=lambda n:g.locator('.pilot').nth(n).locator('.switch')
         ok('import actif par defaut',[toggle(n).get_attribute('aria-checked') for n in range(3)]==['true']*3)
         g.click('#sync');settle();ok('deja a jour en une phrase','CCP renouvelle les ordres toutes les 20 minutes' in g.inner_text('#jobs') and g.is_hidden('#jobsList') and g.is_visible('#jobsMore'));shot('deja-a-jour');g.click('#jobsMore');ok('detail deja importe','Déjà importé à' in g.inner_text('#jobsList') and 'nouveaux ordres possibles à' in g.inner_text('#jobsList'));shot('deja-a-jour-detail')
@@ -360,7 +371,7 @@ try:
         with g.expect_response(lambda r:'action=prefs' in r.url):g.select_option('#zone','')
         settle();go('goOpen')
         # List of changes: nothing for a new player, then a window for the one who has not read the last releases.
-        ok('nouveautes : rien pour un nouveau joueur',g.is_hidden('#newsBox'));go('goNews');ok('nouveautes : a la demande',g.locator('#newsScreen li').count()>=9 and g.locator('#newsScreen h3').all_inner_texts()==['27 décembre 2026','26 décembre 2026','25 décembre 2026','24 décembre 2026'] and g.locator('#newsScreen h4').all_inner_texts()==['Fonctions','Interface et ergonomie','Fonctions','Interface et ergonomie','Fonctions','Fonctions','Interface et ergonomie'] and 'Si CCP refuse' in g.locator('#newsScreen li').first.inner_text() and 'Menu' in g.locator('#newsScreen ul').nth(1).inner_text() and g.get_attribute('#goNews','aria-current')=='page');shot('nouveautes');go('goOpen')
+        ok('nouveautes : rien pour un nouveau joueur',g.is_hidden('#newsBox'));go('goNews');ok('nouveautes : a la demande',g.locator('#newsScreen li').count()>=9 and g.locator('#newsScreen h3').all_inner_texts()==['27 décembre 2026','26 décembre 2026','25 décembre 2026','24 décembre 2026'] and g.locator('#newsScreen h4').all_inner_texts()==['Fonctions','Interface et ergonomie','Fonctions','Interface et ergonomie','Fonctions','Fonctions','Interface et ergonomie'] and 'Un compte EVE contient' in g.locator('#newsScreen li').first.inner_text() and 'Menu' in g.locator('#newsScreen ul').nth(1).inner_text() and g.get_attribute('#goNews','aria-current')=='page');shot('nouveautes');go('goOpen')
         old={'news':17,'since':None}
         def older(route):
             answer=route.fetch();route.fulfill(response=answer,json={**answer.json(),**old})

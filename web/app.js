@@ -919,14 +919,16 @@ for(const key of filters)$(key).addEventListener(typedIn.includes(key)?'input':'
  typing=setTimeout(()=>{firstPages();renderBook()},typedIn.includes(key)?180:0)
 })
 // One dialog for questions, names and notices. Resolves to null when cancelled.
-function ask(text,{value,notice,danger,max=40}={}){
- const box=$('dialog'),input=$('dialogInput'),ok=$('dialogOk')
+// value: a text to type. choices: a list of [value, text], the first one selected.
+function ask(text,{value,notice,danger,max=40,choices}={}){
+ const box=$('dialog'),input=$('dialogInput'),pick=$('dialogSelect'),ok=$('dialogOk')
+ pick.hidden=!choices;pick.replaceChildren(...(choices||[]).map(([v,label])=>new Option(label,v)))
  $('dialogText').textContent=text
  input.maxLength=max;input.hidden=value===undefined;input.value=value||''
  $('dialogCancel').hidden=!!notice
  $('dialogCancel').textContent=t('Annuler');ok.textContent=t(notice?'Fermer':'Confirmer');ok.className=danger?'danger':''
  box.returnValue='';box.showModal()
- return new Promise(done=>{box.onclose=()=>done(box.returnValue!=='ok'?null:value===undefined?true:input.value.trim()||null)})
+ return new Promise(done=>{box.onclose=()=>done(box.returnValue!=='ok'?null:choices?pick.value:value===undefined?true:input.value.trim()||null)})
 }
 
 
@@ -970,6 +972,7 @@ function draw(){
   if(!people.length)continue
   const top=node(body,'tr','');top.className='account'
   const title=node(top,'td','');title.colSpan=4;node(title,'b',a.label);node(title,'span',count(a.characters.length)+' '+t(a.characters.length>1?'personnages':'personnage'))
+  if(living(a)>3)node(title,'span',t('Un compte EVE contient 3 personnages au plus. Utilisez « Changer de compte » pour corriger.')).className='tooMany'
   const tools=node(top,'td','');tools.colSpan=4;tools.className='tools'
   node(tools,'button',t('Ajouter un personnage'),()=>start({account:a.id}))
   node(tools,'button',t('Renommer'),async()=>{const label=await ask(t('Nom du compte'),{value:a.label});if(label)run(()=>api('rename',{account:a.id,label}))})
@@ -988,10 +991,24 @@ function draw(){
    const own=cell('','tools')
    if(c.status==='revoked')node(own,'button',t('Renouveler'),()=>start({account:a.id}))
    else if(c.status!=='transfer')node(own,'button',t('Importer'),()=>importAll([c]))
+   if(roomFor(a).length){const b=node(own,'button',t('Changer de compte'),()=>moveCharacter(a,c));b.className='move';b.setAttribute('aria-label',t('Changer de compte')+' : '+c.name)}
    if(!c.current)node(own,'button',t('Retirer'),async()=>{if(await ask(c.name+'\n\n'+t('Retirer ce personnage et son historique de ce profil ? Cette action est irréversible.')+'\n\n'+t(limits),{danger:true}))run(async()=>{await api('unlink',{id:c.id});await loadBook()})})
   }
  }
  lock()
+}
+// CCP never says which EVE account a character belongs to: the player puts it right here. A transferred character no longer takes a place.
+const living=a=>a.characters.filter(c=>c.status!=='transfer').length
+const roomFor=a=>[...profile.accounts.filter(b=>b!==a&&living(b)<3).map(b=>[b.id,b.label]),...(a.characters.length>1?[['new',t('Nouveau compte')]]:[])]
+async function moveCharacter(a,c){
+ const to=await ask(c.name+'\n\n'+t('Choisissez le compte EVE de ce personnage. Tout son historique est conservé.'),{choices:roomFor(a)});if(!to)return
+ await run(async()=>{
+  await api('move',{id:c.id,account:to==='new'?null:Number(to)})
+  // The account filter could hide the character that has just moved.
+  $('accounts').value=''
+  const home=profile.accounts.find(b=>b.characters.some(x=>x.id===c.id))
+  return t('{personnage} est maintenant dans le compte {compte}.').replace('{personnage}',()=>c.name).replace('{compte}',()=>home.label)
+ })
 }
 const offNote='Import désactivé : les données déjà enregistrées restent affichées. Après environ 30 jours de pause, il manquera une partie de l’historique, car CCP ne redonne pas les données plus anciennes.'
 const limits='CCP ne redonne que les 90 derniers jours d’ordres terminés, les 30 derniers jours de frais et environ 30 jours de transactions. Tout ce qui est plus ancien ne pourra pas être réimporté.'
@@ -1017,7 +1034,7 @@ function clearSession(){
  news.clear();for(const id of ['fees','erase'])if($(id).open)$(id).close()
  profile=null;$('totals').replaceChildren();$('accounts').replaceChildren();document.body.classList.remove('nobody');$('nobody').hidden=true}
 const invalid='Réponse CCP non reconnue'
-const reasons={account_name:'Nom de compte déjà utilisé.',link_changed:'Le rattachement a changé. Relancez l’ajout.',
+const reasons={account_name:'Nom de compte déjà utilisé.',account_full:'Ce compte a déjà 3 personnages.',link_changed:'Le rattachement a changé. Relancez l’ajout.',
  expired:'Demande expirée ou déjà utilisée. Relancez la connexion.',
  browser:'Reprenez la connexion dans le navigateur et l’onglet de départ.',
  denied:'Autorisation refusée chez CCP.',
@@ -1059,7 +1076,7 @@ async function received(d,action){
   // During an import the lists stay as they are: the new data comes at the end.
   if(importing&&action==='sync'){if(screen==='accounts')draw();return d}
   if(!book)draw() // the menu does not wait for the orders
-  if(!['rename','places','sync','unlink','erase','confirm','auto-character'].includes(action))await loadBook()
+  if(!['rename','places','sync','unlink','move','erase','confirm','auto-character'].includes(action))await loadBook()
   draw()
  }
  return d
@@ -1258,10 +1275,11 @@ async function signedIn(){
   // CCP's page is the confirmation. One question stays: the character already has a profile of its own.
   if(d.external&&!await ask(d.name+' → '+d.label+'\n\n'+t('Ce personnage a déjà un profil. Synchroniser ses données ici sans fusionner les profils ? La connexion avec ce personnage continuera d’ouvrir son profil initial.')))return
   const before=new Set(all().map(c=>c.id))
+  const crowded=d.full
   d=await api('confirm',{ticket:d.ticket,syncOnly:!!d.external})
   // The account named is the real one: a character already linked stays where it is.
   const home=profile.accounts.find(a=>a.characters.some(c=>c.id===d.added)),pilot=home?.characters.find(c=>c.id===d.added)
-  if(pilot)said=t(before.has(d.added)?'Autorisation renouvelée : {personnage}, compte {compte}.':'{personnage} est ajouté au compte {compte}.').replace('{personnage}',()=>pilot.name).replace('{compte}',()=>home.label)
+  if(pilot)said=t(crowded?'Le compte {plein} a déjà 3 personnages, le maximum dans EVE Online. {personnage} est dans un nouveau compte : {compte}.':before.has(d.added)?'Autorisation renouvelée : {personnage}, compte {compte}.':'{personnage} est ajouté au compte {compte}.').replace('{personnage}',()=>pilot.name).replace('{plein}',()=>crowded).replace('{compte}',()=>home.label)
  }
  $('accounts').value='';picked.characters=null
  added=d.added||null

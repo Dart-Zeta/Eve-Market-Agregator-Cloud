@@ -50,6 +50,7 @@ const functions={
  zone:'Choix du fuseau horaire',
  add:'Ajout d’un compte EVE',
  switch:'Import activé ou désactivé',
+ move:'Changer de compte',
  export:'Export des données',
  restore:'Restauration d’un export'
 }

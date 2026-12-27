@@ -386,3 +386,9 @@ Ces règles l’emportent sur celles des lots précédents.
 - **Message sur tous les écrans** : il apparaît tant qu’un personnage dont l’import est activé est refusé, avec un bouton « Renouveler » par personnage (3 au plus, puis un lien vers Comptes EVE). La limite de 60 jours sans connexion ne change pas.
 - **Administration, nouveaux joueurs** : « Comptes connectés » marque « Nouveau » les joueurs dont la première connexion (`joined`, écrite à la création du profil) est plus récente que la dernière ouverture de la liste par l’administrateur (`look` dans son profil, commun à l’ordinateur et au smartphone). Une relecture dans les 30 minutes garde les marques. Les profils créés avant ce lot n’ont pas de date et ne sont jamais marqués.
 - **À propos** : lien vers la présentation d’EMA Cloud sur le forum EVE Online.
+
+### Lot 30 du 27 décembre 2026 (demande 148)
+
+- **3 personnages par compte EVE** : CCP n’indique pas le compte EVE d’un personnage, le joueur le choisit. Un compte qui a déjà 3 personnages (transférés non compris) n’en accepte plus : le nouveau va dans un compte à son nom, et un message le dit. Le renouvellement d’une autorisation reste toujours possible.
+- **Changer de compte** : dans Comptes EVE, chaque personnage peut aller dans un compte qui a de la place ou dans un nouveau compte (action `move`). Il garde son numéro, donc tout son historique. Un compte vide disparaît.
+- **Comptes déjà trop remplis** : une note le signale au joueur. EMA ne déplace jamais un personnage de lui-même.
