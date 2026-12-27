@@ -66,14 +66,14 @@ function drawPlayers(){
  const names=['Compte','Corporation','Personnages','Dernière connexion','Connexions','Sessions ouvertes','Lignes d’historique','Dernier import'],head=$('playerRows').tHead.rows[0],body=$('playerRows').tBodies[0]
  const states={transfer:'Personnage transféré. Accès suspendu.',revoked:'Autorisation à renouveler',partial:'Import incomplet'}
  head.replaceChildren();body.replaceChildren()
- const sortOn=i=>{order={by:i,way:order.by===i?-order.way:i<2?1:-1};drawPlayers()},pick=$('playersSort')
+ const sortOn=i=>{order={by:i,way:order.by===i?-order.way:i<2?1:-1};pages.first('players');drawPlayers()},pick=$('playersSort')
  names.forEach((k,i)=>{
   const th=node(head,'th',''),on=order.by===i;th.className=i===2||i>3&&i<7?'num':'';if(on)th.setAttribute('aria-sort',order.way===1?'ascending':'descending')
   const b=node(th,'button',t(k)+(on?order.way===1?' ↑':' ↓':''));b.type='button';b.onclick=()=>{sortOn(i);head.cells[i].firstChild.focus()}
  });node(head,'th','')
  // On a phone the lines are cards without a header.
  pick.replaceChildren(...names.map((k,i)=>new Option(t(k),i)));pick.value=order.by;pick.onchange=()=>sortOn(+pick.value)
- for(const p of all){
+ for(const p of pages.show($('playersPages'),'players',all,drawPlayers)){
   const tr=node(body,'tr',''),people=peopleOf(p),corps=firms(p),asked=people.some(c=>corporations.has(c.cid)),more=node(body,'tr','');more.hidden=!opened.has(title(p));more.className='more'
   const cells=[title(p),corps.length?corps.slice(0,2).join(' · ')+(corps.length>2?' + '+number(corps.length-2):''):asked?'—':'…',number(people.length),day(p.seen),number(p.signins),number(p.sessions),number(p.lines),day(imported(p))]
   cells.forEach((v,i)=>{const td=node(tr,'td',v);td.dataset.label=t(names[i]);td.className=head.cells[i].className;if(i===1&&corps.length)td.title=corps.join('\n')})
@@ -126,14 +126,14 @@ function drawFunctions(){
  const columns=[['Fonction',r=>r.name,r=>r.name],['Type',r=>r.kind,r=>r.kind],['Utilisations',r=>r.all,r=>number(r.all)],['Joueurs',r=>r.players,r=>number(r.players)],['Part des joueurs actifs',r=>r.part,r=>r.part==null?'—':percent(r.part)],['Ordinateur',r=>r.computer,r=>number(r.computer)],['Smartphone',r=>r.phone,r=>number(r.phone)],['Tendance',r=>r.trend,r=>r.trend==null?'—':(r.trend>=0?'+':'−')+percent(Math.abs(r.trend))]]
  const key=columns[usedOrder.by][1],head=$('functionRows').tHead.rows[0],body=$('functionRows').tBodies[0],pick=$('functionsSort');head.replaceChildren();body.replaceChildren()
  rows.sort((a,b)=>{const x=key(a),y=key(b);return (x==null)-(y==null)||(x==null?0:usedOrder.way*(typeof x==='string'?x.localeCompare(y,lang,{sensitivity:'base',numeric:true}):x-y))||b.all-a.all||b.players-a.players||a.name.localeCompare(b.name,lang)})
- const sortOn=i=>{usedOrder={by:i,way:usedOrder.by===i?-usedOrder.way:i<2?1:-1};drawFunctions()}
+ const sortOn=i=>{usedOrder={by:i,way:usedOrder.by===i?-usedOrder.way:i<2?1:-1};pages.first('functions');drawFunctions()}
  columns.forEach(([k],i)=>{
   const th=node(head,'th',''),on=usedOrder.by===i;th.className=i>1?'num':'';if(on)th.setAttribute('aria-sort',usedOrder.way===1?'ascending':'descending')
   const b=node(th,'button',t(k)+(on?usedOrder.way===1?' ↑':' ↓':''));b.type='button';b.onclick=()=>{sortOn(i);head.cells[i].firstChild.focus()}
  })
  // On a phone the lines are cards without a header.
  pick.replaceChildren(...columns.map(([k],i)=>new Option(t(k),i)));pick.value=usedOrder.by;pick.onchange=()=>sortOn(+pick.value)
- for(const r of rows){const tr=node(body,'tr','');tr.className=r.all?'':'off';columns.forEach(([k,,write],i)=>{const td=node(tr,'td',write(r));td.className=i>1?'num':'';td.dataset.label=t(k)})}
+ for(const r of pages.show($('functionsPages'),'functions',rows,drawFunctions)){const tr=node(body,'tr','');tr.className=r.all?'':'off';columns.forEach(([k,,write],i)=>{const td=node(tr,'td',write(r));td.className=i>1?'num':'';td.dataset.label=t(k)})}
 }
 $('functionsSpan').onchange=()=>drawFunctions()
 async function showSystem(){
@@ -172,9 +172,12 @@ async function showAuto(auto){
  const n=accounts.filter(x=>x.state==='updated').length,expected=accounts.filter(x=>x.state!=='off').length
  $('autoCount').textContent=t('Comptes importés')+' : '+n.toLocaleString(localeOf(lang))+' / '+expected.toLocaleString(localeOf(lang))
  $('autoWrap').hidden=!accounts.length
+ drawAuto(accounts)
+}
+function drawAuto(accounts){
  const head=$('autoAccounts').tHead.rows[0],body=$('autoAccounts').tBodies[0];head.replaceChildren();body.replaceChildren()
  for(const k of ['Compte','Personnages','Statut'])node(head,'th',t(k))
- for(const {a,states,state} of accounts){
+ for(const {a,states,state} of pages.show($('autoPages'),'auto',accounts,()=>drawAuto(accounts))){
   const tr=node(body,'tr',''),cells=[a.label,a.characters.map((c,i)=>c.name+' : '+t(results[states[i]])).join(' · '),t(results[state])]
   cells.forEach((v,i)=>{node(tr,'td',v).dataset.label=t(['Compte','Personnages','Statut'][i])})
  }

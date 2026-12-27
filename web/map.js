@@ -2,10 +2,12 @@
 // Loaded before app.js: its helpers (t, count, amount, node, book...) are used when the map is shown, not before.
 const stockMap=(()=>{
  const el=id=>document.getElementById(id),canvas=el('mapCanvas'),pen=canvas.getContext('2d'),frame=canvas.parentElement
- const still=matchMedia('(prefers-reduced-motion:reduce)').matches,font='"Segoe UI",Arial,sans-serif',listed=200
+ const still=matchMedia('(prefers-reduced-motion:reduce)').matches,font='"Segoe UI",Arial,sans-serif'
  let map=null,loading=false,retryAt=0,haze=null,byColour=[],zones=[],byId=new Map()
  // one: name of the only item shown. Its quantity then counts more than its value. framed: the item the view was fitted to.
  let places=[],lost=[],open=null,shown=[],one=null,filtered=false,framed=null
+ // aimed: place to open when the map is ready. fitted: the view shows every place of the character, not the whole map.
+ let aimed=null,fitted=false
  let width=0,height=0,scale=1,x=0,y=0,fit=1,asked=0,flight=0
  // Security colours, from null to high.
  const stops=[[-1,[176,48,72]],[0,[214,88,56]],[.4,[226,180,76]],[.6,[88,199,143]],[1,[74,163,232]]]
@@ -86,12 +88,13 @@ const stockMap=(()=>{
   const all=[...found.values()].sort((a,b)=>weight(b)-weight(a)||textSort(a.name,b.name))
   places=all.filter(p=>p.system);lost=all.filter(p=>!p.system)
   if(!found.has(open))open=null
-  side();size();if(one!==framed){framed=one;surround()}else ask()
+  if(aimed)open=[...found.values()].find(p=>p.rows.some(r=>r.location===aimed.place))?.key||null
+  side();size();if(one!==framed||aimed){framed=one;aimed=null;surround()}else ask()
  }
  const weight=p=>one?p.quantity:p.value,said=p=>one?t('Quantité')+' : '+count(p.quantity):money(p.value)+' ISK'
  // The places found fill the view.
  function surround(){
-  if(!one||!places.length){home();return}
+  if(!one&&!fitted||!places.length){home();return}
   const xs=places.map(p=>p.system.x),ys=places.map(p=>p.system.y),a=Math.min(...xs),b=Math.max(...xs),c=Math.min(...ys),d=Math.max(...ys)
   fly((a+b)/2,(c+d)/2,Math.max(fit,Math.min(fit*7,(width-160)/(b-a||1),(height-120)/(d-c||1))))
  }
@@ -99,7 +102,7 @@ const stockMap=(()=>{
  function side(){
   const box=el('mapSide'),p=[...places,...lost].find(p=>p.key===open);box.replaceChildren()
   if(p){
-   node(box,'button','← '+t('Tous les lieux'),()=>{open=null;side();home()}).id='mapBack'
+   node(box,'button','← '+t('Tous les lieux'),()=>{open=null;side();if(fitted)surround();else home()}).id='mapBack'
    const title=node(box,'h3',p.name+' ')
    if(p.system)node(title,'b',security(p.system.sec)).style.color=colour(p.system.sec)
    node(box,'p',p.system?p.system.region:t('Position non fournie par CCP ou hors de la carte.'))
@@ -114,18 +117,15 @@ const stockMap=(()=>{
    if(one)node(box,'p',t('Quantité')+' : '+count(p.quantity)).className='much'
    node(box,'strong',money(p.value)+' ISK')
    const spots=Map.groupBy?Map.groupBy(p.rows,r=>r.place):p.rows.reduce((m,r)=>m.set(r.place,[...(m.get(r.place)||[]),r]),new Map())
-   for(const [place,rows] of spots){
-    if(p.system)node(box,'p',place)
-    const list=node(box,'ul','');list.className='mapItems'
-    rows.sort((a,b)=>(b.value??-1)-(a.value??-1)||textSort(a.item,b.item))
-    for(const r of rows.slice(0,listed)){
+   // One list for the whole system, under the name of each station.
+   const lines=[...spots].flatMap(([place,rows])=>rows.sort((a,b)=>(b.value??-1)-(a.value??-1)||textSort(a.item,b.item)).map(r=>[place,r])),turn=document.createElement('div');let place=null,list
+    for(const [at,r] of pages.show(turn,'mapItems',lines,side)){
+     if(at!==place){place=at;if(p.system)node(box,'p',place);list=node(box,'ul','');list.className='mapItems'}
      const li=node(list,'li',''),name=node(li,'b',r.item);name.append(copyButton(r.item))
      node(li,'em',r.value==null?'—':amount(r.value))
      node(li,'span',[r.person,r.copy&&t('Copie de plan')].filter(Boolean).join(' · '));node(li,'span',t('Quantité')+' : '+count(r.quantity))
     }
-    if(rows.length>listed)node(box,'p','+ '+count(rows.length-listed)+' '+t('Lignes').toLocaleLowerCase(lang))
-   }
-   box.scrollTop=0
+   box.append(turn);box.scrollTop=0
    return
   }
   const total=places.concat(lost).reduce((v,p)=>v+p.value,0),most=Math.max(1,...places.map(weight)),found=places.length+lost.length
@@ -142,12 +142,15 @@ const stockMap=(()=>{
     const bar=node(b,'progress','');bar.max=most;bar.value=weight(p);bar.setAttribute('aria-hidden','true')
    }else if(one)node(b,'span',money(p.value)+' ISK')
   }
-  for(const p of places)line(box,p)
+  // Places first, then those without a position.
+  const turn=document.createElement('div'),shown=pages.show(turn,'mapPlaces',[...places,...lost],side),unknown=shown.filter(p=>!p.system)
+  for(const p of shown)if(p.system)line(box,p)
   if(!places.length&&!lost.length)node(box,'p',t(filtered?'Aucun résultat avec ces filtres':'Aucun stock enregistré'))
-  if(lost.length){const part=node(box,'div','');part.className='mapLost';node(part,'h3',t('Non situés sur la carte'));for(const p of lost)line(part,p)}
+  if(unknown.length){const part=node(box,'div','');part.className='mapLost';node(part,'h3',t('Non situés sur la carte'));for(const p of unknown)line(part,p)}
+  box.append(turn)
  }
  function choose(key){
-  open=key;side()
+  open=key;pages.first('mapItems');side()
   const p=places.find(p=>p.key===key)
   if(p)fly(p.system.x,p.system.y,fit*7);else ask()
  }
@@ -248,7 +251,10 @@ const stockMap=(()=>{
   if(e.type==='pointerup'&&moved<6){const p=under(spot(e));if(p)choose(p.key)}
  }
  canvas.addEventListener('wheel',e=>{if(!map)return;e.preventDefault();cancelAnimationFrame(flight);zoom(Math.exp(-e.deltaY*.0016),...spot(e))},{passive:false})
- el('mapIn').onclick=()=>zoom(1.7);el('mapOut').onclick=()=>zoom(1/1.7);el('mapAll').onclick=()=>{open=null;side();home()}
+ el('mapIn').onclick=()=>zoom(1.7);el('mapOut').onclick=()=>zoom(1/1.7);el('mapAll').onclick=()=>{open=null;fitted=false;side();home()}
  new ResizeObserver(size).observe(frame)
- return {jumps:(from,to)=>route(from,byId.get(to)),show,clear(){places=lost=shown=[];open=one=framed=null;el('mapSide').replaceChildren();canvas.title='';ask()},state:()=>({places:places.map(p=>p.key),lost:lost.map(p=>p.key),open,one,near:scale/fit,spots:shown.map(q=>[q.p.key,q.a,q.b])})}
+ return {jumps:(from,to)=>route(from,byId.get(to)),show,
+  // Opened from another screen, on a place or on none. Nothing given: back to the usual map.
+  aim(place){if(fitted&&place===undefined&&map)home();fitted=place!==undefined;aimed=fitted?{place}:null;if(!fitted)open=null;framed=fitted?framed:null},
+  clear(){aimed=null;fitted=false;places=lost=shown=[];open=one=framed=null;el('mapSide').replaceChildren();canvas.title='';ask()},state:()=>({places:places.map(p=>p.key),lost:lost.map(p=>p.key),open,one,near:scale/fit,spots:shown.map(q=>[q.p.key,q.a,q.b])})}
 })()

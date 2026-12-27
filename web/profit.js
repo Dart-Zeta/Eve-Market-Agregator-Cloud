@@ -1,6 +1,6 @@
 // Finances screens built on the executions: profit centres and cash forecast. Shares the tables and the wallet history of finance.js.
 const profit=(()=>{
- const day=86400000,plex=44992,ranked=50,drawn=12
+ const day=86400000,plex=44992,ranked=1000,drawn=12
  let orderSort='want',orderDirection=-1
  let people=null,state={},widths={},allPlaces=false
  const kit=()=>finance.kit,tools=()=>analysis.tools,keyOf=(type,place)=>type+'|'+place
@@ -92,7 +92,7 @@ const profit=(()=>{
    for(const v of [r.tied,r.busy])if(c.tied&&!loose)money(v);else node(tr,'td','—')
    node(tr,'td',!loose&&rate(r)!=null?percent(rate(r)):'—')
   }
-  for(const r of list)put(title(r),under(r),r)
+  for(const r of pages.show($('centrePages'),'centres',list,renderCentres))put(title(r),under(r),r)
   if(c.loose)put(t('Frais non rattachés'),t('Aucune vente ni ordre au même moment'),c.loose,'',true)
   put(t('Total'),'',total,'sum')
   say(end,[t('Les ventes au coût inconnu (objets fabriqués, reçus en butin ou achetés avant le premier import) ne comptent pas dans le résultat, ni leurs frais.')+(c.left<-.5?' '+t('Frais non comptés')+' : '+minus(-c.left)+' ISK.':''),

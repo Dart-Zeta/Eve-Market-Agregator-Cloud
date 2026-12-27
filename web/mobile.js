@@ -2,8 +2,8 @@
 // Same data and same amounts as the full view. A computer never gets it, whatever the size of its window.
 const phone=(()=>{
  const device=matchMedia('(pointer:coarse)').matches&&Math.min(screen.width,screen.height)<=600
- const simple=['summary','open','stock','ranking','more'],step=20
- let wanted=true,allDays=null,side='sell',shown=10,block='who'
+ const simple=['summary','open','stock','ranking','more']
+ let wanted=true,allDays=null,side='sell',block='who'
  try{wanted=localStorage.emaView!=='full'}catch{}
  const on=()=>device&&wanted&&!!profile,plainName=type=>book.types[type]?.[0]||'#'+type
  const short=v=>Math.abs(v)<1e4?amount(v).replace('-','−'):analysis.tools.short(v),hubName=x=>hubs.find(([id])=>id===x)?.[1]||placeName(x)
@@ -45,12 +45,11 @@ const phone=(()=>{
  // First lines, then more on demand: no page numbers on a phone.
  function many(box,list,draw,none){
   if(!list.length){node(box,'p',t(none)).className='none';return}
-  const lines=node(box,'div','');lines.className='phoneList';for(const x of list.slice(0,shown))draw(lines,x)
-  if(list.length>shown)node(box,'button',t('Afficher plus')+' ('+count(list.length-shown)+')',()=>{shown+=step;renderBook()}).className='secondary wide'
+  const lines=node(box,'div','');lines.className='phoneList';for(const x of pages.show(node(box,'div',''),'phone',list,renderBook))draw(lines,x)
  }
  function pair(box,choices,now,pick){
   const el=node(box,'div','');el.className='pair';el.setAttribute('role','group')
-  for(const [id,name] of choices)Object.assign(node(el,'button',name,()=>{pick(id);shown=10;renderBook()}),{type:'button',className:''}).setAttribute('aria-pressed',String(id===now))
+  for(const [id,name] of choices)Object.assign(node(el,'button',name,()=>{pick(id);pages.first('phone');renderBook()}),{type:'button',className:''}).setAttribute('aria-pressed',String(id===now))
  }
  function figures(box,list){const el=node(box,'div','');el.className='three';for(const [name,v,cls] of list){const x=node(el,'p',t(name)),b=node(x,'b',short(v));b.className=cls;b.title=exact(v)}}
  function warn(box,people){const list=warningsOf(people);if(list.length)node(box,'p',list.join(' · ')).className='warning'}
@@ -155,7 +154,7 @@ const phone=(()=>{
   warn(box,people)
  }
  function more(box){
-  const list=()=>{const el=node(box,'div','');el.className='phoneList';return el},go=(el,to,name)=>{const b=node(el,'button',(name||t(screens[to][1]))+(['review','valuation'].includes(to)?' (Beta)':''),()=>{location.hash=to});b.type='button';b.className='phoneGo'}
+  const list=()=>{const el=node(box,'div','');el.className='phoneList';return el},go=(el,to,name)=>{const b=node(el,'button',(name||t(screens[to][1]))+(to==='valuation'?' (Beta)':''),()=>{location.hash=to});b.type='button';b.className='phoneGo'}
   const first=list();if(!demo)go(first,'accounts');go(first,'all');go(first,'ranking');go(first,'about');go(first,'news');if(feedback.allowed()){go(first,'feedback');first.lastChild.dataset.unread='';feedback.badge()}
   const row=node(first,'label',t('Langue'));row.className='phoneGo';const pick=node(row,'select','');pick.dataset.use='lang';for(const [k,v] of Object.entries(labels))pick.add(new Option(v,k));pick.value=lang;pick.disabled=importing;pick.onchange=()=>{$('lang').value=pick.value;$('lang').onchange({target:$('lang')})}
   const where=node(first,'label',t('Fuseau horaire'));where.className='phoneGo';const clock=node(where,'select','');clock.dataset.use='zone';fillZones(clock);clock.disabled=importing;clock.onchange=()=>pickZone(clock.value)
@@ -166,14 +165,14 @@ const phone=(()=>{
  }
  // One choice for accounts and characters, shared with the detailed screens.
  function people(){
-  const el=$('phoneWho');el.setAttribute('aria-label',t('Tous les personnages'));el.replaceChildren(new Option(t('Tous les personnages'),''))
-  for(const a of profile.accounts){const g=document.createElement('optgroup');g.label=a.label;if(a.characters.length>1)g.append(new Option(t('Compte')+' '+a.label,'a'+a.id));for(const c of a.characters)g.append(new Option(c.name,'c'+c.id));el.append(g)}
-  el.value=$('characters').value?'c'+$('characters').value:$('accounts').value?'a'+$('accounts').value:'';if(el.selectedIndex<0)el.selectedIndex=0
+  $('phoneWhoField').hidden=screen==='more';$('phoneFind').hidden=!['open','stock','ranking'].includes(screen);$('phoneFind').placeholder=t('Rechercher');$('phoneFind').setAttribute('aria-label',t('Rechercher'))
+  // An account chosen on a detailed screen becomes the choice of its characters: here one list holds everything.
+  const one=$('accounts').value;if(one){picked.characters=new Set(chosenPeople().keys());$('accounts').value='';peopleChoices('characters',profile.accounts)}
+  peopleChoices('phoneWho',profile.accounts)
  }
  function render(){
-  const box=$('phoneBody'),chosen=chosenPeople();box.replaceChildren();people()
-  $('phoneWho').hidden=screen==='more';$('phoneFind').hidden=!['open','stock','ranking'].includes(screen);$('phoneFind').placeholder=t('Rechercher');$('phoneFind').setAttribute('aria-label',t('Rechercher'))
-  if(screen==='summary')summary(box,chosen);else if(screen==='open')orders(box,chosen);else if(screen==='stock')stock(box,chosen);else if(screen==='ranking')ranks(box,chosen);else more(box)
+  people();const box=$('phoneBody'),chosen=chosenPeople();box.replaceChildren()
+    if(screen==='summary')summary(box,chosen);else if(screen==='open')orders(box,chosen);else if(screen==='stock')stock(box,chosen);else if(screen==='ranking')ranks(box,chosen);else more(box)
  }
  document.addEventListener('DOMContentLoaded',()=>{
   for(const b of $('phoneNav').querySelectorAll('button'))b.onclick=()=>{location.hash=b.dataset.to}
@@ -181,10 +180,9 @@ const phone=(()=>{
   $('phoneClose').onclick=()=>$('phoneSheet').close()
   // A tap outside the sheet closes it.
   $('phoneSheet').onclick=e=>{if(e.target===$('phoneSheet'))$('phoneSheet').close()}
-  $('phoneWho').onchange=()=>{const v=$('phoneWho').value;shown=10;$('accounts').value=v[0]==='a'?v.slice(1):'';$('characters').value='';draw();if(v[0]==='c'){$('characters').value=v.slice(1);draw()}}
-  let typing;$('phoneFind').oninput=()=>{clearTimeout(typing);typing=setTimeout(()=>{shown=10;renderBook()},180)}
+  let typing;$('phoneFind').oninput=()=>{clearTimeout(typing);typing=setTimeout(()=>{pages.first('phone');renderBook()},180)}
  })
- return {on,frame,render,shortScreen:()=>on()&&simple.includes(screen),
-  entered(){shown=10;$('phoneFind').value='';if($('phoneSheet').open)$('phoneSheet').close();if(on())scrollTo(0,0)},
-  clear(){block='who';allDays=null;side='sell';shown=10;$('phoneFind').value='';$('phoneBody').replaceChildren();$('phoneWho').replaceChildren();$('phoneFacts').replaceChildren();$('phoneName').replaceChildren();$('phoneCopy').replaceChildren();if($('phoneSheet').open)$('phoneSheet').close()}}
+ return {on,frame,render,people,shortScreen:()=>on()&&simple.includes(screen),
+  entered(){$('phoneFind').value='';if($('phoneSheet').open)$('phoneSheet').close();if(on())scrollTo(0,0)},
+  clear(){block='who';allDays=null;side='sell';$('phoneFind').value='';$('phoneBody').replaceChildren();$('phoneFacts').replaceChildren();$('phoneName').replaceChildren();$('phoneCopy').replaceChildren();if($('phoneSheet').open)$('phoneSheet').close()}}
 })()

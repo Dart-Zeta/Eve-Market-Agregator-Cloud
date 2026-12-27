@@ -3,7 +3,7 @@ import {open,seal,hash,requireOk,fail as failure} from './util.js'
 const fail=reason=>Object.assign(failure(reason),{quiet:true})
 // Feedback: topics visible to every signed-in player, answered by the administrators. PostgreSQL only.
 // The page gets a chosen pseudonym, never a character name nor a number that designates the author.
-export const kinds=['idea','problem','question'],perPage=20,perDay=5
+export const kinds=['idea','problem','question'],perDay=5
 export const feedbackSchema=`
 create table if not exists ema_pens(k text primary key references ema_profiles on delete cascade,h text not null unique,value text not null);
 create table if not exists ema_topics(id bigserial primary key,k text not null references ema_profiles on delete cascade,admin boolean not null,kind text not null,at timestamptz not null default now(),last timestamptz not null default now(),value text not null);
@@ -40,7 +40,7 @@ export const feedback=(tx,keyOf)=>{
  return {
   // Messages not read yet: answers for a player, everything new for an administrator.
   news:(uid,admin,since)=>tx(q=>count(q,keyOf(uid),admin,since)),
-  list:(uid,from)=>tx(async q=>{
+  list:(uid,from,perPage)=>tx(async q=>{
    const k=keyOf(uid),rows=(await q('select t.*,p.value pen from ema_topics t left join ema_pens p on p.k=t.k order by t.last desc,t.id desc limit $1 offset $2',[perPage+1,from])).rows,topics=rows.slice(0,perPage)
    const posts=(await q('select o.*,p.value pen from ema_posts o left join ema_pens p on p.k=o.k where topic=any($1::bigint[]) order by o.id',[topics.map(t=>t.id)])).rows
    const show=x=>({id:Number(x.id),admin:x.admin,name:x.admin||!x.pen?null:plain(x.pen),mine:x.k===k,at:x.at.getTime()})

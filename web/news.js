@@ -2,6 +2,14 @@
 // Add an entry at each release, with the same number as "release" in lib/config.js, and its texts in every language.
 // "list" holds what EMA can do, "look" what only changes the interface and its ease of use.
 const releases=[
+ {id:26,at:'2026-12-27T15:00:00Z',list:[
+  'Vous pouvez choisir plusieurs personnages à la fois, sur tous les écrans.',
+  'La Valorisation a un bandeau de blocs pour les hubs principaux, et les mêmes filtres que « Mes stocks ».',
+  'Dans l’Analyse du stock, un clic sur un lieu ouvre la Carte avec tous les lieux du personnage.',
+  'Le gain latent ne retire plus les frais de courtage des objets déjà en vente, car ils sont déjà payés.',
+  'Les anciens objets que CCP ne publie plus retrouvent leur nom et leur catégorie, à la place de « #System ».'],look:[
+  'Toutes les listes affichent 10 lignes, avec le choix de 50 ou 100. Ce choix est le même partout.',
+  'L’Analyse du stock n’est plus en bêta.']},
  {id:25,at:'2026-12-27T14:30:00Z',list:[
   'Nouvel écran « Analyse du stock », en bêta : comparez ce que possède chaque personnage, ce qui est en vente, et le temps nécessaire pour tout vendre.',
   'La Valorisation propose aussi le prix d’Amarr et affiche, pour chaque objet, sa station et son spread avec Jita.',

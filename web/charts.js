@@ -156,10 +156,10 @@ const analysis=(()=>{
  }
  function figures(){
   const head=$('figureRows').tHead.rows[0],body=$('figureRows').tBodies[0],step=$('step').value;head.replaceChildren();body.replaceChildren()
-  if($('figures').hidden)return
+  if($('figures').hidden){$('figurePages').hidden=true;return}
   const columns=[$('step').selectedOptions[0].textContent,t('Exécutions'),...series.map(k=>k.name+' · ISK'),...(given.partial?[]:[t('Frais et taxes')+' · ISK']),t(given.partial?'Total hors frais':'Gain net')+' · ISK',t('Cumul')+' · ISK']
   for(const [i,name] of columns.entries())node(head,'th',name).className=i?'num':''
-  for(const s of [...steps].reverse()){
+  for(const s of pages.show($('figurePages'),'figures',[...steps].reverse(),figures)){
    const tr=node(body,'tr','')
    for(const [i,v] of [full(step,s.from),count(s.n),...series.map(k=>signed(s.value[k.key]||0)),...(given.partial?[]:[signed(s.fee)]),signed(s.net),signed(s.total)].entries()){const td=node(tr,'td',v);td.className=i?'num':'';td.dataset.label=columns[i]}
   }

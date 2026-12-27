@@ -10,15 +10,17 @@ def main():
     cats={c['categoryID']:c['name'] for c in rows(tables,'categories')}
     groups={g['groupID']:[g['name']['en'],g['categoryID']] for g in rows(tables,'groups')}
     metas={m['metaGroupID']:m['name']['en'] for m in rows(tables,'metaGroups')}
-    # Only published items can be traded.
-    types=[(t['typeID'],t['groupID'],t.get('metaGroupID'),t['name']) for t in rows(tables,'types') if t.get('published') and 'name' in t]
+    # Only published items can be traded, but a hangar can still hold older ones: they keep their name and category. The rest is never owned.
+    never={'#System','Entity','Celestial','SKINs','Infantry','Special Edition Assets','Effects','Bonus','Trading','Owner','Station','Abstract','Decryptors'}
+    kind=lambda t:cats[groups[t['groupID']][1]]['en']
+    types=[(t['typeID'],t['groupID'],t.get('metaGroupID'),t['name']) for t in rows(tables,'types') if t.get('name',{}).get('en') and (t.get('published') or kind(t) not in never)]
     places=dict(stations(tables))
     assert len(types)>10000 and len(places)>4000,'Incomplete catalogue'
     out=root/'web/catalogue';out.mkdir(exist_ok=True)
     def save(file,data):(out/file).write_text(json.dumps(data,ensure_ascii=False,separators=(',',':')),encoding='utf8',newline='\n')
     save('stations.json',places)
     # Names stay in English in every language of the site.
-    save('en.json',{'types':{i:[n['en'],g,m] if m else [n['en'],g] for i,g,m,n in types},'groups':{g:groups[g] for g in sorted({g for _,g,_,_ in types})},'metas':metas,'cats':{i:n['en'] for i,n in cats.items()}})
+    save('en.json',{'types':{i:[n['en'],g,m] if m else [n['en'],g] for i,g,m,n in types},'groups':{g:groups[g] for g in sorted({g for _,g,_,_ in types})},'metas':metas,'cats':{i:n['en'] for i,n in cats.items() if i}})
     # Star map: the flat layout of the game's own map, systems joined by stargates only.
     systems={s['solarSystemID']:s for s in rows(tables,'mapSolarSystems') if 'position2D' in s}
     regions={r['regionID']:r['name']['en'] for r in rows(tables,'mapRegions')}

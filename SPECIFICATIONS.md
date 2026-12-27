@@ -335,3 +335,16 @@ Ce lot remplace, dans le lot 6, la case « Gain net » de l’Analyse quand les 
 
 ### Limites
 Les transactions que CCP ne fournit plus restent sans client. Le gain net est un flux de trésorerie : un stock acheté et non vendu compte comme une dépense. Le réglage de l’import automatique ne figure pas dans la sauvegarde : une restauration revient à un import quotidien. Les connexions sont comptées à partir de la mise en ligne de ce menu : les précédentes n’étaient pas enregistrées. Une réinitialisation ne modifie ni les sauvegardes déjà téléchargées ni les anciennes copies Blob. La limitation des requêtes est propre à chaque instance du serveur. Les structures de joueurs gardent leur numéro : leur nom exige un droit CCP supplémentaire. Le journal CCP couvre 30 jours. Après passage à PostgreSQL, un retour à Blob perdrait les nouveautés. Les anciennes copies Blob sont conservées jusqu’à la suppression du compte ou une décision de Patrick. Les traductions n’ont pas été relues par des natifs.
+
+### Lot 25 du 27 décembre 2026 (demandes 120 à 127)
+
+Ces règles l’emportent sur celles des lots précédents.
+
+- **Gain latent** : les frais de courtage d’un objet déjà en vente sont payés, ils ne sont pas retirés une deuxième fois. La part en vente ne supporte que la taxe, le reste supporte la taxe et les frais.
+- **De l’Analyse du stock à la Carte** : un clic sur un lieu de « Par lieu » ouvre la Carte pour ce seul personnage, sans filtre de catégorie ni d’objet. La vue montre tous ses lieux, sans centrage sur le lieu choisi, qui est mis en évidence avec son détail. « ← Analyse du stock » et le retour du navigateur rendent le choix de personnages précédent. Un lieu où tout est en vente n’est pas cliquable, car la Carte ne montre que le stock. Décision de Patrick : aucun lien avec les ventes sur la Carte.
+- **Bêta** : l’Analyse du stock ne l’est plus. Valorisation et Finances le restent.
+- **Personnages** : liste à choix multiple avec recherche sur tous les écrans. Le compte reste un choix unique ; en changer coche de nouveau tous ses personnages. Sur smartphone, les listes courtes ont une seule liste, groupée par compte. Le choix n’est pas gardé dans le profil. Aucun personnage coché : un message, jamais « tous ».
+- **Valorisation** : un bandeau de blocs pour Amarr, Jita, Dodixie, Hek, Rens et « Autres lieux », lié au filtre « Hub ». Filtres Catégorie, Type d’objet, Méta-groupe, Nom et Hub, propres à cet écran ; ils agissent sur les cartes, les courbes et le tableau. La somme des hubs est égale au total. Sur smartphone, les filtres sont repliés derrière « Filtres ».
+- **Transport** : décision durable de Patrick, aucun coût, réglage ni mention de transport dans Valorisation.
+- **Listes** : 10 lignes par défaut, 50 ou 100 au choix, pour toute liste présente ou future. Un seul choix, gardé dans le profil (`prefs.rows`). Les totaux comptent toutes les lignes. Sur smartphone, « Afficher plus » remplace les numéros de page. Toute nouvelle liste passe par `web/pages.js` ; `tests/ui.py` contrôle les tableaux de chaque écran du menu. Exceptions : Bilan, compte de résultat, Trésorerie, ISK attendu, Prévu et réalisé, listes à cocher, Nouveautés.
+- **Catalogue** : il contient aussi les objets que CCP ne publie plus et qu’un joueur peut détenir. La catégorie interne 0 de CCP (« #System ») s’appelle toujours « Sans catégorie ».

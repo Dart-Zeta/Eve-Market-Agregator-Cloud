@@ -24,7 +24,7 @@
 <button id="goRanking" data-i="Palmarès"></button></div>
 <div role="group" aria-labelledby="menuStock"><span id="menuStock" data-i="Stock"></span>
 <button id="goStock" data-i="Mes stocks"></button>
-<button id="goReview"><span data-i="Analyse du stock"></span> (Beta)</button>
+<button id="goReview"><span data-i="Analyse du stock"></span></button>
 <button id="goValuation"><span data-i="Valorisation"></span> (Beta)</button>
 <button id="goMap" data-i="Carte"></button></div>
 <div role="group" aria-labelledby="menuFinance"><span id="menuFinance"><span data-i="Finances"></span> (Beta)</span>
@@ -41,7 +41,7 @@
 <div class="content">
 <div id="phoneTop" hidden><div><h2 id="phoneTitle"></h2><p id="phoneSince"></p></div><button id="phoneSync" data-i="Importer"></button></div>
 <div class="row head"><button type="button" class="secondary" id="menuFold" aria-controls="menu" data-unread=""><span aria-hidden="true">☰</span> <span data-i="Menu"></span></button><h2 id="screenTitle"></h2>
-<div class="row" id="scopeLeft"><select id="accounts"></select><select id="characters"></select>
+<div class="row" id="scopeLeft"><select id="accounts"></select><div class="field folk" id="charactersField"><span class="hush" data-i="Personnages" id="charactersName"></span><button type="button" class="choice" id="characters" aria-expanded="false" aria-labelledby="charactersName characters"></button><div class="panel" id="charactersPanel" role="group" aria-labelledby="charactersName" hidden></div></div>
 <div class="pair" id="when" role="group" hidden><button type="button" id="whenDay" data-i="Aujourd’hui"></button><button type="button" id="whenAll" data-i="Tout l’historique"></button></div>
 <div class="field" id="blocksField" hidden><button type="button" class="choice" id="blocks" aria-expanded="false"></button><div class="panel" id="blocksPanel" role="group" aria-labelledby="blocks" hidden></div></div>
 <div class="field mapField"><span class="hush" data-i="Catégorie" id="mapCategoryName"></span><button type="button" class="choice" id="mapCategory" aria-expanded="false" aria-labelledby="mapCategoryName mapCategory"></button><div class="panel" id="mapCategoryPanel" role="group" aria-labelledby="mapCategoryName" hidden></div></div>
@@ -50,7 +50,8 @@
 <div class="row"><button id="sync" data-i="Import des données"></button><button class="secondary" id="logout" data-i="Se déconnecter"></button></div></div>
 <p id="said" role="status"></p>
 <div id="jobs" hidden><div class="row"><b id="jobsTitle" aria-live="polite"></b><button class="secondary" id="jobsMore" hidden></button><button class="secondary" id="jobsClose" data-i="Fermer"></button></div><progress id="jobsBar" aria-labelledby="jobsTitle"></progress><ul id="jobsList"></ul><p id="jobsHint" data-i="Gardez cette page ouverte jusqu’à la fin. Vous pouvez changer d’écran dans EMA."></p></div>
-<div id="phone" hidden><div id="phoneTools"><select id="phoneWho"></select><input id="phoneFind" type="search" autocomplete="off" spellcheck="false"></div><div id="phoneBody"></div></div>
+<div id="phone" hidden><div id="phoneTools"><div class="field folk" id="phoneWhoField"><span class="hush" data-i="Personnages" id="phoneWhoName"></span><button type="button" class="choice" id="phoneWho" aria-expanded="false" aria-labelledby="phoneWhoName phoneWho"></button><div class="panel" id="phoneWhoPanel" role="group" aria-labelledby="phoneWhoName" hidden></div></div><input id="phoneFind" type="search" autocomplete="off" spellcheck="false"></div><div id="phoneBody"></div></div>
+<div id="nobody" class="none" role="status" hidden><p data-i="Aucun personnage sélectionné"></p><button type="button" class="secondary" id="nobodyReset" data-i="Afficher tous les personnages"></button></div>
 <div id="book">
  <div id="totals"></div>
  <div id="counters" aria-live="polite"></div>
@@ -115,13 +116,13 @@
    <div class="part"><div class="row title"><h3 id="title1" data-i="Nombre d’exécutions"></h3><p data-i="Transactions réellement exécutées"></p></div><div class="plot" id="chart1"></div></div>
    <div class="part"><div class="row title"><h3 id="title2"></h3><p id="about2"></p></div><div class="plot" id="chart2"></div></div>
    <div class="part"><div class="row title"><h3 id="title3"></h3><p id="about3"></p></div><div class="plot" id="chart3"></div></div>
-   <div id="figures" class="gridWrap" tabindex="0" hidden><table id="figureRows"><thead><tr></tr></thead><tbody></tbody></table></div></div>
+   <div id="figures" class="gridWrap" tabindex="0" hidden><table id="figureRows"><thead><tr></tr></thead><tbody></tbody></table></div><div id="figurePages" hidden></div></div>
   <div id="chartTip" class="tip" role="status" hidden></div>
  </div>
 </div>
 
 <div id="assets" hidden>
- <div id="assetBlocks"></div>
+ <div id="assetBlocks" class="stockBlocks"></div>
  <div class="filters">
   <div class="field"><span data-i="Catégorie" id="assetCategoryName"></span><button type="button" class="choice" id="assetCategory" aria-expanded="false" aria-labelledby="assetCategoryName assetCategory"></button><div class="panel" id="assetCategoryPanel" role="group" aria-labelledby="assetCategoryName" hidden></div></div>
   <div class="field"><span data-i="Type d’objet" id="assetGroupName"></span><button type="button" class="choice" id="assetGroup" aria-expanded="false" aria-labelledby="assetGroupName assetGroup"></button><div class="panel" id="assetGroupPanel" role="group" aria-labelledby="assetGroupName" hidden></div></div>
@@ -136,12 +137,11 @@
 </div>
 
 <div id="review" hidden>
- <p id="reviewBeta" class="beta" data-i="Cette partie est en bêta : les chiffres et les règles peuvent encore changer. Vos retours sont les bienvenus dans « Feedback »."></p>
  <div id="reviewNote" class="say" role="status"></div><div id="reviewCards" class="cards"></div>
- <div id="reviewBody" hidden><div class="part"><div class="row title"><h3 data-i="Comparer les personnages"></h3><p data-i="Cliquez sur un personnage pour voir son détail."></p></div><div id="reviewWho" class="gridWrap" tabindex="0"></div><button type="button" class="secondary worthMore" id="reviewWhoMore" hidden></button></div>
+ <div id="reviewBody" hidden><div class="part"><div class="row title"><h3 data-i="Comparer les personnages"></h3><p data-i="Cliquez sur un personnage pour voir son détail."></p></div><div id="reviewWho" class="gridWrap" tabindex="0"></div><div id="reviewWhoMore" hidden></div></div>
   <div id="reviewPick"></div>
   <div class="two"><div class="part"><div class="row title"><h3 data-i="Par catégorie"></h3></div><div id="reviewCats"></div></div><div class="part"><div class="row title"><h3 data-i="Par lieu"></h3></div><div id="reviewPlaces"></div></div></div>
-  <div class="part"><div class="row title"><h3 id="reviewOne"></h3></div><div id="reviewItems" class="gridWrap" tabindex="0"></div><button type="button" class="secondary worthMore" id="reviewItemsMore" hidden></button></div>
+  <div class="part"><div class="row title"><h3 id="reviewOne"></h3></div><div id="reviewItems" class="gridWrap" tabindex="0"></div><div id="reviewItemsMore" hidden></div></div>
   <div id="reviewEnd" class="say"></div></div>
 </div>
 
@@ -149,17 +149,19 @@
  <p id="worthBeta" class="beta" data-i="Cette partie est en bêta. Trouver les méthodes de valorisation les plus justes demandera peut-être du temps : les chiffres et les règles peuvent encore changer. Vos retours sont les bienvenus dans « Feedback »."></p>
  <div class="row" id="worthBar"><div class="named"><span><span data-i="Évolution sur" id="worthSpansName"></span><span data-info="span"></span></span><div class="pair" role="group" id="worthSpans" aria-labelledby="worthSpansName"></div></div>
   <div class="named"><span><span data-i="Choix du prix" id="worthModesName"></span><span data-info="price"></span></span><div class="pair" role="group" id="worthModes" aria-labelledby="worthModesName"></div></div>
-  <div class="named" id="worthPlaces" hidden><div class="field"><span data-i="Hub" id="worthPlaceName"></span><button type="button" class="choice" id="worthPlace" aria-expanded="false" aria-labelledby="worthPlaceName worthPlace"></button><div class="panel" id="worthPlacePanel" role="group" aria-labelledby="worthPlaceName" hidden></div></div></div>
-  <button class="secondary" id="worthReset" data-i="Réinitialiser les filtres"></button></div>
- <div id="worthBlocks" hidden></div>
+  <button type="button" class="secondary" id="worthFold" aria-expanded="false" aria-controls="worthFilters"></button>
+  <div id="worthFilters" hidden><div class="field"><span data-i="Catégorie" id="worthCategoryName"></span><button type="button" class="choice" id="worthCategory" aria-expanded="false" aria-labelledby="worthCategoryName worthCategory"></button><div class="panel" id="worthCategoryPanel" role="group" aria-labelledby="worthCategoryName" hidden></div></div><div class="field"><span data-i="Type d’objet" id="worthGroupName"></span><button type="button" class="choice" id="worthGroup" aria-expanded="false" aria-labelledby="worthGroupName worthGroup"></button><div class="panel" id="worthGroupPanel" role="group" aria-labelledby="worthGroupName" hidden></div></div><div class="field"><span data-i="Méta-groupe" id="worthMetaName"></span><button type="button" class="choice" id="worthMeta" aria-expanded="false" aria-labelledby="worthMetaName worthMeta"></button><div class="panel" id="worthMetaPanel" role="group" aria-labelledby="worthMetaName" hidden></div></div><label><span data-i="Nom de l’objet"></span><input id="worthFind" type="search" autocomplete="off" spellcheck="false"></label><div class="field"><span data-i="Hub" id="worthPlaceName"></span><button type="button" class="choice" id="worthPlace" aria-expanded="false" aria-labelledby="worthPlaceName worthPlace"></button><div class="panel" id="worthPlacePanel" role="group" aria-labelledby="worthPlaceName" hidden></div></div>
+  <button class="secondary" id="worthReset" data-i="Réinitialiser les filtres"></button></div></div>
+ <div id="worthBlocks" class="stockBlocks" hidden></div><div id="worthHubs" class="stockBlocks" hidden></div>
  <div id="worthNote" class="say" role="status"></div><div id="worthCards" class="cards"></div>
  <div id="worthBody" hidden><div class="part"><div class="row title"><h3 data-i="Valeur du stock"></h3><span>ISK · EVE Time</span></div><div id="worthChart" class="draw"></div></div>
   <div class="part"><div class="row title"><h3><span data-i="Effet des prix"></span><span data-info="effect"></span></h3><p data-i="Cumul depuis le début de la période"></p></div><div id="effectChart" class="draw"></div></div>
-  <div class="part"><div class="row title"><h3 data-i="Valeur par objet"></h3><p data-i="Cliquez sur un objet pour voir l’historique de ses prix."></p></div><p id="gapTotal"></p><div id="worthItems" class="gridWrap" tabindex="0"></div><button type="button" class="secondary worthMore" id="worthItemsMore" hidden></button><p id="worthNone" class="none" data-i="Aucun résultat avec ces filtres" hidden></p></div>
+  <div class="part"><div class="row title"><h3 data-i="Valeur par objet"></h3><p data-i="Cliquez sur un objet pour voir l’historique de ses prix."></p></div><p id="gapTotal"></p><div id="worthItems" class="gridWrap" tabindex="0"></div><div id="worthItemsMore" hidden></div><p id="worthNone" class="none" data-i="Aucun résultat avec ces filtres" hidden></p></div>
   <div id="worthEnd" class="say"></div></div>
 </div>
 
 <div id="mapView" hidden>
+ <button type="button" class="secondary" id="mapReturn" hidden></button>
  <div class="row sub"><div class="notes"><p id="mapBasis"></p><p id="mapDate"></p></div><button class="secondary" id="mapReset" data-i="Réinitialiser les filtres"></button></div>
  <p id="mapWarning" class="warning" role="status" hidden></p>
  <div class="mapStage"><div class="mapFrame"><canvas id="mapCanvas" role="img" aria-labelledby="screenTitle"></canvas>
@@ -183,7 +185,7 @@
    <div class="field" id="hubsField"><button type="button" class="choice" id="hubs" aria-expanded="false"></button><div class="panel" id="hubsPanel" role="group" aria-labelledby="hubs" hidden></div></div></div>
   <div id="centreCards" class="cards"></div><div id="centreNote" class="say"></div>
   <div class="part"><div class="row title"><h3 id="centreTitle" data-i="Où travaille votre argent"></h3><p class="key"><span data-i="Part de l’ISK immobilisé"></span><span id="legendInfo"></span><span><i class="busy"></i><span data-i="Ordres en cours"></span></span><span><i class="stock"></i><span data-i="Stock"></span></span><span><i class="in"></i><span data-i="Part du résultat"></span></span></p><span id="centreMore"></span></div><div id="centreChart" class="draw"></div></div>
-  <div class="part"><div class="row title"><h3 data-i="Résultat par centre de profit"></h3><span>ISK · EVE Time</span></div><div class="gridWrap" tabindex="0"><table id="centreRows" class="ledger"><thead><tr></tr></thead><tbody></tbody></table></div></div>
+  <div class="part"><div class="row title"><h3 data-i="Résultat par centre de profit"></h3><span>ISK · EVE Time</span></div><div class="gridWrap" tabindex="0"><table id="centreRows" class="ledger"><thead><tr></tr></thead><tbody></tbody></table></div><div id="centrePages" hidden></div></div>
   <div id="centreEnd" class="say"></div></div>
  <div id="forecast" hidden><div id="forecastMode" class="row"><div class="pair" id="forecastWays" role="group"><button type="button" data-way="own" data-i="Vos ventes"></button><button type="button" data-way="market" data-i="Le marché"></button><button type="button" data-way="combined" data-i="Combinée"></button></div><button type="button" class="secondary" id="forecastAdvice" data-i="Conseil"></button><button type="button" class="link" id="forecastHow" data-i="Comprendre les trois méthodes"></button><span id="forecastMethod" role="status"></span></div><div id="forecastCards" class="cards"></div><p id="forecastNote"></p>
   <div id="forecastTop"><div class="part"><div class="row title"><h3 id="forecastTitle" data-i="Solde du portefeuille"></h3><p class="key"><span><i class="end"></i><span data-i="Solde réel"></span></span><span><i class="plan"></i><span data-i="Prévision"></span></span><span><i class="span"></i><span data-i="Entre prudent et favorable"></span></span></p></div><div id="forecastChart" class="draw"></div></div>
@@ -210,7 +212,7 @@
 
 <div id="management" hidden>
 <div class="row" id="walletRow"><p data-i="Chaque personnage lié donne accès à tout le profil. Autorisez uniquement vos propres personnages chez CCP."></p><button class="secondary" id="add" data-i="Ajouter un compte EVE"></button></div>
-<div id="list" class="gridWrap"><table id="people"><thead><tr></tr></thead><tbody></tbody></table></div>
+<div id="list" class="gridWrap"><table id="people"><thead><tr></tr></thead><tbody></tbody></table></div><div id="peoplePages" hidden></div>
 <p id="offNote" hidden></p>
 <div class="row" id="data"><h3 data-i="Mes données"></h3><div class="row">
 <button class="secondary" id="export" data-i="Exporter mes données"></button><button class="secondary" id="restore" data-i="Restaurer un export"></button><input id="restoreFile" type="file" accept=".json,application/json" hidden>
@@ -259,4 +261,4 @@
 <nav id="phoneNav" hidden><button data-to="summary"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-7 9 7v9H3z"/><path d="M10 20v-6h4v6"/></svg><span data-i="Synthèse"></span></button><button data-to="open"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10"/></svg><span data-i="Ordres"></span></button><button data-to="stock"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8l9-5 9 5v8l-9 5-9-5z"/><path d="M3 8l9 5 9-5M12 13v8"/></svg><span data-i="Stock"></span></button><button data-to="more" data-unread="" id="goMore"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h.01M12 12h.01M19 12h.01"/></svg><span data-i="Plus"></span></button></nav>
 <dialog id="phoneSheet" aria-labelledby="phoneName"><h2 id="phoneName"></h2><dl id="phoneFacts"></dl><p id="phoneCopy"></p><button class="secondary" id="phoneClose" data-i="Fermer"></button></dialog>
 <noscript>JavaScript is required.</noscript>
-<script src="/texts.js"></script><script src="/zone.js"></script><script src="/demo.js"></script><script src="/map.js"></script><script src="/charts.js"></script><script src="/finance.js"></script><script src="/odds.js"></script><script src="/profit.js"></script><script src="/info.js"></script><script src="/worth.js"></script><script src="/review.js"></script><script src="/ranking.js"></script><script src="/feedback.js"></script><script src="/menu.js"></script><script src="/mobile.js"></script><script src="/news.js"></script><script src="/functions.js"></script><script src="/uses.js"></script><script src="/app.js"></script></html>
+<script src="/texts.js"></script><script src="/zone.js"></script><script src="/pages.js"></script><script src="/demo.js"></script><script src="/map.js"></script><script src="/charts.js"></script><script src="/finance.js"></script><script src="/odds.js"></script><script src="/profit.js"></script><script src="/info.js"></script><script src="/worth.js"></script><script src="/review.js"></script><script src="/ranking.js"></script><script src="/feedback.js"></script><script src="/menu.js"></script><script src="/mobile.js"></script><script src="/news.js"></script><script src="/functions.js"></script><script src="/uses.js"></script><script src="/app.js"></script></html>

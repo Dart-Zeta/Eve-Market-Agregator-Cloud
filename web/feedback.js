@@ -10,7 +10,7 @@ const feedback=(()=>{
  // Number of answers or messages not read yet. A failure is silent: the list says more.
  async function check(){if(!allowed())return;try{const d=await api('feedback-news');if(profile){unread=d.unread||0;badge()}}catch{}}
  async function load(more){
-  const d=await api('feedback',{from:more?next:0});if(!profile)return
+  const d=await api('feedback',{from:more?next:0,size:pages.size()});if(!profile)return
   // A message written meanwhile moves the pages: never twice the same one.
   topics=more?[...topics,...d.topics.filter(x=>!topics.some(y=>y.id===x.id))]:d.topics;next=d.next;name=d.name
   if(!more){unread=0;badge()}
@@ -62,7 +62,8 @@ const feedback=(()=>{
    }else node(tools,'button',t('Répondre'),()=>{open=x.id;note=null;list();$('feedbackList').querySelector('textarea').focus()}).type='button'
    remove(tools,x,false,x.id)
   }
-  if(next!=null)node(box,'button',t('Afficher plus'),()=>run(async()=>{try{await load(true);note=null}catch(e){if(!profile)throw e;say('end',()=>errorText(e),'bad')}})).className='secondary wide'
+  const read=more=>run(async()=>{try{await load(more);note=null}catch(e){if(!profile)throw e;say('end',()=>errorText(e),'bad')}})
+  pages.bar(node(box,'div',''),next!=null||topics.length>10,next!=null?[[t('Afficher plus'),()=>read(true)]]:[],()=>read())
  }
  function form(){
   const master=profile.admin,select=$('feedbackKind'),kind=select.value

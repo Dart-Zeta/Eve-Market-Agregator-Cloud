@@ -63,9 +63,9 @@ const usage=(()=>{
  function table(){
   const open=!$('usageTable').hidden,head=$('usageRows').tHead.rows[0],body=$('usageRows').tBodies[0]
   $('usageShow').textContent=t(open?'Masquer les valeurs':'Voir les valeurs');$('usageShow').setAttribute('aria-expanded',String(open));head.replaceChildren();body.replaceChildren()
-  if(!open)return
+  if(!open){$('usagePages').hidden=true;return}
   const names=[t('Date'),...series.map(s=>t(s[1]))];names.forEach((v,i)=>{node(head,'th',v).className=i?'num':''})
-  for(const d of [...days].reverse())if(series.some(s=>d[s[0]]!=null)){const tr=node(body,'tr','');[date(d.at),...series.map(s=>count(d[s[0]]))].forEach((v,i)=>{const td=node(tr,'td',v);td.className=i?'num':'';td.dataset.label=names[i]})}
+  for(const d of pages.show($('usagePages'),'usage',[...days].reverse().filter(d=>series.some(s=>d[s[0]]!=null)),table)){const tr=node(body,'tr','');[date(d.at),...series.map(s=>count(d[s[0]]))].forEach((v,i)=>{const td=node(tr,'td',v);td.className=i?'num':'';td.dataset.label=names[i]})}
  }
  document.addEventListener('DOMContentLoaded',()=>{
   $('usageShow').onclick=()=>{$('usageTable').hidden=!$('usageTable').hidden;table()}

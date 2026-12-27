@@ -1,29 +1,31 @@
 // Valuation of the stock, mark to market. The server works the days out (valuation.js); this file shows them and adds what only the page knows: costs, fees, names.
 const worth=(()=>{
- const spans=[[7,'7 jours'],[30,'30 jours'],[90,'90 jours'],[0,'Tout']],step=20,day=86400000
- // mode: 0 the Jita price, 1 the local market, 2 the Amarr price. cats: chosen categories, null for all. The hubs are in picked.worthPlace.
+ const spans=[[7,'7 jours'],[30,'30 jours'],[90,'90 jours'],[0,'Tout']],day=86400000
+ // mode: 0 the Jita price, 1 the local market, 2 the Amarr price. The filters are in picked, as those of Mes stocks. kept: items they keep, null for all.
  // data: everything held by the chosen characters. part: the days of what the filters keep.
- let span=30,mode=0,cats=null,data=null,key='',part={key:'',days:[]},failed=false,reading=false,tried=false,drawn=0,opened=0
- const view={order:['value',-1],shown:step},started=()=>part.days.filter(d=>d.value[mode]!=null)
- const signed=v=>(v>=.5?'+':'')+finance.kit.minus(v),short=v=>analysis.tools.short(v),nameOf=type=>book.types[type]?.[0]||catalogue.types[type]?.[0]||'#'+type
+ let span=30,mode=0,kept=null,data=null,key='',part={key:'',days:[]},failed=false,reading=false,tried=false,drawn=0,opened=0
+ const view={order:['value',-1]},started=()=>part.days.filter(d=>d.value[mode]!=null)
+ const signed=v=>(v>=.5?'+':'')+finance.kit.minus(v),short=v=>analysis.tools.short(v)
  const cls=v=>v>=.5?'gain':v<=-.5?'loss':'',percent=v=>(v>0?'+':'')+finance.kit.percent(v)
  // Fees and taxes the player usually pays on a sale, over the last 90 days.
  function charges(people){
   const from=Date.now()-90*day,own=r=>people.has(r.character)&&Date.parse(r.date)>=from,sum=(list,of)=>list.reduce((v,x)=>v+of(x),0),value=r=>r.total*r.price
   const paid=kind=>sum(book.fees.filter(f=>f.kind===kind&&own(f)),f=>-f.amount),sold=sum(book.rows.filter(r=>r.mode==='trades'&&!r.buy&&own(r)),value),placed=sum(book.rows.filter(r=>['open','closed'].includes(r.mode)&&own(r)),value)
   const rate=(a,b,most)=>b>0&&a>0?Math.min(most,a/b):0
-  return rate(paid('transaction_tax'),sold,.15)+rate(paid('brokers_fee'),placed,.1)
+  return {tax:rate(paid('transaction_tax'),sold,.15),broker:rate(paid('brokers_fee'),placed,.1)}
  }
  // One line per item and place, with the unrealised gain. The cost is the average purchase price of the whole profile, for the quantity whose purchase was seen,
- // shared among the lines of the item by quantity.
+ // shared among the lines of the item by quantity. The broker's fee of what is on sale is already paid: only the tax is left.
  function items(people){
-  const costs=profit.costs(),all=new Map(),mine=new Map(),keep=1-charges(people),other=mode===1?1:2
+  const costs=profit.costs(),all=new Map(),mine=new Map(),sale=new Map(),{tax,broker}=charges(people),other=mode===1?1:2,here=x=>x.type+'|'+x.place
   for(const r of book.rows)if(r.mode==='stock'&&!r.copy||r.mode==='open'&&!r.buy)all.set(r.type,(all.get(r.type)||0)+(r.mode==='stock'?r.total:r.left))
+  for(const r of book.rows)if(r.mode==='open'&&!r.buy&&people.has(r.character)){const k=r.type+'|'+r.location;sale.set(k,(sale.get(k)||0)+r.left)}
   for(const x of data.lines)mine.set(x.type,(mine.get(x.type)||0)+x.quantity)
   return data.lines.map(x=>{
    const h=costs.get(x.type),price=x.quantity?x.now[mode]:null,known=x.quantity&&h?.n?Math.min(1,h.n/Math.max(all.get(x.type)||0,mine.get(x.type))):0,[jita,far]=[x.market?.[0],x.market?.[other]]
    const spread=x.quantity&&jita&&far?far/jita-1:null
-   return {...x,name:nameOf(x.type),where:hubs.find(([id])=>id===x.place)?.[1]||placeName(x.place),cat:book.types[x.type]?.[1]??catalogue.groups[catalogue.types[x.type]?.[1]]?.[1]??0,before:x.first[mode],now:price,value:x.quantity?x.quantity*(price||0):0,price:x.price[mode],known,
+   const listed=x.quantity?Math.min(1,(sale.get(here(x))||0)/x.quantity):0,keep=1-tax-broker*(1-listed),i=typeOf(x.type,book.types[x.type]||typeLine(x.type))
+   return {...x,name:i.name,group:i.group,groupName:i.groupName,category:i.category,meta:i.meta||0,metaName:i.meta?i.metaName:t('Sans méta-groupe'),where:hubs.find(([id])=>id===x.place)?.[1]||placeName(x.place),cat:i.cat,before:x.first[mode],now:price,value:x.quantity?x.quantity*(price||0):0,price:x.price[mode],known,
     gain:known&&price!=null?known*x.quantity*(price*keep-h.v/h.n):null,exact:!!x.exact?.[mode],spread,weak:spread!=null&&Math.min(x.orders[0],x.orders[other])<3,gap:spread==null?null:(far-jita)*x.quantity,sellers:x.orders?.[other]??null,sells:x.orders?.[mode]??null,odd:x.orders?.[mode]>0&&x.market[mode]==null}
   })
  }
@@ -68,10 +70,10 @@ const worth=(()=>{
  function table(id,view,columns,list,how){
   const wrap=$(id),more=$(id+'More'),names=['name','where'],{order}=view;wrap.replaceChildren()
   sorted(list,order)
-  const turn=(k,way)=>{view.order=[k,way];how.again()}
+  const turn=(k,way)=>{view.order=[k,way];pages.first(id);how.again()},shown=pages.show(more,id,list,how.again)
   if(phone.on()){
    const row=node(wrap,'label',t('Trier par')),pick=node(row,'select','');row.className='worthSort';for(const [k,name] of columns)pick.add(new Option(t(name),k));pick.value=order[0];pick.onchange=()=>turn(pick.value,names.includes(pick.value)?1:-1)
-   for(const x of list.slice(0,view.shown)){
+   for(const x of shown){
     const [detail,value,under,colour,part]=how.small(x),el=tapLine(wrap,x.name,how.open&&(()=>how.open(x)),how.copy),[a,c]=el.querySelectorAll(':scope>span');if(how.on?.(x))el.classList.add('chosen')
     node(a,'small',detail);if(part!=null){const bar=node(a,'i','');bar.className='portion';node(bar,'i','').style.width=100*part+'%'}
     node(c,'b',value);node(c,'small',under).className=colour||''
@@ -82,7 +84,7 @@ const worth=(()=>{
     const th=node(head,'th',''),on=order[0]===k;th.scope='col';if(k==='where')th.className='where';if(on)th.setAttribute('aria-sort',order[1]===1?'ascending':'descending')
     const b=node(th,'button',t(name)+(on?order[1]===1?' ↑':' ↓':''),()=>{turn(k,on?-order[1]:names.includes(k)?1:-1);$(id).querySelector('[aria-sort] button')?.focus()});b.type='button';b.className='';if(about)th.append(info.point(about))
    }
-   for(const x of [...list.slice(0,view.shown),...how.total?[how.total]:[]]){
+   for(const x of [...shown,...how.total?[how.total]:[]]){
     const tr=node(body,'tr','');if(x===how.total)tr.className='sum';else if(how.on?.(x))tr.className='chosen'
     columns.forEach(([k,,write],i)=>{
      if(!i){
@@ -93,25 +95,28 @@ const worth=(()=>{
     })
    }
   }
-  more.hidden=list.length<=view.shown;more.textContent=t('Afficher plus')+' ('+count(list.length-view.shown)+')';more.onclick=()=>{view.shown+=step*2;how.again()}
  }
  const priceText=v=>v==null?'—':v<1000?exact(v):amount(v),money=v=>v==null?'—':[signed(v),cls(v),exact(v)+' ISK']
  // What the filters keep, as sent to the server.
- const filtered=()=>!!cats||!!picked.worthPlace,choice=()=>[cats?[...cats].sort():'',picked.worthPlace?[...picked.worthPlace].sort():''].join('|')
+ const filtered=()=>!!kept||!!picked.worthPlace,ids=x=>!x?'':x.size?[...x].sort().join():'-',choice=()=>ids(kept)+'|'+ids(picked.worthPlace)
  function render(people){
   if(!people)return
   pair('worthSpans',spans,span,x=>{span=x});pair('worthModes',[[0,'Prix de Jita'],[2,'Prix d’Amarr'],[1,'Marché local']],mode,x=>{mode=x})
-  const now=span+'|'+[...people.keys()].join();if(now!==key){key=now;data=null;part={key:'',days:[]};view.shown=step;load(people)}
-  const {cards,say,minus}=finance.kit,box=$('worthNote'),end=$('worthEnd');box.replaceChildren();end.replaceChildren();$('worthBody').hidden=$('worthPlaces').hidden=$('worthBlocks').hidden=true;$('worthCards').replaceChildren()
+  const now=span+'|'+[...people.keys()].join();if(now!==key){key=now;const wait=data?400:0;data=null;part={key:'',days:[]};load(people,wait)}
+  const {cards,say,minus}=finance.kit,box=$('worthNote'),end=$('worthEnd');box.replaceChildren();end.replaceChildren();$('worthBody').hidden=$('worthFilters').hidden=$('worthFold').hidden=$('worthBlocks').hidden=$('worthHubs').hidden=true;$('worthCards').replaceChildren()
   if(!data){say(box,[t(failed?'Connexion impossible':'En cours…')]);return}
   if(!data.days.length){say(box,[t('La valorisation commence au prochain import : EMA enregistre alors les quantités et les prix du jour.')]);return}
   if(data.days.at(-1).value[mode]==null){say(box,[t('Les prix d’Amarr commencent au prochain import. EMA ne les lisait pas avant et ne peut pas les retrouver.')]);return}
-  // Filters: a block keeps its amount when its category is not chosen.
-  const every=items(people);placeChoices('worthPlace',new Set(every.map(x=>x.place)))
-  const near=every.filter(x=>!picked.worthPlace||picked.worthPlace.has(x.place)),list=near.filter(x=>!cats||cats.has(x.cat)),ids=[...new Set(every.map(x=>x.cat))]
-  $('worthPlaces').hidden=false
-  drawBlocks('worthBlocks',{ids,found:near.filter(x=>x.quantity),rows:list.filter(x=>x.quantity),now:cats,ready:true,all:'Valeur du stock',pick:id=>{cats=pickBlock(id,cats,ids);view.shown=step;renderBook()}})
-  $('worthReset').disabled=!filtered()&&!$('accounts').value&&!$('characters').value
+  // Filters, as in Mes stocks: the category limits the types, the types the meta groups. A block keeps its amount when it is not chosen.
+  const every=items(people),held_=new Set(every.map(x=>x.place)),of=(id,x)=>!picked[id]||picked[id].has(x),unique=(list,id,name)=>[...new Map(list.map(x=>[x[id],{id:x[id],name:x[name]}])).values()].sort((a,b)=>textSort(a.name,b.name))
+  const inCat=every.filter(x=>of('worthCategory',x.cat)),inGroup=inCat.filter(x=>of('worthGroup',x.group)),typed=plain($('worthFind').value).split(/\s+/).filter(Boolean)
+  choices('worthCategory',unique(every,'cat','category'),unique(every,'cat','category'));choices('worthGroup',unique(every,'group','groupName'),unique(inCat,'group','groupName'));choices('worthMeta',unique(every,'meta','metaName'),unique(inGroup,'meta','metaName'));placeChoices('worthPlace',held_)
+  const fits=every.filter(x=>of('worthGroup',x.group)&&of('worthMeta',x.meta)&&typed.every(w=>plain(x.name).includes(w))),right=fits.filter(x=>of('worthCategory',x.cat)),near=fits.filter(x=>of('worthPlace',x.place)),list=near.filter(x=>of('worthCategory',x.cat)),cats=everything.worthCategory
+  const used=['worthCategory','worthGroup','worthMeta','worthPlace'].filter(id=>picked[id]).length+(typed.length?1:0)
+  kept=picked.worthCategory||picked.worthGroup||picked.worthMeta||typed.length?new Set(right.map(x=>x.type)):null
+  $('worthFilters').hidden=$('worthFold').hidden=false;$('worthFold').textContent=t('Filtres')+(used?' : '+count(used):'')
+  drawBlocks('worthBlocks',{ids:cats,found:near.filter(x=>x.quantity),rows:list.filter(x=>x.quantity),now:picked.worthCategory,ready:true,all:'Valeur du stock',pick:id=>{picked.worthCategory=pickBlock(id,picked.worthCategory,cats);firstPages();renderBook()}})
+  drawHubs('worthHubs','worthPlace',held_,right.filter(x=>x.quantity))
   if(part.key!==choice())loadPart(people)
   $('worthBody').hidden=false
   const days=started(),sum=(a,of)=>a.reduce((v,x)=>v+of(x),0),held=list.filter(x=>x.quantity),value=sum(held,x=>x.value),price=sum(list,x=>x.price),joined=sum(days,d=>d.joined[mode])
@@ -132,7 +137,7 @@ const worth=(()=>{
    {again:()=>render(chosenPeople()),open:curve,copy:true,hint:t('Historique des prix'),small:x=>[x.where+' · × '+count(x.quantity),short(x.value),t('Spread')+' '+(x.spread==null?'—':percent(x.spread)+(x.weak?' ⚠\uFE0E':'')),x.spread==null?'':cls(x.spread*100)]})
   $('worthNone').hidden=list.length>0
   const gaps=held.filter(x=>x.spread!=null&&!x.weak),total=sum(gaps,x=>x.gap),row=$('gapTotal');row.replaceChildren(t(mode===1?'Marché local par rapport à Jita':'Amarr par rapport à Jita')+' : ')
-  node(row,'b',gaps.length?signed(total)+' ISK':'—').className=cls(total);row.append(' · '+t('avant transport, frais et taxes'));row.append(info.point('spread'))
+  node(row,'b',gaps.length?signed(total)+' ISK':'—').className=cls(total);row.append(' · '+t('avant frais et taxes'));row.append(info.point('spread'))
   const some=(n,text)=>n?t(text)+' : '+count(n):'',ask=(v,text)=>v>=1?t(text)+' : '+amount(v)+' ISK':'',missing=[...people.values()].filter(p=>!data.characters.includes(p.id)),how=of=>held.filter(of).length
   say(end,[t('Prix retenu : l’ordre de vente le moins cher, dans la station de l’objet, à Jita ou à Amarr, lu une fois par jour avec l’import. Sans vendeur, EMA prend le prix de Jita.'),
    [mode&&some(how(x=>x.sells===0),mode===1?'Objets sans vendeur sur place, au prix de Jita (*)':'Objets sans vendeur à Amarr, au prix de Jita (*)'),some(how(x=>x.odd),'Prix très éloignés de la moyenne de CCP, non retenus'),some(how(x=>x.sells==null),'Prix pas encore lus, estimés (*)'),!filtered()&&some(data.unpriced,'Lignes sans prix')].filter(Boolean).join(' · '),
@@ -146,8 +151,10 @@ const worth=(()=>{
   chart('effectChart',days,[[t('Effet des prix'),'#f0b35a',list.map(d=>a+=d.price[mode])]],t('Effet des prix'))
  }
  const visible=()=>profile&&book&&screen==='valuation'
- async function load(people){
+ // Several characters ticked in a row ask the server once.
+ async function load(people,wait){
   const mine=book,wanted=key;failed=false
+  if(wait){await new Promise(done=>setTimeout(done,wait));if(book!==mine||key!==wanted)return}
   try{const got=await api('worth',{days:span,characters:[...people.keys()]});if(book!==mine||key!==wanted)return;data=got;part={key:'|',days:got.days}}catch{if(key!==wanted)return;failed=true;key='';setTimeout(()=>{if(visible()&&failed)renderBook()},15000);if(visible())render_failed();return}
   if(visible())renderBook()
   // A page closed too early leaves prices to read: once more, no matter the answer.
@@ -158,7 +165,8 @@ const worth=(()=>{
  async function loadPart(people){
   const mine=data,wanted=choice();if(asked===wanted)return
   if(wanted==='|'){part={key:'|',days:data.days};return}
-  asked=wanted;const types=cats?[...new Set(items(people).filter(x=>cats.has(x.cat)).map(x=>x.type))]:null,places=picked.worthPlace?[...picked.worthPlace]:null
+  if(kept&&!kept.size||picked.worthPlace&&!picked.worthPlace.size){part={key:wanted,days:[]};return}
+  asked=wanted;const types=kept&&[...kept],places=picked.worthPlace?[...picked.worthPlace]:null
   let got=null;try{got=await api('worth',{days:span,characters:[...people.keys()],types,places})}catch{}
   if(asked===wanted)asked=''
   if(data!==mine||choice()!==wanted)return
@@ -193,13 +201,13 @@ const worth=(()=>{
   chart('curveChart',days,series,t('Historique des prix'))
  }
  document.addEventListener('DOMContentLoaded',()=>{
+  $('worthFold').onclick=()=>$('worthFold').setAttribute('aria-expanded',String($('worthFilters').classList.toggle('open')))
   $('curveClose').onclick=()=>$('curveBox').close();$('curveBox').onclick=e=>{if(e.target===$('curveBox'))$('curveBox').close()}
   new ResizeObserver(([e])=>{const now=Math.round(e.contentRect.width);if(now&&now!==drawn){drawn=now;if(visible())draw()}}).observe($('worthChart'))
  })
- return {render,refresh,table,filtered,
+ return {render,refresh,table,
   // New data in the page: read again at the next display.
   stale(){key='';tried=false},
   state:()=>data&&{...data,shown:part.days,ready:part.key===choice()},
-  reset(){cats=null},
-  clear(){span=30;mode=0;cats=null;data=null;key=asked='';part={key:'',days:[]};view.order=['value',-1];tried=reading=false;opened++;if($('curveBox').open)$('curveBox').close();for(const id of ['worthCards','worthNote','worthEnd','worthChart','effectChart','worthItems','worthBlocks','gapTotal','curveTitle','curveFacts','curveKey','curveChart'])$(id).replaceChildren()}}
+  clear(){span=30;mode=0;kept=null;data=null;key=asked='';part={key:'',days:[]};view.order=['value',-1];tried=reading=false;opened++;if($('curveBox').open)$('curveBox').close();for(const id of ['worthCards','worthNote','worthEnd','worthChart','effectChart','worthItems','worthItemsMore','worthBlocks','worthHubs','gapTotal','curveTitle','curveFacts','curveKey','curveChart'])$(id).replaceChildren()}}
 })()
