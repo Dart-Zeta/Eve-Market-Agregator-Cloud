@@ -131,6 +131,7 @@ try:
         g.select_option('#split','side');g.select_option('#step','day');ok('analyse : jour vide et jour present',len(g.evaluate('analysis.state()')['steps'])==3 or len(g.evaluate('analysis.state()')['steps'])==4)
         g.click('#figuresShow');ok('analyse : valeurs',g.is_visible('#figures') and g.locator('#figureRows tbody tr').count()==len(g.evaluate('analysis.state()')['steps']) and g.locator('#figureRows th').count()==7 and 'Masquer' in g.inner_text('#figuresShow'));shot('analyse-valeurs')
         g.locator('#chart2 .scroll svg').focus();g.keyboard.press('End');ok('analyse : clavier',g.is_visible('#chartTip') and 'Gain net' in g.inner_text('#chartTip') and 'en cours' in g.inner_text('#chartTip'));shot('analyse-bulle');g.keyboard.press('Escape');ok('analyse : bulle fermee',g.is_hidden('#chartTip'))
+        g.wait_for_timeout(250) # the full page picture resizes the charts: they are drawn again just after
         r=g.locator('#chart1 .scroll svg').bounding_box();g.mouse.move(r['x']+r['width']-60,r['y']+100);ok('analyse : souris',g.is_visible('#chartTip'));g.mouse.move(5,5)
         g.select_option('#side','sell');a=g.evaluate('analysis.state()');ok('analyse : sens, sans frais',a['partial'] and sums(a)==[40,round(5.25*1240)] and g.inner_text('#title2')=='Ventes, hors frais' and g.inner_text('#title3')=='Cumul : Ventes, hors frais')
         nets=lambda:[flat('#totals .'+k+' b').replace('ISK','').replace(' ','').replace('−','-') for k in ('buy','sell','fee','net')]
