@@ -29,6 +29,7 @@ const functions={
  rankpick:'Choix dans le Palmarès',
  stockfilter:'Filtres du stock',
  mapfilter:'Filtres de la carte',
+ place:'Nom donné à une structure',
  reviewpick:'Choix d’un personnage dans l’analyse du stock',
  worth:'Réglages de la valorisation',
  curve:'Historique des prix d’un objet',

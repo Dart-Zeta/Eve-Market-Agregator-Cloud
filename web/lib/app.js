@@ -18,7 +18,7 @@ const zoneKnown=x=>{if(typeof x!=='string'||!/^[A-Za-z0-9_+/-]{1,64}$/.test(x))r
 const same=(a,b)=>a.cid===b.cid&&a.owner===b.owner
 function profile(d,current){
  // news: last release read. since: without one, the previous sign-in, where the list of changes starts.
- return {lang:d.tongue||d.lang,feedback:!!store.feedback,prefs:d.prefs||{},news:d.news??null,since:d.news==null?d.since??d.seen??0:null,admin:admins.has(chars(d).find(c=>c.id===current)?.cid),accounts:d.accounts.map(a=>({id:a.id,label:a.label,characters:a.characters.map(({id,cid,name,balance,counts,synced,failures,status,esi,looks,off,areas,known})=>({id,cid,name,balance,counts,synced,failures,status,off:!!off,known:known||[],areas:Object.entries(areas||{}).map(([place,[region,system]])=>[Number(place),region,system]),fresh:looks?.[0]||0,stocked:esi?.assets?.v?esi.assets.at:null,ordered:esi?.orders?.expires?[esi.orders.at,esi.orders.expires]:null,current:id===current}))}))}
+ return {lang:d.tongue||d.lang,feedback:!!store.feedback,prefs:d.prefs||{},places:d.places||{},news:d.news??null,since:d.news==null?d.since??d.seen??0:null,admin:admins.has(chars(d).find(c=>c.id===current)?.cid),accounts:d.accounts.map(a=>({id:a.id,label:a.label,characters:a.characters.map(({id,cid,name,balance,counts,synced,failures,status,esi,looks,off,areas,known})=>({id,cid,name,balance,counts,synced,failures,status,off:!!off,known:known||[],areas:Object.entries(areas||{}).map(([place,[region,system]])=>[Number(place),region,system]),fresh:looks?.[0]||0,stocked:esi?.assets?.v?esi.assets.at:null,ordered:esi?.orders?.expires?[esi.orders.at,esi.orders.expires]:null,current:id===current}))}))}
 }
 // Add the character to the profile. Pure, so it can run again after a conflict.
 function attach(d,info){
@@ -198,11 +198,25 @@ export async function dispatch(action,p,token){
  if(action==='logout-all'){await store.update(uid,x=>{x.sessions={}});return {end:true}}
  if(action==='language')return profile((await store.update(uid,x=>{guard(x);speak(x,language(p.lang))})).d,current)
  if(action==='prefs'){
-  // Display choices of the player: time zone, method of the forecast (own sales, market or combined; market alone was a yes or no before batch 21), blocks of the Stock screen (EVE categories, -1 for the total), rows per page and main hubs of the profit centres.
+  // Display choices of the player: time zone, method of the forecast (own sales, market or combined; market alone was a yes or no before batch 21), blocks of the Stock screen (EVE categories, -1 for the total) and of Valorisation (worthShown, worthSpots), rows per page and main hubs of the profit centres. A list the page does not send stays as it is.
   requireOk((p.zone==null||zoneKnown(p.zone))&&(p.market==null||typeof p.market==='boolean')&&(p.forecast==null||['own','market','combined'].includes(p.forecast)))
-  requireOk([10,50,100].includes(p.rows)&&(p.hubs==null||Array.isArray(p.hubs)&&p.hubs.length<=100&&p.hubs.every(x=>Number.isSafeInteger(x)&&x>0))&&(p.blocks===null||Array.isArray(p.blocks)&&p.blocks.length<=100&&p.blocks.every(x=>Number.isSafeInteger(x)&&x>=-1&&x<1000000)))
-  const {d:saved}=await store.update(uid,x=>{guard(x);const hubs=p.hubs===undefined?x.prefs?.hubs:p.hubs,zone=p.zone===undefined?x.prefs?.zone:p.zone,was=x.prefs?.forecast||(x.prefs?.market?'market':'own'),way=p.forecast??(p.market?'market':p.market===false&&was==='market'?'own':was);x.prefs={blocks:p.blocks&&[...new Set(p.blocks)],rows:p.rows,...hubs&&{hubs:[...new Set(hubs)]},...zone&&{zone},...way!=='own'&&{forecast:way},...way==='market'&&{market:true}}})
+  const numbers=(x,low,high)=>Array.isArray(x)&&x.length<=100&&x.every(n=>Number.isSafeInteger(n)&&n>=low&&n<high)
+  requireOk([10,50,100].includes(p.rows)&&[p.hubs,p.worthSpots].every(x=>x==null||numbers(x,1,Infinity))&&(p.blocks===null||numbers(p.blocks,-1,1000000))&&(p.worthShown==null||numbers(p.worthShown,0,1000000)))
+  const {d:saved}=await store.update(uid,x=>{guard(x);const lists=Object.fromEntries(['hubs','worthShown','worthSpots'].map(k=>[k,p[k]===undefined?x.prefs?.[k]:p[k]]).filter(l=>l[1]).map(([k,l])=>[k,[...new Set(l)]])),zone=p.zone===undefined?x.prefs?.zone:p.zone,was=x.prefs?.forecast||(x.prefs?.market?'market':'own'),way=p.forecast??(p.market?'market':p.market===false&&was==='market'?'own':was);x.prefs={blocks:p.blocks&&[...new Set(p.blocks)],rows:p.rows,...lists,...zone&&{zone},...way!=='own'&&{forecast:way},...way==='market'&&{market:true}}})
   return {prefs:saved.prefs}
+ }
+ if(action==='places'){
+  // Names the player gives to player structures. Kept in the sealed profile, for this player only. No name: back to the original one.
+  const list=Object.entries(p.places&&typeof p.places==='object'&&!Array.isArray(p.places)?p.places:requireOk(false)).map(([id,name])=>{
+   requireOk(/^\d{13,16}$/.test(id)&&Number.isSafeInteger(+id)&&+id>1e12&&(name==null||typeof name==='string'&&name.length<=200))
+   const clean=(name||'').replace(/[\p{Cc}\u2028\u2029\u202a-\u202e\u2066-\u2069]/gu,' ').replace(/\s+/g,' ').trim();requireOk(name==null||clean.length>0&&clean.length<=60)
+   return [id,clean]
+  })
+  requireOk(list.length>0&&list.length<=200)
+  return profile((await store.update(uid,x=>{
+   guard(x);const places={...x.places};for(const [id,name] of list)if(name)places[id]=name;else delete places[id]
+   requireOk(Object.keys(places).length<=200);x.places=places
+  })).d,current)
  }
  if(action==='rename'){
   const name=label(p.label)

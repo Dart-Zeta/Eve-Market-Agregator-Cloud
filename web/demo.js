@@ -1,5 +1,6 @@
 // Demonstration: the player page itself, answered from this tab. Fictitious or imported data, nothing is sent.
 window.emaDemo=(()=>{
+ const own={}
  let data,example=true,serial=0
  const names={30000144:'Perimeter',10000002:'The Forge'},buyers=[[101,'Kara Voss',201,'Voss Logistics'],[102,'Milo Tarn',202,'Tarn Industries'],[103,'Ilya Renn',203,'Northern Haulers'],[104,'Oda Kessler',201,'Voss Logistics'],[105,'Brann Holt',204,'Red Lantern Trade'],[106,'Sefa Lind',202,'Tarn Industries'],[107,'Jorun Vale',205,'Quiet Harbor'],[108,'Tess Aldmoor',203,'Northern Haulers'],[109,'Nils Ordan',204,'Red Lantern Trade'],[110,'Vera Quill',205,'Quiet Harbor'],[111,'Emric Sand',206,'Ashen Road'],[112,'Lio Marsk',201,'Voss Logistics']]
  const items=[[34,4.35,1000000],[12005,175000000,4],[626,14500000,12],[44992,6120000,40],[35,12.15,500000],[2456,462000,120]]
@@ -157,7 +158,7 @@ window.emaDemo=(()=>{
  return async(action,params)=>{
   if(action==='language'){lang=params.lang;setTimeout(label)}
   if(action==='profile')setTimeout(label)
-  if(['profile','language'].includes(action))return {lang,admin:false,feedback:true,accounts:data.accounts}
+  if(['profile','language'].includes(action))return {lang,admin:false,feedback:true,places:own,accounts:data.accounts}
   if(action==='orders')return {rows:data.rows.map(r=>({...r})),next:null,version:''}
   if(action==='extras')return {fees:data.fees,stock:data.stock,next:null}
   if(action==='ledger')return data.ledger
@@ -168,6 +169,7 @@ window.emaDemo=(()=>{
   }
   if(action==='clients')return {clients:data.clients,next:null}
   if(action==='prefs')return {prefs:params}
+  if(action==='places'){for(const [x,name] of Object.entries(params.places))if(name)own[x]=name;else delete own[x];return {lang,admin:false,feedback:true,places:own,accounts:data.accounts}}
   if(action==='prices')return {prices:Object.fromEntries([...items,[519,1150000],[2048,620000]].map(([type,price])=>[type,price]))}
   if(action==='market')return {market:params.items.map(({type,place})=>{const volume=(items.find(x=>x[0]===type)?.[2]||20)*1.5,rivals=type%4+1;return {type,place,pace:volume/2/(1+rivals),volume,rivals}})}
   if(action==='feedback-news')return {unread:1}

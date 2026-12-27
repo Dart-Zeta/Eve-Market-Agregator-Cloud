@@ -74,6 +74,13 @@ const stockMap=(()=>{
   }
   return routes.get(from).get(to).slice(1)
  }
+ // Name of a place above its items. A player structure can be renamed.
+ function heading(box,id,name,shown){
+  if(!isStructure(id)||catalogue.stations[id]||known[id]){if(shown)node(box,'p',name);return}
+  const line=node(box,'div','');line.className='named';if(shown)node(line,'p',name)
+  const act=(text,go)=>{const b=node(line,'button',t(text),go);b.type='button';b.className='secondary rename';b.setAttribute('aria-label',t(text)+' · '+name)}
+  act('Renommer',()=>renamePlace(id));if(ownName(id))act('Nom d’origine',()=>run(()=>api('places',{places:{[id]:null}})))
+ }
  // rows: stock lines of the chosen characters, as in the list.
  function show(rows,item=null,some=false){
   load()
@@ -120,11 +127,11 @@ const stockMap=(()=>{
    }else for(const place of new Set(p.rows.map(r=>r.location)))node(box,'p',placeTitle(place)).className='code'
    if(one)node(box,'p',t('Quantité')+' : '+count(p.quantity)).className='much'
    node(box,'strong',money(p.value)+' ISK')
-   const spots=Map.groupBy?Map.groupBy(p.rows,r=>r.place):p.rows.reduce((m,r)=>m.set(r.place,[...(m.get(r.place)||[]),r]),new Map())
+   const spots=p.rows.reduce((m,r)=>m.set(r.location,[...(m.get(r.location)||[]),r]),new Map())
    // One list for the whole system, under the name of each station. The station asked for comes first.
    const lines=[...spots].sort((a,b)=>b[1].some(r=>r.location===station)-a[1].some(r=>r.location===station)).flatMap(([place,rows])=>rows.sort((a,b)=>(b.value??-1)-(a.value??-1)||textSort(a.item,b.item)).map(r=>[place,r])),turn=document.createElement('div');let place=null,list
     for(const [at,r] of pages.show(turn,'mapItems',lines,side)){
-     if(at!==place){place=at;if(p.system)node(box,'p',place);list=node(box,'ul','');list.className='mapItems'}
+     if(at!==place){place=at;heading(box,at,r.place,p.system);list=node(box,'ul','');list.className='mapItems'}
      const li=node(list,'li',''),name=node(li,'b',r.item);name.append(copyButton(r.item))
      node(li,'em',r.value==null?'—':amount(r.value))
      node(li,'span',[r.person,r.copy&&t('Copie de plan')].filter(Boolean).join(' · '));node(li,'span',t('Quantité')+' : '+count(r.quantity))

@@ -471,6 +471,17 @@ test('display choices follow the player',async()=>{
  assert.deepEqual((await dispatch('prefs',{blocks:null,rows:10,hubs:[60003760,1035466617946,60003760]},x.token)).prefs,{blocks:null,rows:10,hubs:[60003760,1035466617946]})
  await dispatch('prefs',{blocks:null,rows:50},x.token);assert.deepEqual((await login()).prefs.hubs,[60003760,1035466617946])
  await dispatch('prefs',{blocks:null,rows:10,hubs:null},x.token);assert.equal((await login()).prefs.hubs??null,null)
+ // Blocks of Valorisation: own choices, which a page that does not know them never erases.
+ await dispatch('prefs',{blocks:[6],rows:10,worthShown:[7,7,0],worthSpots:[60003760,1035466617946]},x.token);await dispatch('prefs',{blocks:[8],rows:10},x.token)
+ let kept=(await login()).prefs;assert.deepEqual([kept.blocks,kept.worthShown,kept.worthSpots],[[8],[7,0],[60003760,1035466617946]])
+ await dispatch('prefs',{blocks:null,rows:10,worthShown:null,worthSpots:null},x.token);kept=(await login()).prefs;assert.deepEqual(kept,{blocks:null,rows:10})
+ for(const bad of [{worthShown:[-1]},{worthShown:'6'},{worthSpots:[0]},{worthSpots:Array(101).fill(5)}])await assert.rejects(dispatch('prefs',{blocks:null,rows:10,...bad},x.token),{status:400})
+ // Names of player structures: this profile only, cleaned, and removed on request.
+ const name=places=>dispatch('places',{places},x.token),spot='1035466617946'
+ assert.deepEqual((await name({[spot]:'  Mon \u202e\n <b>coffre</b> '})).places,{[spot]:'Mon <b>coffre</b>'});assert.deepEqual((await login()).places,{[spot]:'Mon <b>coffre</b>'})
+ await name({1035466617947:'B'});assert.deepEqual((await name({[spot]:null})).places,{1035466617947:'B'})
+ for(const bad of [null,[],{},'x',{60003760:'Jita'},{[spot]:''},{[spot]:'   '},{[spot]:'x'.repeat(61)},{[spot]:5},{__proto__x:'a'},Object.fromEntries(Array.from({length:200},(_,i)=>[1035466700000+i,'n']))])await assert.rejects(name(bad),{status:400})
+ assert.deepEqual((await login()).places,{1035466617947:'B'});await assert.rejects(dispatch('places',{places:{[spot]:'A'}},'none'))
  for(const hubs of ['1',[0],[-1],[1.5],['60003760'],Array(101).fill(0).map((_,i)=>i+1)])await assert.rejects(dispatch('prefs',{blocks:null,rows:10,hubs},x.token))
  for(const bad of [{blocks:null,rows:20},{blocks:['6'],rows:10},{blocks:'6',rows:10},{blocks:[-2],rows:10},{blocks:Array(101).fill(6),rows:10},{rows:10}])await assert.rejects(dispatch('prefs',bad,x.token))
 })

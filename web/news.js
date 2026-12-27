@@ -2,6 +2,11 @@
 // Add an entry at each release, with the same number as "release" in lib/config.js, and its texts in every language.
 // "list" holds what EMA can do, "look" what only changes the interface and its ease of use.
 const releases=[
+ {id:28,at:'2026-12-27T17:00:00Z',list:[
+  'Sur la Carte, vous pouvez donner le nom de votre choix à une structure de joueur. Ce nom vous est personnel et s’affiche sur tous les écrans.',
+  'Dans la Valorisation, choisissez les blocs de catégories et de lieux à afficher. Ce choix est propre à cet écran et ne filtre rien.',
+  'Les filtres Catégorie, Type d’objet, Méta-groupe et Hub de la Valorisation sont de nouveau lisibles.'],look:[
+  'L’Analyse du stock place les personnages à gauche, les catégories et les lieux à droite. La durée d’écoulement et les objets sans vente n’y figurent plus.']},
  {id:27,at:'2026-12-27T15:35:00Z',list:[
   'Dans l’Analyse du stock, cliquez sur les noms du tableau pour choisir un ou plusieurs personnages. Les chiffres et le détail suivent ce choix.',
   'Un clic sur le nombre de lieux d’un personnage ouvre la Carte sur tous ses lieux. Un clic sur un lieu zoome sur sa station.',

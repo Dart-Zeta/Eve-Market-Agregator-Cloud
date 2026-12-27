@@ -3,7 +3,7 @@ const worth=(()=>{
  const spans=[[7,'7 jours'],[30,'30 jours'],[90,'90 jours'],[0,'Tout']],day=86400000
  // mode: 0 the Jita price, 1 the local market, 2 the Amarr price. The filters are in picked, as those of Mes stocks. kept: items they keep, null for all.
  // data: everything held by the chosen characters. part: the days of what the filters keep.
- let span=30,mode=0,kept=null,data=null,key='',part={key:'',days:[]},failed=false,reading=false,tried=false,wide=false,drawn=0,opened=0
+ let span=30,mode=0,kept=null,data=null,key='',part={key:'',days:[]},failed=false,reading=false,tried=false,drawn=0,opened=0
  const view={order:['value',-1]},started=()=>part.days.filter(d=>d.value[mode]!=null)
  const signed=v=>(v>=.5?'+':'')+finance.kit.minus(v),short=v=>analysis.tools.short(v)
  const cls=v=>v>=.5?'gain':v<=-.5?'loss':'',percent=v=>(v>0?'+':'')+finance.kit.percent(v)
@@ -115,8 +115,8 @@ const worth=(()=>{
   const used=['worthCategory','worthGroup','worthMeta','worthPlace'].filter(id=>picked[id]).length+(typed.length?1:0)
   kept=picked.worthCategory||picked.worthGroup||picked.worthMeta||typed.length?new Set(right.map(x=>x.type)):null
   $('worthFilters').hidden=$('worthFold').hidden=false;$('worthFold').textContent=t('Filtres')+(used?' : '+count(used):'')
-  drawCategories('worthBlocks',{all:every,found:near.filter(x=>x.quantity),now:picked.worthCategory,open:wide,turn:()=>{wide=!wide;renderBook()},pick:id=>{picked.worthCategory=pickBlock(id,picked.worthCategory,cats);firstPages();renderBook()}})
-  drawHubs('worthHubs','worthPlace',held_,right.filter(x=>x.quantity))
+  drawCategories('worthBlocks','worthShown',{all:every,found:near.filter(x=>x.quantity),now:picked.worthCategory,pick:id=>{picked.worthCategory=pickBlock(id,picked.worthCategory,cats);firstPages();renderBook()}})
+  drawHubs('worthHubs','worthPlace','worthSpots',every,right.filter(x=>x.quantity))
   if(part.key!==choice())loadPart(people)
   $('worthBody').hidden=false
   const days=started(),sum=(a,of)=>a.reduce((v,x)=>v+of(x),0),held=list.filter(x=>x.quantity),value=sum(held,x=>x.value),price=sum(list,x=>x.price),joined=sum(days,d=>d.joined[mode])
@@ -209,5 +209,5 @@ const worth=(()=>{
   // New data in the page: read again at the next display.
   stale(){key='';tried=false},
   state:()=>data&&{...data,shown:part.days,ready:part.key===choice()},
-  clear(){span=30;wide=false;mode=0;kept=null;data=null;key=asked='';part={key:'',days:[]};view.order=['value',-1];tried=reading=false;opened++;if($('curveBox').open)$('curveBox').close();for(const id of ['worthCards','worthNote','worthEnd','worthChart','effectChart','worthItems','worthItemsMore','worthBlocks','worthBlocksMore','worthHubs','gapTotal','curveTitle','curveFacts','curveKey','curveChart'])$(id).replaceChildren()}}
+  clear(){span=30;mode=0;kept=null;data=null;key=asked='';part={key:'',days:[]};view.order=['value',-1];tried=reading=false;opened++;if($('curveBox').open)$('curveBox').close();for(const id of ['worthCards','worthNote','worthEnd','worthChart','effectChart','worthItems','worthItemsMore','worthBlocks','worthBlocksMore','worthHubs','gapTotal','curveTitle','curveFacts','curveKey','curveChart'])$(id).replaceChildren()}}
 })()
