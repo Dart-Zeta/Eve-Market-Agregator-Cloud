@@ -48,11 +48,13 @@ function readAddress(){
 }
 for(const [id,x] of Object.entries(firstChoice(true)))$(id).value=x
 readAddress()
-// Display choices, saved in the profile: time zone, rows per page, blocks of the Stock screen (EVE categories, -1 for the total) and main hubs of the profit centres.
-const firstBlocks=[-1,6,7,8,18,25]
+// Display choices, saved in the profile: time zone, rows per page, blocks of the Stock screen (EVE categories) and main hubs of the profit centres.
+const firstBlocks=[6,7,8,18,25]
+// Older choices hold -1, the total, which always shows now. Without any category but the unknown one (0), the usual blocks come back.
+const realBlocks=list=>{const own=(list||[]).filter(x=>x!==-1);return own.some(x=>x)?own:null}
 const firstHubs=[60003760,60008494,60011866,60004588,60005686],display=['blocks','hubs']
 let prefs={rows:10,blocks:null,hubs:null,zone:null,forecast:'own'},saving=0
-function readPrefs(p){prefs={rows:p?.rows||10,blocks:p?.blocks||null,hubs:p?.hubs||null,zone:p?.zone||null,forecast:p?.forecast||(p?.market?'market':'own')};setZone(prefs.zone);picked.blocks=new Set(prefs.blocks||firstBlocks);picked.hubs=new Set(prefs.hubs||firstHubs)}
+function readPrefs(p){prefs={rows:p?.rows||10,blocks:realBlocks(p?.blocks),hubs:p?.hubs||null,zone:p?.zone||null,forecast:p?.forecast||(p?.market?'market':'own')};setZone(prefs.zone);picked.blocks=new Set(prefs.blocks||firstBlocks);picked.hubs=new Set(prefs.hubs||firstHubs)}
 function savePrefs(change){
  Object.assign(prefs,change);clearTimeout(saving)
  saving=setTimeout(async()=>{saving=0;try{await api('prefs',prefs)}catch(e){$('status').className='error';$('status').textContent=t(e.message)}},300)
@@ -93,7 +95,7 @@ function switchScreen(){
  const manage=screen==='accounts'
  document.body.classList.toggle('manage',manage)
  document.body.classList.toggle('connected',!!profile||loading||failed)
- $('book').hidden=!book||!onBook.includes(screen);$('summary').hidden=!isBrief(screen);$('ordersPart').hidden=!['open','all'].includes(screen);$('ranking').hidden=screen!=='ranking';$('side').parentNode.hidden=screen==='ranking';$('analysis').hidden=$('metaField').hidden=screen!=='analysis';$('totals').hidden=screen==='ranking';$('counters').hidden=['analysis','ranking'].includes(screen);$('itemTypeField').hidden=$('findField').hidden=screen==='analysis';$('blocksField').hidden=!book||!['stock','valuation'].includes(screen);$('assets').hidden=!book||screen!=='stock';$('mapView').hidden=!book||screen!=='map';$('valuation').hidden=!book||screen!=='valuation';$('review').hidden=!book||screen!=='review'
+ $('book').hidden=!book||!onBook.includes(screen);$('summary').hidden=!isBrief(screen);$('ordersPart').hidden=!['open','all'].includes(screen);$('ranking').hidden=screen!=='ranking';$('side').parentNode.hidden=screen==='ranking';$('analysis').hidden=$('metaField').hidden=screen!=='analysis';$('totals').hidden=screen==='ranking';$('counters').hidden=['analysis','ranking'].includes(screen);$('itemTypeField').hidden=$('findField').hidden=screen==='analysis';$('blocksField').hidden=!book||screen!=='stock';$('assets').hidden=!book||screen!=='stock';$('mapView').hidden=!book||screen!=='map';$('valuation').hidden=!book||screen!=='valuation';$('review').hidden=!book||screen!=='review'
  $('finance').hidden=!book||!onFinance.includes(screen);$('financeZone').hidden=zone===eveTime;for(const id of ['balanceMonth','cashStep','centreBy','horizon'])if($('finance').hidden)$(id).hidden=true
  for(const el of document.querySelectorAll('.mapField'))el.hidden=$('mapView').hidden
  $('management').hidden=!manage;$('aboutScreen').hidden=screen!=='about';$('newsScreen').hidden=screen!=='news';$('feedbackScreen').hidden=screen!=='feedback';for(const id of ['accounts','charactersField'])$(id).hidden=['about','news','feedback'].includes(screen)
@@ -280,10 +282,10 @@ function warningsOf(people){
  if(read.some(p=>p.status&&p.status!=='partial'))out.push(t('Données à vérifier dans Comptes EVE'))
  return out
 }
-function chosenPeople(){
+function chosenPeople(every=false){
  const people=new Map()
  for(const a of profile.accounts)for(const c of a.characters)
-  if((!$('accounts').value||a.id==$('accounts').value)&&(!picked.characters||picked.characters.has(c.id)))
+  if((!$('accounts').value||a.id==$('accounts').value)&&(every||!picked.characters||picked.characters.has(c.id)))
    people.set(c.id,{...c,account:a.label})
  return people
 }
@@ -358,9 +360,11 @@ function choices(id,all,visible){
  const on=lists[id].filter(i=>i.on),[every,some,none]=words[id]
  $(id).textContent=on.length===lists[id].length?t(every):!on.length?t(none):on.length===1&&!display.includes(id)?on[0].name:t(some)+' : '+count(on.length)
 }
+function usualBlocks(){picked.blocks=new Set(firstBlocks);savePrefs({blocks:null});if(book)renderBook()}
 function closePanel(id,focus){
  if($(id+'Panel').hidden)return
  $(id+'Panel').hidden=true;$(id).setAttribute('aria-expanded','false');if(focus)$(id).focus()
+ if(id==='blocks'&&!realBlocks([...picked.blocks]))usualBlocks()
 }
 function pick(id,ids,on){
  const now=new Set(picked[sameAs(id)]||everything[id])
@@ -389,6 +393,7 @@ function openPanel(id){
  node(top,'button',t('Tout sélectionner'),()=>pick(id,shown().map(i=>i.id),true))
  node(top,'button',t('Tout désélectionner'),()=>pick(id,shown().map(i=>i.id),false))
  if(id==='hubs')node(top,'button',t('Revenir aux 5 hubs'),()=>{picked.hubs=new Set(firstHubs);savePrefs({hubs:null});closePanel(id,true);renderBook()})
+ if(id==='blocks')node(top,'button',t('Revenir aux blocs habituels'),()=>{usualBlocks();closePanel(id,true)})
  const find=node(panel,'input','');find.type='search';find.autocomplete='off';find.placeholder=t('Rechercher');find.setAttribute('aria-label',t('Rechercher'))
  const box=node(panel,'div','');box.className='ticks'
  const only=x=>{picked[id]=x==null?null:new Set([x]);closePanel(id,true);renderBook()}
@@ -488,7 +493,7 @@ function tapLine(box,name,open,copy,cls='phoneLine'){
 function renderBook(){
  if(isBrief(screen)&&profile&&book&&!ownPeriod)$('period').value=soldToday(chosenPeople())?'day':''
  renderResets()
- const none=!!profile&&!!book&&!!picked.characters&&!chosenPeople().size&&!['accounts','about','news','feedback','more'].includes(screen);document.body.classList.toggle('nobody',none);$('nobody').hidden=!none
+ const none=!!profile&&!!book&&!!picked.characters&&!chosenPeople().size&&!['review','accounts','about','news','feedback','more'].includes(screen);document.body.classList.toggle('nobody',none);$('nobody').hidden=!none
  if(phone.shortScreen()&&none){phone.people();return}
  if(none&&screen!=='accounts')return
  if(!profile||['accounts','about','news','feedback'].includes(screen)||!book)return
@@ -732,10 +737,11 @@ function assetNotes(people,basis,date,warning){
  renderReading($(date),'Date de l’inventaire',people,c=>c.stocked)
  const warnings=warningsOf(people);$(warning).hidden=!warnings.length;$(warning).textContent=warnings.join(' · ')
 }
-// From the analysis of the stock: the map of one character, with the place clicked. The former choice of characters comes back on return.
+// From the analysis of the stock. who: one character, null for the chosen ones. place: the station to look at, null for the view of all their places.
+// The former choice of characters comes back on return.
 let visit=null
 function visitMap(who,place){
- visit={characters:picked.characters,account:$('accounts').value,top:scrollY};picked.characters=new Set([who]);picked.mapCategory=picked.mapItem=null
+ visit={characters:picked.characters,account:$('accounts').value,top:scrollY};if(who!=null)picked.characters=new Set([who]);picked.mapCategory=picked.mapItem=null
  stockMap.aim(place);location.hash='map'
 }
 // The map is in view on arrival, with the top of the details on a phone. The way back returns to the line that was clicked.
@@ -796,22 +802,36 @@ function drawHubs(boxId,key,held,found){
  })
  $(boxId).hidden=false
 }
-// Blocks of Mes stocks and Valorisation, with the same choice of blocks. ids: categories held. found: lines of every category, rows: those of the chosen ones.
+// Name of an EVE category. 0: an item CCP does not describe.
+const categoryName=x=>x?catalogue.cats[x]||Object.values(book.types).find(i=>i[1]===x)?.[2]||'#'+x:t('Sans catégorie')
+// Blocks of Mes stocks: the total, always there, and the categories the player chose to show. ids: categories held. found: lines of every category, rows: those of the chosen ones.
 // now: chosen categories, null for all. ready: the prices are known. all: name of the total. pick: called with a category, or -1 for the total.
 function drawBlocks(boxId,{ids,found,rows,now,ready,all,pick}){
- // Blocks to show: the usual ones, every category held and those already chosen.
- const cats=new Map(ids.map(x=>[x,x?catalogue.cats[x]||Object.values(book.types).find(i=>i[1]===x)?.[2]||'#'+x:t('Sans catégorie')]))
- for(const x of [...firstBlocks,...picked.blocks])if(x!==-1&&!cats.has(x))cats.set(x,x?catalogue.cats[x]||'#'+x:t('Sans catégorie'))
- const parts=[{id:-1,name:t(all)},...[...cats].map(([id,name])=>({id,name})).sort((a,b)=>textSort(a.name,b.name))]
+ const parts=[...new Set([...ids,...firstBlocks,...picked.blocks])].map(id=>({id,name:categoryName(id)})).sort((a,b)=>textSort(a.name,b.name))
  choices('blocks',parts,parts)
- const box=$(boxId);box.hidden=!parts.some(p=>picked.blocks.has(p.id))
- const block=(id,name,list)=>stockBlock(box,{cls:id===-1?'all':'c'+id,name,list,id,now:!!now&&id!==-1,on:id===-1?!now:!now||now.has(id),off:id!==-1&&!ids.includes(id),title:id===-1?'Afficher toutes les catégories':addMore,ready,pick,quantity:id!==-1})
- // The total counts every category, shown or not.
- redraw(box,()=>{for(const p of parts)if(picked.blocks.has(p.id)){
-  if(p.id!==-1){block(p.id,p.name,found.filter(r=>r.cat===p.id));continue}
-  const unpriced=ready?rows.filter(r=>r.value==null).length:0,b=block(-1,p.name,rows)
+ const box=$(boxId);box.hidden=false
+ redraw(box,()=>{
+  // The total counts every category, shown or not.
+  const unpriced=ready?rows.filter(r=>r.value==null).length:0,b=stockBlock(box,{cls:'all',name:t(all),list:rows,id:-1,now:false,on:!now,title:'Afficher toutes les catégories',ready,pick})
   if(unpriced)b.title+='\n'+t('Lignes sans prix')+' : '+count(unpriced)
- }})
+  for(const p of parts)if(picked.blocks.has(p.id))categoryBlock(box,p.id,found,now,!ids.includes(p.id),ready,pick)
+ })
+}
+const categoryBlock=(box,id,found,now,off,ready,pick)=>stockBlock(box,{cls:'c'+id,name:categoryName(id),list:found.filter(r=>r.cat===id),id,now:!!now,on:!now||now.has(id),off,title:addMore,ready,pick,quantity:true})
+// Blocks of Valorisation: every category held, the largest first. The order comes from the whole stock (all), so that no block moves when a filter changes.
+// The unknown category has a block only when it is chosen. Two rows at most, unless the player asks for the others (open): on a phone they slide sideways.
+function drawCategories(boxId,{all,found,now,pick,open,turn}){
+ const box=$(boxId),more=$(boxId+'More'),sums=new Map();for(const x of all)if(x.quantity)sums.set(x.cat,(sums.get(x.cat)||0)+(x.value||0))
+ for(const x of now||[])if(!sums.has(x))sums.set(x,0)
+ const ids=[...sums].filter(([x])=>x||now?.has(0)).sort((a,b)=>b[1]-a[1]||a[0]-b[0]).map(x=>x[0]);box.hidden=!ids.length
+ redraw(box,()=>{for(const id of ids)categoryBlock(box,id,found,now,false,true,pick)})
+ const style=getComputedStyle(box),room=style.display==='grid'?2*style.gridTemplateColumns.split(' ').length:Infinity,late=[...box.children].slice(room).filter(e=>!now?.has(+e.dataset.cat))
+ if(!open)for(const e of late)e.hidden=true
+ const last=more.contains(document.activeElement)?document.activeElement.dataset.go:null;more.replaceChildren();more.hidden=!now&&!late.length
+ const button=(go,name,act)=>{const b=node(more,'button',name,act);b.type='button';b.className='secondary';b.dataset.go=go}
+ if(now)button('all',t('Toutes les catégories'),()=>pick(-1))
+ if(late.length)button('late',open?t('Réduire'):t('Afficher les autres catégories')+' ('+count(late.length)+')',turn)
+ if(last)more.querySelector('[data-go="'+last+'"]')?.focus()
 }
 // Stock: CCP's inventory.
 function renderAssets(){

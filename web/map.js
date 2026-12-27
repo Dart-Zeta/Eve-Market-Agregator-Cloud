@@ -7,7 +7,7 @@ const stockMap=(()=>{
  // one: name of the only item shown. Its quantity then counts more than its value. framed: the item the view was fitted to.
  let places=[],lost=[],open=null,shown=[],one=null,filtered=false,framed=null
  // aimed: place to open when the map is ready. fitted: the view shows every place of the character, not the whole map.
- let aimed=null,fitted=false
+ let aimed=null,fitted=false,station=null
  let width=0,height=0,scale=1,x=0,y=0,fit=1,asked=0,flight=0
  // Security colours, from null to high.
  const stops=[[-1,[176,48,72]],[0,[214,88,56]],[.4,[226,180,76]],[.6,[88,199,143]],[1,[74,163,232]]]
@@ -88,15 +88,19 @@ const stockMap=(()=>{
   const all=[...found.values()].sort((a,b)=>weight(b)-weight(a)||textSort(a.name,b.name))
   places=all.filter(p=>p.system);lost=all.filter(p=>!p.system)
   if(!found.has(open))open=null
+  station=aimed?aimed.place:station
   if(aimed)open=[...found.values()].find(p=>p.rows.some(r=>r.location===aimed.place))?.key||null
-  side();size();if(one!==framed||aimed){framed=one;aimed=null;surround()}else ask()
+  const spot=aimed&&places.find(p=>p.key===open)
+  side();size();if(one!==framed||aimed){framed=one;aimed=null;if(spot)approach(spot);else surround()}else ask()
  }
  const weight=p=>one?p.quantity:p.value,said=p=>one?t('Quantité')+' : '+count(p.quantity):money(p.value)+' ISK'
- // The places found fill the view.
+ // One system, close.
+ const approach=p=>fly(p.system.x,p.system.y,fit*7)
+ // The places found fill the view, with room for their names. Places close together may be seen from closer than one alone.
  function surround(){
   if(!one&&!fitted||!places.length){home();return}
   const xs=places.map(p=>p.system.x),ys=places.map(p=>p.system.y),a=Math.min(...xs),b=Math.max(...xs),c=Math.min(...ys),d=Math.max(...ys)
-  fly((a+b)/2,(c+d)/2,Math.max(fit,Math.min(fit*7,(width-160)/(b-a||1),(height-120)/(d-c||1))))
+  fly((a+b)/2,(c+d)/2,Math.max(fit,Math.min(fit*(places.length>1?20:7),(width-(width<560?90:160))/(b-a||1),(height-(width<560?80:100))/(d-c||1))))
  }
  const money=v=>prices?amount(v):'—'
  function side(){
@@ -117,8 +121,8 @@ const stockMap=(()=>{
    if(one)node(box,'p',t('Quantité')+' : '+count(p.quantity)).className='much'
    node(box,'strong',money(p.value)+' ISK')
    const spots=Map.groupBy?Map.groupBy(p.rows,r=>r.place):p.rows.reduce((m,r)=>m.set(r.place,[...(m.get(r.place)||[]),r]),new Map())
-   // One list for the whole system, under the name of each station.
-   const lines=[...spots].flatMap(([place,rows])=>rows.sort((a,b)=>(b.value??-1)-(a.value??-1)||textSort(a.item,b.item)).map(r=>[place,r])),turn=document.createElement('div');let place=null,list
+   // One list for the whole system, under the name of each station. The station asked for comes first.
+   const lines=[...spots].sort((a,b)=>b[1].some(r=>r.location===station)-a[1].some(r=>r.location===station)).flatMap(([place,rows])=>rows.sort((a,b)=>(b.value??-1)-(a.value??-1)||textSort(a.item,b.item)).map(r=>[place,r])),turn=document.createElement('div');let place=null,list
     for(const [at,r] of pages.show(turn,'mapItems',lines,side)){
      if(at!==place){place=at;if(p.system)node(box,'p',place);list=node(box,'ul','');list.className='mapItems'}
      const li=node(list,'li',''),name=node(li,'b',r.item);name.append(copyButton(r.item))
@@ -152,7 +156,7 @@ const stockMap=(()=>{
  function choose(key){
   open=key;pages.first('mapItems');side()
   const p=places.find(p=>p.key===key)
-  if(p)fly(p.system.x,p.system.y,fit*7);else ask()
+  if(p)approach(p);else ask()
  }
  function size(){
   const w=frame.clientWidth,h=frame.clientHeight;if(!w||!h||!map||w===width&&h===height)return
@@ -255,6 +259,6 @@ const stockMap=(()=>{
  new ResizeObserver(size).observe(frame)
  return {jumps:(from,to)=>route(from,byId.get(to)),show,
   // Opened from another screen, on a place or on none. Nothing given: back to the usual map.
-  aim(place){if(fitted&&place===undefined&&map)home();fitted=place!==undefined;aimed=fitted?{place}:null;if(!fitted)open=null;framed=fitted?framed:null},
-  clear(){aimed=null;fitted=false;places=lost=shown=[];open=one=framed=null;el('mapSide').replaceChildren();canvas.title='';ask()},state:()=>({places:places.map(p=>p.key),lost:lost.map(p=>p.key),open,one,near:scale/fit,spots:shown.map(q=>[q.p.key,q.a,q.b])})}
+  aim(place){if(fitted&&place===undefined&&map)home();fitted=place!==undefined;aimed=fitted?{place}:null;if(!fitted)open=station=null;framed=fitted?framed:null},
+  clear(){aimed=station=null;fitted=false;places=lost=shown=[];open=one=framed=null;el('mapSide').replaceChildren();canvas.title='';ask()},state:()=>({places:places.map(p=>p.key),lost:lost.map(p=>p.key),open,one,near:scale/fit,spots:shown.map(q=>[q.p.key,q.a,q.b])})}
 })()

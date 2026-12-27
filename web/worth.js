@@ -3,7 +3,7 @@ const worth=(()=>{
  const spans=[[7,'7 jours'],[30,'30 jours'],[90,'90 jours'],[0,'Tout']],day=86400000
  // mode: 0 the Jita price, 1 the local market, 2 the Amarr price. The filters are in picked, as those of Mes stocks. kept: items they keep, null for all.
  // data: everything held by the chosen characters. part: the days of what the filters keep.
- let span=30,mode=0,kept=null,data=null,key='',part={key:'',days:[]},failed=false,reading=false,tried=false,drawn=0,opened=0
+ let span=30,mode=0,kept=null,data=null,key='',part={key:'',days:[]},failed=false,reading=false,tried=false,wide=false,drawn=0,opened=0
  const view={order:['value',-1]},started=()=>part.days.filter(d=>d.value[mode]!=null)
  const signed=v=>(v>=.5?'+':'')+finance.kit.minus(v),short=v=>analysis.tools.short(v)
  const cls=v=>v>=.5?'gain':v<=-.5?'loss':'',percent=v=>(v>0?'+':'')+finance.kit.percent(v)
@@ -70,13 +70,13 @@ const worth=(()=>{
  function table(id,view,columns,list,how){
   const wrap=$(id),more=$(id+'More'),names=['name','where'],{order}=view;wrap.replaceChildren()
   sorted(list,order)
-  const turn=(k,way)=>{view.order=[k,way];pages.first(id);how.again()},shown=pages.show(more,id,list,how.again)
+  const turn=(k,way)=>{view.order=[k,way];pages.first(id);how.again()},shown=how.whole?list:pages.show(more,id,list,how.again)
   if(phone.on()){
    const row=node(wrap,'label',t('Trier par')),pick=node(row,'select','');row.className='worthSort';for(const [k,name] of columns)pick.add(new Option(t(name),k));pick.value=order[0];pick.onchange=()=>turn(pick.value,names.includes(pick.value)?1:-1)
    for(const x of shown){
     const [detail,value,under,colour,part]=how.small(x),el=tapLine(wrap,x.name,how.open&&(()=>how.open(x)),how.copy),[a,c]=el.querySelectorAll(':scope>span');if(how.on?.(x))el.classList.add('chosen')
     node(a,'small',detail);if(part!=null){const bar=node(a,'i','');bar.className='portion';node(bar,'i','').style.width=100*part+'%'}
-    node(c,'b',value);node(c,'small',under).className=colour||''
+    node(c,'b',value);node(c,'small',under).className=colour||'';how.aside?.(node(c,'small',''),x)
    }
   }else{
    const table=node(wrap,'table',''),head=node(node(table,'thead',''),'tr',''),body=node(table,'tbody','');table.className='ledger'
@@ -103,7 +103,7 @@ const worth=(()=>{
   if(!people)return
   pair('worthSpans',spans,span,x=>{span=x});pair('worthModes',[[0,'Prix de Jita'],[2,'Prix d’Amarr'],[1,'Marché local']],mode,x=>{mode=x})
   const now=span+'|'+[...people.keys()].join();if(now!==key){key=now;const wait=data?400:0;data=null;part={key:'',days:[]};load(people,wait)}
-  const {cards,say,minus}=finance.kit,box=$('worthNote'),end=$('worthEnd');box.replaceChildren();end.replaceChildren();$('worthBody').hidden=$('worthFilters').hidden=$('worthFold').hidden=$('worthBlocks').hidden=$('worthHubs').hidden=true;$('worthCards').replaceChildren()
+  const {cards,say,minus}=finance.kit,box=$('worthNote'),end=$('worthEnd');box.replaceChildren();end.replaceChildren();$('worthBody').hidden=$('worthFilters').hidden=$('worthFold').hidden=$('worthBlocks').hidden=$('worthBlocksMore').hidden=$('worthHubs').hidden=true;$('worthCards').replaceChildren()
   if(!data){say(box,[t(failed?'Connexion impossible':'En cours…')]);return}
   if(!data.days.length){say(box,[t('La valorisation commence au prochain import : EMA enregistre alors les quantités et les prix du jour.')]);return}
   if(data.days.at(-1).value[mode]==null){say(box,[t('Les prix d’Amarr commencent au prochain import. EMA ne les lisait pas avant et ne peut pas les retrouver.')]);return}
@@ -115,7 +115,7 @@ const worth=(()=>{
   const used=['worthCategory','worthGroup','worthMeta','worthPlace'].filter(id=>picked[id]).length+(typed.length?1:0)
   kept=picked.worthCategory||picked.worthGroup||picked.worthMeta||typed.length?new Set(right.map(x=>x.type)):null
   $('worthFilters').hidden=$('worthFold').hidden=false;$('worthFold').textContent=t('Filtres')+(used?' : '+count(used):'')
-  drawBlocks('worthBlocks',{ids:cats,found:near.filter(x=>x.quantity),rows:list.filter(x=>x.quantity),now:picked.worthCategory,ready:true,all:'Valeur du stock',pick:id=>{picked.worthCategory=pickBlock(id,picked.worthCategory,cats);firstPages();renderBook()}})
+  drawCategories('worthBlocks',{all:every,found:near.filter(x=>x.quantity),now:picked.worthCategory,open:wide,turn:()=>{wide=!wide;renderBook()},pick:id=>{picked.worthCategory=pickBlock(id,picked.worthCategory,cats);firstPages();renderBook()}})
   drawHubs('worthHubs','worthPlace',held_,right.filter(x=>x.quantity))
   if(part.key!==choice())loadPart(people)
   $('worthBody').hidden=false
@@ -209,5 +209,5 @@ const worth=(()=>{
   // New data in the page: read again at the next display.
   stale(){key='';tried=false},
   state:()=>data&&{...data,shown:part.days,ready:part.key===choice()},
-  clear(){span=30;mode=0;kept=null;data=null;key=asked='';part={key:'',days:[]};view.order=['value',-1];tried=reading=false;opened++;if($('curveBox').open)$('curveBox').close();for(const id of ['worthCards','worthNote','worthEnd','worthChart','effectChart','worthItems','worthItemsMore','worthBlocks','worthHubs','gapTotal','curveTitle','curveFacts','curveKey','curveChart'])$(id).replaceChildren()}}
+  clear(){span=30;wide=false;mode=0;kept=null;data=null;key=asked='';part={key:'',days:[]};view.order=['value',-1];tried=reading=false;opened++;if($('curveBox').open)$('curveBox').close();for(const id of ['worthCards','worthNote','worthEnd','worthChart','effectChart','worthItems','worthItemsMore','worthBlocks','worthBlocksMore','worthHubs','gapTotal','curveTitle','curveFacts','curveKey','curveChart'])$(id).replaceChildren()}}
 })()

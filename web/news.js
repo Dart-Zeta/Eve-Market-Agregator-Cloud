@@ -2,6 +2,11 @@
 // Add an entry at each release, with the same number as "release" in lib/config.js, and its texts in every language.
 // "list" holds what EMA can do, "look" what only changes the interface and its ease of use.
 const releases=[
+ {id:27,at:'2026-12-27T15:35:00Z',list:[
+  'Dans l’Analyse du stock, cliquez sur les noms du tableau pour choisir un ou plusieurs personnages. Les chiffres et le détail suivent ce choix.',
+  'Un clic sur le nombre de lieux d’un personnage ouvre la Carte sur tous ses lieux. Un clic sur un lieu zoome sur sa station.',
+  'La Valorisation montre toutes vos catégories, de la plus grande valeur à la plus petite. Le choix des blocs, devenu inutile, y a disparu.'],look:[
+  'Dans « Mes stocks », la liste des blocs affichés ne contient plus que des catégories. Le total reste toujours visible.']},
  {id:26,at:'2026-12-27T15:00:00Z',list:[
   'Vous pouvez choisir plusieurs personnages à la fois, sur tous les écrans.',
   'La Valorisation a un bandeau de blocs pour les hubs principaux, et les mêmes filtres que « Mes stocks ».',

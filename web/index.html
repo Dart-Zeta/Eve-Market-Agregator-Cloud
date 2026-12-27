@@ -136,10 +136,10 @@
 
 <div id="review" hidden>
  <div id="reviewNote" class="say" role="status"></div><div id="reviewCards" class="cards"></div>
- <div id="reviewBody" hidden><div class="part"><div class="row title"><h3 data-i="Comparer les personnages"></h3><p data-i="Cliquez sur un personnage pour voir son détail."></p></div><div id="reviewWho" class="gridWrap" tabindex="0"></div><div id="reviewWhoMore" hidden></div></div>
-  <div id="reviewPick"></div>
+ <div id="reviewBody" hidden><div class="part"><div class="row title"><h3 data-i="Comparer les personnages"></h3><p data-i="Cliquez sur un nom pour ne garder que lui, puis sur d’autres pour les ajouter ou les retirer."></p><div class="whole"><button type="button" class="secondary" id="reviewAll" data-i="Tous"></button><button type="button" class="secondary" id="reviewNone" data-i="Aucun"></button></div></div><div id="reviewWho" class="gridWrap" tabindex="0"></div></div>
+  <p id="reviewEmpty" class="none" role="status" data-i="Aucun personnage sélectionné" hidden></p><div id="reviewDetail">
   <div class="two"><div class="part"><div class="row title"><h3 data-i="Par catégorie"></h3></div><div id="reviewCats"></div></div><div class="part"><div class="row title"><h3 data-i="Par lieu"></h3></div><div id="reviewPlaces"></div></div></div>
-  <div class="part"><div class="row title"><h3 id="reviewOne"></h3></div><div id="reviewItems" class="gridWrap" tabindex="0"></div><div id="reviewItemsMore" hidden></div></div>
+  <div class="part"><div class="row title"><h3 id="reviewOne"></h3></div><div id="reviewItems" class="gridWrap" tabindex="0"></div><div id="reviewItemsMore" hidden></div></div></div>
   <div id="reviewEnd" class="say"></div></div>
 </div>
 
@@ -150,7 +150,7 @@
   <button type="button" class="secondary" id="worthFold" aria-expanded="false" aria-controls="worthFilters"></button>
   <div id="worthFilters" hidden><div class="field"><span data-i="Catégorie" id="worthCategoryName"></span><button type="button" class="choice" id="worthCategory" aria-expanded="false" aria-labelledby="worthCategoryName worthCategory"></button><div class="panel" id="worthCategoryPanel" role="group" aria-labelledby="worthCategoryName" hidden></div></div><div class="field"><span data-i="Type d’objet" id="worthGroupName"></span><button type="button" class="choice" id="worthGroup" aria-expanded="false" aria-labelledby="worthGroupName worthGroup"></button><div class="panel" id="worthGroupPanel" role="group" aria-labelledby="worthGroupName" hidden></div></div><div class="field"><span data-i="Méta-groupe" id="worthMetaName"></span><button type="button" class="choice" id="worthMeta" aria-expanded="false" aria-labelledby="worthMetaName worthMeta"></button><div class="panel" id="worthMetaPanel" role="group" aria-labelledby="worthMetaName" hidden></div></div><label><span data-i="Nom de l’objet"></span><input id="worthFind" type="search" autocomplete="off" spellcheck="false"></label><div class="field"><span data-i="Hub" id="worthPlaceName"></span><button type="button" class="choice" id="worthPlace" aria-expanded="false" aria-labelledby="worthPlaceName worthPlace"></button><div class="panel" id="worthPlacePanel" role="group" aria-labelledby="worthPlaceName" hidden></div></div>
   <button class="secondary" id="worthReset" data-i="Réinitialiser les filtres"></button></div></div>
- <div id="worthBlocks" class="stockBlocks" hidden></div><div id="worthHubs" class="stockBlocks" hidden></div>
+ <div id="worthBlocks" class="stockBlocks" hidden></div><div id="worthBlocksMore" class="folds" hidden></div><div id="worthHubs" class="stockBlocks" hidden></div>
  <div id="worthNote" class="say" role="status"></div><div id="worthCards" class="cards"></div>
  <div id="worthBody" hidden><div class="part"><div class="row title"><h3 data-i="Valeur du stock"></h3><span>ISK · EVE Time</span></div><div id="worthChart" class="draw"></div></div>
   <div class="part"><div class="row title"><h3><span data-i="Effet des prix"></span><span data-info="effect"></span></h3><p data-i="Cumul depuis le début de la période"></p></div><div id="effectChart" class="draw"></div></div>
