@@ -66,15 +66,16 @@ const worth=(()=>{
   svg.onpointerleave=hide
  }
  // A table on a computer, short lines on a phone. Shared with the analysis of the stock.
- // columns: [[key, title, x => text or [text, class, title, more to do in the cell], information point]]. how: {again, open, copy, on, hint, total, small}.
+ // columns: [[key, title, x => text or [text, class, title, more to do in the cell], information point]]. how: {again, open, copy, on, hint, total, small, tone, dot}. tone and dot: x => class that gives the colour of the line, of the dot before the name.
  function table(id,view,columns,list,how){
-  const wrap=$(id),more=$(id+'More'),names=['name','where'],{order}=view;wrap.replaceChildren()
+  const wrap=$(id),more=$(id+'More'),names=['name','where'],{order}=view,spot=(box,x)=>{const i=document.createElement('i');i.className='dot '+how.dot(x);box.prepend(i)};wrap.replaceChildren()
   sorted(list,order)
   const turn=(k,way)=>{view.order=[k,way];pages.first(id);how.again()},shown=how.whole?list:pages.show(more,id,list,how.again)
   if(phone.on()){
    const row=node(wrap,'label',t('Trier par')),pick=node(row,'select','');row.className='worthSort';for(const [k,name] of columns)pick.add(new Option(t(name),k));pick.value=order[0];pick.onchange=()=>turn(pick.value,names.includes(pick.value)?1:-1)
    for(const x of shown){
     const [detail,value,under,colour,part]=how.small(x),el=tapLine(wrap,x.name,how.open&&(()=>how.open(x)),how.copy),[a,c]=el.querySelectorAll(':scope>span');if(how.on?.(x))el.classList.add('chosen')
+    if(how.tone)el.classList.add(how.tone(x));if(how.dot)spot(a.querySelector('b')||a,x)
     node(a,'small',detail);if(part!=null){const bar=node(a,'i','');bar.className='portion';node(bar,'i','').style.width=100*part+'%'}
     node(c,'b',value);node(c,'small',under).className=colour||'';how.aside?.(node(c,'small',''),x)
    }
@@ -85,10 +86,11 @@ const worth=(()=>{
     const b=node(th,'button',t(name)+(on?order[1]===1?' ↑':' ↓':''),()=>{turn(k,on?-order[1]:names.includes(k)?1:-1);$(id).querySelector('[aria-sort] button')?.focus()});b.type='button';b.className='';if(about)th.append(info.point(about))
    }
    for(const x of [...shown,...how.total?[how.total]:[]]){
-    const tr=node(body,'tr','');if(x===how.total)tr.className='sum';else if(how.on?.(x))tr.className='chosen'
+    const tr=node(body,'tr','');if(x===how.total)tr.className='sum';else tr.className=[how.on?.(x)&&'chosen',how.tone?.(x)].filter(Boolean).join(' ')
     columns.forEach(([k,,write],i)=>{
      if(!i){
       const th=node(tr,'th','');th.scope='row';if(!how.open||x===how.total)node(th,'b',x.name);else{const b=node(th,'button',x.name,()=>how.open(x));b.type='button';b.className='link';if(how.hint)b.title=how.hint;if(how.on)b.setAttribute('aria-pressed',String(how.on(x)))}
+      if(how.dot&&x!==how.total)spot(th,x)
       if(how.copy)th.append(copyButton(x.name));return
      }
      const [text,colour,title,extra]=[].concat(write(x)),td=node(tr,'td',text);td.className=colour||'';if(title)td.title=title;extra?.(td)

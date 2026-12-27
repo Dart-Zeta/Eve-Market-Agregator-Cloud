@@ -2,6 +2,9 @@
 // Add an entry at each release, with the same number as "release" in lib/config.js, and its texts in every language.
 // "list" holds what EMA can do, "look" what only changes the interface and its ease of use.
 const releases=[
+ {id:29,at:'2026-12-27T17:30:00Z',look:[
+  'L’Analyse du stock prend des couleurs : une par personnage, et pour les catégories et les hubs les mêmes que dans « Mes stocks » et la Valorisation.',
+  'La Valorisation n’est plus en bêta.']},
  {id:28,at:'2026-12-27T17:00:00Z',list:[
   'Sur la Carte, vous pouvez donner le nom de votre choix à une structure de joueur. Ce nom vous est personnel et s’affiche sur tous les écrans.',
   'Dans la Valorisation, choisissez les blocs de catégories et de lieux à afficher. Ce choix est propre à cet écran et ne filtre rien.',

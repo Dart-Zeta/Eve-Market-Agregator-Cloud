@@ -30,6 +30,8 @@ create table if not exists ema_events(day date not null default current_date,cod
 create table if not exists ema_settings(name text primary key,value text not null);
 create table if not exists ema_functions(day date not null,name text not null,phone boolean not null,own boolean not null,n int not null,primary key(day,name,phone,own));
 create table if not exists ema_usage(day date primary key,registered int,active int,accounts int,characters int,signed int not null default 0);
+-- The same daily figures for the players alone, since batch 28. ema_usage counted the administrators too: it is kept, no longer written nor shown.
+create table if not exists ema_visits(day date primary key,registered int,active int,accounts int,characters int,signed int not null default 0,signins int,measured timestamptz);
 do $$ begin
  if not exists(select from information_schema.columns where table_schema=current_schema() and table_name='ema_fees' and column_name='note') then alter table ema_fees add column note text; end if;
  if not exists(select from information_schema.columns where table_schema=current_schema() and table_name='ema_stock' and column_name='copies') then alter table ema_stock add column copies bigint; end if;
@@ -183,10 +185,11 @@ export function pgStore(connectionString){
   }),
   update:(uid,change,fresh)=>tx(async q=>{
    const {k,d}=await locked(q,uid,fresh),before=d.seen,times=d.signins||0,out=change(d)
-   // First sign-in of the day: one more in the daily count, which holds no player reference.
-   if(d.seen!==before&&dayOf(d.seen)!==dayOf(before||0))await q('insert into ema_usage(day,signed) values($1,1) on conflict(day) do update set signed=ema_usage.signed+1',[dayOf(d.seen)])
+   // First sign-in of the day: one more in the daily count, which holds no player reference. Administrators are not counted.
+   const visit=d.seen!==before&&!isAdmin(d)
+   if(visit&&dayOf(d.seen)!==dayOf(before||0))await q('insert into ema_visits(day,signed) values($1,1) on conflict(day) do update set signed=ema_visits.signed+1',[dayOf(d.seen)])
    // Every sign-in of the day. On the day this count starts, the players already seen count once each.
-   if(d.seen!==before&&(d.signins||0)>times)await q('update ema_usage set signins=greatest(coalesce(signins,signed-$2)+1,signed) where day=$1',[dayOf(d.seen),dayOf(d.seen)!==dayOf(before||0)?1:0])
+   if(visit&&(d.signins||0)>times)await q('update ema_visits set signins=greatest(coalesce(signins,signed-$2)+1,signed) where day=$1',[dayOf(d.seen),dayOf(d.seen)!==dayOf(before||0)?1:0])
    if(out!==false)await save(q,k,d)
    // Rows of an unlinked character leave with it.
    for(const table of own)await q('delete from '+table+' where k=$1 and not c=any($2::int[])',[k,chars(d).map(c=>c.id)])
@@ -330,14 +333,15 @@ export function pgStore(connectionString){
    return {...await one('select count(*)::int players from ema_profiles'),...await one('select count(*)::int characters from ema_identities'),...await one('select count(*)::int lines from ema_rows'),
     ...await one('select pg_database_size(current_database())::float8 bytes'),events:(await q('select day::text,code,n from ema_events where day>current_date-14 order by day desc,n desc limit 100')).rows}
   }),
-  // Figures of the day for the administrator. Kept for 400 days.
+  // Figures of the day for the administrator, players only. Kept for 400 days.
   measure:()=>tx(async q=>{
    const now=Date.now(),today=dayOf(now),n={registered:0,active:0,accounts:0,characters:0,signed:0}
    for(let from='';;){
     const {rows}=await q('select k,doc from ema_profiles where k>$1 order by k limit 200',[from])
     for(const x of rows){
+     let d;try{d=open(purpose(x.k),x.doc)}catch{n.registered++;continue}
+     if(isAdmin(d))continue
      n.registered++
-     let d;try{d=open(purpose(x.k),x.doc)}catch{continue}
      n.accounts+=d.accounts.length;n.characters+=chars(d).length
      if(d.seen>now-30*86400000)n.active++
      if(d.seen&&dayOf(d.seen)===today)n.signed++
@@ -346,15 +350,15 @@ export function pgStore(connectionString){
     from=rows.at(-1).k
    }
    // The sign-ins made before the first measure of the day are not lost, and a removed profile does not lower the count.
-   await q(`insert into ema_usage(day,registered,active,accounts,characters,signed,signins,measured) values($1,$2,$3,$4,$5,$6,$6,$7) on conflict(day) do update
-    set registered=excluded.registered,active=excluded.active,accounts=excluded.accounts,characters=excluded.characters,signed=greatest(ema_usage.signed,excluded.signed),signins=greatest(ema_usage.signins,ema_usage.signed,excluded.signed),measured=excluded.measured`,[today,n.registered,n.active,n.accounts,n.characters,n.signed,new Date(now).toISOString()])
-   await q('delete from ema_usage where day<$1::date-400',[today])
+   await q(`insert into ema_visits(day,registered,active,accounts,characters,signed,signins,measured) values($1,$2,$3,$4,$5,$6,$6,$7) on conflict(day) do update
+    set registered=excluded.registered,active=excluded.active,accounts=excluded.accounts,characters=excluded.characters,signed=greatest(ema_visits.signed,excluded.signed),signins=greatest(ema_visits.signins,ema_visits.signed,excluded.signed),measured=excluded.measured`,[today,n.registered,n.active,n.accounts,n.characters,n.signed,new Date(now).toISOString()])
+   await q('delete from ema_visits where day<$1::date-400',[today])
   }),
   usage:()=>tx(async q=>{
    const today=dayOf(Date.now())
-   const {since,measured}=(await q('select min(day)::text since,max(measured) measured from ema_usage')).rows[0]
+   const {since,measured}=(await q('select min(day)::text since,max(measured) measured from ema_visits')).rows[0]
    return {since,measured:measured&&measured.getTime(),
-    days:(await q('select day::text,registered,active,accounts,characters,signed,signins from ema_usage where day>$1::date-92 and day<=$1::date order by day',[today])).rows}
+    days:(await q('select day::text,registered,active,accounts,characters,signed,signins from ema_visits where day>$1::date-92 and day<=$1::date order by day',[today])).rows}
   }),
   // Use of the screens and functions by the players, administrators left out. The daily totals hold no player reference; the profile keeps, encrypted, the last day of use of each one.
   use:(uid,items,guard)=>tx(async q=>{

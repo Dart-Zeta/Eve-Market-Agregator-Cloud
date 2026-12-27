@@ -539,8 +539,8 @@ test('clients: name and corporation at import, on the transaction and on the ord
  assert.deepEqual((await dispatch('clients',{},y.token)).clients,[[idb,0,...who]])
  for(const bad of [{who:['x','a',1,'b']},{who:[1,'a']},{who:[1,'',1,'b']}])await assert.rejects(dispatch('restore',{id:idb,rows:[{...row,...bad}]},y.token))
  // A history reset erases them, and the next import reads them again.
- let ref,cursor=null
- do{const r=await dispatch('admin-players',{cursor},token);for(const q of r.players)if(open('admin-player',q.ref).ref===(isPg?hash(uid):uid))ref=q.ref;cursor=r.next}while(cursor)
+ // The administrator's own profile is not in the list: its reference is made here.
+ const ref=seal('admin-player',{ref:isPg?hash(uid):uid,until:Date.now()+60000})
  await dispatch('admin-reset',{ref,confirm:true},token)
  x=await read();assert.deepEqual(x.clients,[]);assert(x.rows.every(r=>!r.clients))
  await dispatch('sync',{id},token);x=await read();assert.equal(x.row('1').clients.length,1)
@@ -613,13 +613,13 @@ test('administration: figures only, no trading data',async()=>{
 test('administration: accounts, sign-ins and history reset',async()=>{
  fresh();market()
  const a=await login();await login()
- const b=await login('b'),id=cid(b,'Bo').id
+ const b=await login('b'),id=cid(b,'Bo').id;await login('b')
  await dispatch('sync',{id},b.token);await dispatch('sync',{id:cid(a,'Ana').id},a.token)
  const players=async()=>{const all=[];let cursor=null;do{const r=await dispatch('admin-players',{cursor},a.token);all.push(...r.players);cursor=r.next}while(cursor);return all}
  const find=(l,name)=>l.filter(p=>p.accounts.some(x=>x.characters.some(c=>c.name===name))).sort((p,q)=>q.seen-p.seen)[0]
- const list=await players(),bo=find(list,'Bo'),ana=find(list,'Ana')
- assert.equal(ana.signins,2);assert.equal(ana.sessions,2);assert(ana.signinsFrom<=ana.seen)
- assert.equal(bo.signins,1);assert(bo.lines>=3)
+ const list=await players(),bo=find(list,'Bo')
+ assert(!find(list,'Ana')&&!JSON.stringify(list).includes('90000001'),'the administrator is not in the list')
+ assert.equal(bo.signins,2);assert.equal(bo.sessions,2);assert(bo.signinsFrom<=bo.seen);assert(bo.lines>=3)
  assert(!/secret|60003760|balance|price|owner|"uid"/.test(JSON.stringify(list)))
  await assert.rejects(dispatch('admin-players',{},b.token),{status:403})
  // Corporations: public names, administrator only, and an empty answer rather than an error when CCP fails.
@@ -654,16 +654,17 @@ test('administration: daily use, figures only',async()=>{
  if(!isPg)return assert.equal((await dispatch('admin-usage',{},x.token)).days,null)
  const last=async()=>{const r=await dispatch('admin-usage',{},x.token);assert(!/Ana|Cy|9000000|uid/.test(JSON.stringify(r)));return r.days.at(-1)}
  const real=Date.now,start=Math.floor(real()/86400000)*86400000+400*86400000
- const first=await last();assert(first.registered>=2&&first.active>=2&&first.accounts>=2&&first.characters>=first.accounts&&first.signed>=2&&first.signins>=first.signed)
- await login();assert.deepEqual(await last(),{...first,signins:first.signins+1},'a second sign-in the same day adds to the total only')
+ const first=await last();assert(first.registered>=1&&first.active>=1&&first.accounts>=1&&first.characters>=first.accounts&&first.signed>=1&&first.signins>=first.signed)
+ await login();assert.deepEqual(await last(),first,'an administrator is counted nowhere')
+ await login('c');assert.deepEqual(await last(),{...first,signins:first.signins+1},'a second sign-in the same day adds to the total only')
  try{
-  // Just before and just after midnight, EVE time.
-  Date.now=()=>start-1000;let z=await login();x.token=z.token;assert.equal((await last()).signed,1);assert.equal((await last()).active,1)
-  Date.now=()=>start+1000;await login('c');Date.now=()=>start+2000;await login('c');let d=await last();assert.equal(d.signed,1);assert.equal(d.signins,2);assert.equal(d.active,2)
-  await dispatch('prefs',{rows:50,blocks:null,hubs:null},x.token);assert.equal((await last()).signins,2,'other changes of a profile are not sign-ins')
-  Date.now=()=>start+3000;await login();d=await last();assert.equal(d.signed,2);assert.equal(d.signins,3)
+  // Just before and just after midnight, EVE time. The administrator x never counts.
+  Date.now=()=>start-1000;const z=await login('c');x.token=(await login()).token;assert.equal((await last()).signed,1);assert.equal((await last()).active,1)
+  Date.now=()=>start+1000;await login('d');Date.now=()=>start+2000;await login('d');let d=await last();assert.equal(d.signed,1);assert.equal(d.signins,2);assert.equal(d.active,2)
+  await dispatch('prefs',{rows:50,blocks:null,hubs:null},z.token);assert.equal((await last()).signins,2,'other changes of a profile are not sign-ins')
+  Date.now=()=>start+3000;await login('c');d=await last();assert.equal(d.signed,2);assert.equal(d.signins,3)
   // A removed player lowers the totals, not the sign-ins already counted.
-  Date.now=()=>start+4000;const gone=await login('c');await dispatch('delete',{confirm:true},gone.token);const after=await last()
+  Date.now=()=>start+4000;const gone=await login('d');await dispatch('delete',{confirm:true},gone.token);const after=await last()
   assert.equal(after.registered,d.registered-1);assert.equal(after.signed,2);assert.equal(after.signins,4)
   // Measured by the daily run even when the import is off. A day without a measure is absent.
   Date.now=()=>start+3*86400000;await store.saveSetting('auto',{on:false,days:1});assert.deepEqual(await daily(),{skipped:'off'})
@@ -672,7 +673,7 @@ test('administration: daily use, figures only',async()=>{
 })
 if(isPg)test('automatic import: switch, interval, report and retry',async()=>{
  fresh();market()
- let x=await login();const mark='M'+randomBytes(4).toString('hex'),y=await login('c');await add(x.token,'b',mark)
+ let x=await login(),y=await login('c');const mark='M'+randomBytes(4).toString('hex');await add(y.token,'b',mark)
  await assert.rejects(dispatch('admin-auto',{on:false,days:1},y.token),{status:403})
  for(const bad of [{on:1,days:1},{on:true,days:0},{on:true,days:29},{on:true,days:1.5}])await assert.rejects(dispatch('admin-auto',bad,x.token))
  const report=async()=>{const out={};let cursor=null;do{const r=await dispatch('admin-players',{cursor},x.token);for(const p of r.players)for(const a of p.accounts)for(const c of a.characters)if(p.accounts.some(a=>a.label===mark))out[c.name]=c.auto;cursor=r.next}while(cursor);return out}
@@ -684,27 +685,27 @@ if(isPg)test('automatic import: switch, interval, report and retry',async()=>{
   await dispatch('admin-auto',{on:true,days:3},x.token)
   world.revoked.add('b')
   const done=await daily();assert(done.updated>=1&&done.revoked>=1)
-  assert.deepEqual(await report(),{Ana:'updated',Bo:'revoked'})
+  assert.deepEqual(await report(),{Cy:'updated',Bo:'revoked'})
   const s=(await dispatch('admin-status',{},x.token)).auto
   assert.equal(s.next,Math.floor(noon/86400000)*86400000+3*86400000);assert(s.run.finished);assert(!('results' in s.run))
   await at(1);assert.deepEqual(await daily(),{skipped:'not_due'})
-  await at(3);world.routes.wallet=({cid})=>cid===90000001?reply({},{status:404}):null
-  await daily();assert.equal((await report()).Ana,'partial')
+  await at(3);world.routes.wallet=({cid})=>cid===90000003?reply({},{status:404}):null
+  await daily();assert.equal((await report()).Cy,'partial')
   // Only what failed is read again the next day, then the interval counts from the first day.
   delete world.routes.wallet;await at(4)
   const n=world.calls.length;await daily()
-  assert.equal((await report()).Ana,'updated');assert(world.calls.slice(n).every(c=>!c.cid||c.cid===90000001))
+  assert.equal((await report()).Cy,'updated');assert(world.calls.slice(n).every(c=>!c.cid||c.cid===90000003))
   await at(5);assert.deepEqual(await daily(),{skipped:'not_due'});await at(6);assert(!(await daily()).skipped)
   // An interrupted run is visible and done again.
   await store.saveSetting('run',{started:Date.now()-3600000,finished:null,cycle:Math.floor(Date.now()/86400000),results:{}})
   assert.equal((await dispatch('admin-status',{},x.token)).auto.run.finished,null)
   assert(!(await daily()).skipped);await at(7);assert.deepEqual(await daily(),{skipped:'not_due'})
   // Lack of time: the rest is read the next day.
-  await at(9);await daily(-1);assert.equal((await report()).Ana,'left')
-  await at(10);await daily();assert.equal((await report()).Ana,'updated')
+  await at(9);await daily(-1);assert.equal((await report()).Cy,'left')
+  await at(10);await daily();assert.equal((await report()).Cy,'updated')
   // Turned off by the player: said in the report, not a failure, so not asked again the next day.
-  await at(20);await dispatch('auto-character',{id:cid(x,'Ana').id,on:false},x.token);const m=world.calls.length
-  assert((await daily()).off>=1);assert.equal((await report()).Ana,'off');assert(world.calls.slice(m).every(c=>!c.cid||c.cid!==90000001))
+  await at(20);y=await login('c');await dispatch('auto-character',{id:cid(y,'Cy').id,on:false},y.token);const m=world.calls.length
+  assert((await daily()).off>=1);assert.equal((await report()).Cy,'off');assert(world.calls.slice(m).every(c=>!c.cid||c.cid!==90000003))
  }finally{Date.now=real;await forgetRun();await store.saveSetting('auto',{})}
 })
 const DAY=86400000

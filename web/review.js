@@ -34,14 +34,15 @@ const review=(()=>{
   return [...all.values()]
  }
  // of: [name, amount, place]. open: what a click on a line does, null when it leads nowhere.
- function bars(id,lines,of,open){
+ // tone: class that gives the colour of a line, the same as in the blocks of the other screens.
+ function bars(id,lines,of,open,tone){
   const box=$(id),sums=new Map(),places=new Map(),{percent}=finance.kit;box.replaceChildren()
   // By place and not by name: two structures may have the same one.
   for(const [name,v,place] of lines.flatMap(of))if(v){const key=place??name;sums.set(key,(sums.get(key)||0)+v);places.set(key,[name,place])}
   let list=[...sums].sort((a,b)=>b[1]-a[1]);const all=sum(list,x=>x[1])
   if(list.length>8)list=[...list.slice(0,7),[t('Autres')+' · '+count(list.length-7),sum(list.slice(7),x=>x[1])]]
   const most=Math.max(...list.map(x=>x[1]))
-  for(const [key,v] of list){const [name,place]=places.get(key)||[key];const row=node(box,'div','');row.className='slice';node(row,'span',name);node(node(row,'i',''),'i','').style.width=Math.max(.6,100*v/most)+'%';node(row,'span',analysis.tools.short(v)+' · '+percent(v/all)).title=exact(v)+' ISK'
+  for(const [key,v] of list){const [name,place]=places.get(key)||[key];const row=node(box,'div','');row.className='slice '+(places.has(key)?tone(key):'');node(row,'span',name);node(node(row,'i',''),'i','').style.width=Math.max(.6,100*v/most)+'%';node(row,'span',analysis.tools.short(v)+' · '+percent(v/all)).title=exact(v)+' ISK'
    const go=open?.(place);if(go){row.classList.add('go');const b=node(row,'button','',go);b.type='button';b.className='link';b.title=t('Voir sur la carte');b.setAttribute('aria-label',name+' · '+t('Voir sur la carte'))}
   }
  }
@@ -64,8 +65,12 @@ const review=(()=>{
   const stored=new Map();for(const r of book.rows)if(r.mode==='stock'&&everyone.has(r.character))stored.set(r.character,(stored.get(r.character)||new Set()).add(r.location))
   const toMap=(box,x,text)=>{if(!stored.has(x.id)){box.append(text);return}const b=node(box,'button',text,()=>visitMap(x.id,null));b.type='button';b.className='link goto';b.title=t('Voir sur la carte');b.setAttribute('aria-label',x.name+' · '+text+' · '+t('Voir sur la carte'))}
   const share=(td,v)=>{const bar=document.createElement('span');bar.className='portion';node(bar,'i','').style.width=100*v+'%';td.prepend(bar)},focus=$('reviewWho').contains(document.activeElement)&&document.activeElement.classList.contains('pick')?document.activeElement.dataset.who:null
+  // The colours follow the character and the place, not their rank: they stay the same after a sort or another choice.
+  const ids=profile.accounts.flatMap(a=>a.characters.map(c=>c.id)).sort(),known=new Map();for(const x of each)for(const [p,n] of x.places)known.set(p,(known.get(p)||0)+(x.price||0)*n)
+  const others=[...known].filter(([p])=>!hubs.some(([id])=>id===p)).sort((a,b)=>b[1]-a[1]||a[0]-b[0]).map(([p])=>p)
+  const placeTone=p=>{const h=hubs.findIndex(([id])=>id===p);return h<0?'p'+others.indexOf(p)%4:'h'+h}
   worth.table('reviewWho',views.who,[['name','Personnage'],['value','Valeur',x=>[short(x.value),'',exact(x.value)+' ISK']],['part','Part du total',x=>[percent(x.part),'','',td=>share(td,x.part)]],['onsale','En vente',x=>[percent(x.onsale),'',exact(x.sale)+' ISK']],['items','Objets',x=>count(x.items)],['places','Lieux',x=>x.id==null?count(x.places):['','','',td=>toMap(td,x,count(x.places))]]],rows,
-   {again,whole:true,open:press,on,total:rows.length>1&&{...all,name:t('Total')+(some?' · '+few:''),part:part(all.value,whole.value),onsale:part(all.sale,all.value)},
+   {again,whole:true,open:press,on,tone:x=>'w'+ids.indexOf(x.id)%8,total:rows.length>1&&{...all,name:t('Total')+(some?' · '+few:''),part:part(all.value,whole.value),onsale:part(all.sale,all.value)},
     aside:(line,x)=>toMap(line,x,count(x.places)+' '+t('lieux')),
     small:x=>[percent(x.part)+' · '+t('En vente')+' '+percent(x.onsale),short(x.value),'','',x.part]})
   // The table is drawn again at each press: the focus stays on the same name.
@@ -77,11 +82,11 @@ const review=(()=>{
    ['En vente',percent(part(all.sale,all.value)),short(all.sale)+' ISK','',null,'onsale']])
   const held=join(lines),places=new Set(chosen.flatMap(x=>[...stored.get(x.id)||[]]))
   $('reviewOne').textContent=t('Principaux objets')+' : '+(!some&&rows.length>1?t('Tous les personnages'):chosen.length>3?t('Personnages')+' : '+few:chosen.map(x=>x.name).join(', '))
-  bars('reviewCats',held,x=>[[categoryName(x.cat),x.value]]);bars('reviewPlaces',held,x=>[...x.places].map(([p,n])=>[hubs.find(([id])=>id===p)?.[1]||placeName(p),(x.price||0)*n,p]),
+  bars('reviewCats',held,x=>[[categoryName(x.cat),x.value,x.cat]],null,k=>'c'+k);bars('reviewPlaces',held,x=>[...x.places].map(([p,n])=>[hubs.find(([id])=>id===p)?.[1]||placeName(p),(x.price||0)*n,p]),
    // No place: the line of all the others, seen together.
-   p=>p&&!places.has(p)||!places.size?null:()=>visitMap(null,p))
+   p=>p&&!places.has(p)||!places.size?null:()=>visitMap(null,p),placeTone)
   worth.table('reviewItems',views.items,[['name','Objet'],['quantity','Quantité',x=>count(x.quantity)],['value','Valeur',x=>x.value==null?'—':[short(x.value),'',exact(x.value)+' ISK']],['part','Part',x=>x.value==null?'—':percent(x.part)],['sale','En vente',x=>count(x.sale)],['sold','Vendus en 30 j',x=>count(x.sold)]],held.map(x=>({...x,part:part(x.value||0,all.value)})),
-   {again,copy:true,small:x=>['× '+count(x.quantity)+' · '+t('En vente')+' : '+count(x.sale),x.value==null?'—':short(x.value),t('Vendus en 30 j')+' : '+count(x.sold)]})
+   {again,copy:true,dot:x=>'c'+x.cat,small:x=>['× '+count(x.quantity)+' · '+t('En vente')+' : '+count(x.sale),x.value==null?'—':short(x.value),t('Vendus en 30 j')+' : '+count(x.sold)]})
   say($('reviewEnd'),[t('Valeur estimée au prix moyen de CCP')+' : '+t('stock et objets en vente, sans les copies de plans.')+(all.unpriced?' '+t('Lignes sans prix')+' : '+count(all.unpriced):''),
    t('« Vendus en 30 j » compte les ventes de tous vos personnages. Ce qu’un personnage achète et qu’un autre vend compte donc aussi.')])
  }

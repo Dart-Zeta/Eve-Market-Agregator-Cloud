@@ -368,3 +368,12 @@ Ces règles l’emportent sur celles des lots précédents.
 - **Valorisation, blocs affichés** : deux listes, « Blocs affichés » (catégories) et « Lieux affichés » (les 5 hubs, puis chaque lieu où le joueur a du stock ou un objet en vente). Affichage seulement : ni le total, ni les filtres, ni les courbes ne changent. Ces choix sont propres à cet écran (`prefs.worthShown`, `prefs.worthSpots`), séparés de « Mes stocks » (décision de Patrick). Une liste vide redonne le choix habituel. « Autres lieux » réunit les lieux sans bloc : la somme reste égale au total. Le bouton « Afficher les autres catégories » du lot 26 est retiré.
 - **Noms des structures de joueurs** : sur la Carte, « Renommer » donne un nom libre de 60 caractères au plus, et « Nom d’origine » l’enlève. Le nom s’affiche sur tous les écrans, après le système. Il est gardé dans le profil chiffré (`places`, 200 noms au plus), avec l’export et la restauration. Ni les autres joueurs ni l’administration ne le voient. La Carte ne montre que le stock : une structure qui n’a que des ordres n’y est pas renommable.
 - **Listes à cocher de la Valorisation** : le style du champ « Nom de l’objet » déformait les cases depuis le lot 25. `tests/ui.py` ouvre maintenant chaque liste de chaque écran.
+
+### Lot 28 du 27 décembre 2026 (demandes 140 à 142)
+
+Ces règles l’emportent sur celles des lots précédents.
+
+- **Bêta** : la Valorisation ne l’est plus. « (Beta) » quitte le menu et l’encadré jaune disparaît de l’écran. Les Finances le restent.
+- **Analyse du stock en couleurs** : ni les textes, ni les chiffres, ni leur ordre ne changent. Les catégories et les 5 hubs ont la couleur de leurs blocs dans « Mes stocks » et la Valorisation. Chaque personnage a la sienne (8 couleurs, puis elles reviennent), quels que soient le tri et le choix. Les autres lieux se partagent 4 couleurs, « Autres » est gris. Un point de la couleur de la catégorie précède chaque objet. La couleur n’est jamais seule : le nom est toujours écrit.
+- **Administration, joueurs seuls** : Comptes connectés, Fréquentation et Fonctions utilisées laissent de côté tout profil qui contient un personnage administrateur, avec tous ses comptes. Système ne change pas.
+- **Fréquentation** : nouvelle table `ema_visits`, mêmes colonnes que `ema_usage`, sans les administrateurs. Les graphiques repartent de la mise en ligne. L’ancienne table mêlait administrateurs et joueurs sans pouvoir les séparer : elle est gardée, mais n’est plus ni écrite ni affichée. Le premier jour, le total des connexions est un minimum.

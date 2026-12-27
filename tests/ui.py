@@ -74,7 +74,7 @@ try:
         g.click('.bar');g.wait_for_timeout(200);ok('categorie vers le stock',g.url.endswith('#stock') and g.inner_text('#assetCategory')=='Material' and g.locator('#assetRows tbody tr').count()==1);g.click('#assetReset')
         go('goOpen')
         ok('connexion et ordres',g.locator('#lines tr').count()==4 and 'Tritanium' in g.inner_text('#lines') and 'Caldari Navy' in g.inner_text('#lines'))
-        ok('menu joueur',g.inner_text('#menu').split()==['Synthèse','Ordres','Ordres','en','cours','Historique','Analyse','Palmarès','Stock','Mes','stocks','Analyse','du','stock','Valorisation','(Beta)','Carte','Finances','(Beta)','Bilan','Trésorerie','Centres','de','profit','Prévision','Comptes','EVE','À','propos','Nouveautés',*(['Feedback'] if os.environ.get('DATABASE_URL') else []),'Administration'] and g.get_attribute('#goOpen','aria-current')=='page' and g.locator('#menu').bounding_box()['x']<g.locator('.content').bounding_box()['x']);shot('ordres')
+        ok('menu joueur',g.inner_text('#menu').split()==['Synthèse','Ordres','Ordres','en','cours','Historique','Analyse','Palmarès','Stock','Mes','stocks','Analyse','du','stock','Valorisation','Carte','Finances','(Beta)','Bilan','Trésorerie','Centres','de','profit','Prévision','Comptes','EVE','À','propos','Nouveautés',*(['Feedback'] if os.environ.get('DATABASE_URL') else []),'Administration'] and g.get_attribute('#goOpen','aria-current')=='page' and g.locator('#menu').bounding_box()['x']<g.locator('.content').bounding_box()['x']);shot('ordres')
         ok('session invisible pour la page','ema' not in g.evaluate('document.cookie+JSON.stringify(sessionStorage)').lower().replace('emasso',''))
         band=lambda:[x.replace('\u202f',' ').replace('\xa0',' ') for x in g.locator('#totals b').all_inner_texts()]
         # 60 trades at 5.25: purchases 590 units, sales 1240 units, two debits.
@@ -199,7 +199,7 @@ try:
         g.set_viewport_size({'width':1366,'height':850})
         # Valuation: quantities of the first import, prices read by the page after it.
         go('goValuation');g.wait_for_function("()=>worth.state()?.days?.length&&!worth.state().late",timeout=15000);g.wait_for_timeout(200);w=g.evaluate('worth.state()');print('  valorisation',w['days'],[x['type'] for x in w['lines']])
-        ok('valorisation : prix du jour',g.inner_text('#screenTitle')=='Valorisation' and 'bêta' in g.inner_text('#worthBeta') and w['days'][-1]['value'][0]>0 and any(x['type']==36 and x['quantity']>=77 and x['now']==[80,80,88] for x in w['lines']) and 'Premier jour mesuré' in g.inner_text('#worthNote') and g.is_hidden('#worthChart') and g.is_visible('#worthItems'));shot('valorisation')
+        ok('valorisation : prix du jour',g.inner_text('#screenTitle')=='Valorisation' and g.locator('#worthBeta').count()==0 and w['days'][-1]['value'][0]>0 and any(x['type']==36 and x['quantity']>=77 and x['now']==[80,80,88] for x in w['lines']) and 'Premier jour mesuré' in g.inner_text('#worthNote') and g.is_hidden('#worthChart') and g.is_visible('#worthItems'));shot('valorisation')
         g.locator('#worthModes button').nth(1).click();ok('valorisation : prix d’Amarr','+10\u202f%' in g.inner_text('#worthItems').replace('\u00a0','\u202f') and g.locator('#worthModes button').nth(1).inner_text()=='Prix d’Amarr');g.locator('#worthModes button').first.click()
         with g.expect_response(lambda r:'action=price-history' in r.url):g.locator('#worthItems tbody button.link').first.click()
         g.wait_for_function("()=>/Aucun échange/.test(document.querySelector('#curveSaid').textContent)");ok('valorisation : aucun echange',g.is_visible('#curveBox'));g.click('#curveClose');ok('valorisation : ferme',g.is_hidden('#curveBox'))
@@ -369,13 +369,14 @@ try:
             print('  ',wide,was,now);ok('menu masque '+str(wide),g.is_hidden('#menu') and now[1]>=was[1]+215 and (now[0]==0 or wide<1000 and now[0]<was[0]) and g.get_attribute('#menuFold','aria-expanded')=='false' and g.evaluate('document.documentElement.scrollWidth<=innerWidth'));g.click('#menuFold');ok('menu affiche '+str(wide),g.is_visible('#menu'))
         g.click('#menuFold');g.reload();g.wait_for_selector('#lines tr');settle();ok('menu masque garde',g.is_hidden('#menu') and g.is_visible('#menuFold'));shot('menu-masque')
         for screen in ('#treasury','#map','#forecast','#analysis'):g.evaluate('h=>{location.hash=h}',screen);g.wait_for_timeout(250);ok('menu masque : '+screen,g.evaluate('document.documentElement.scrollWidth<=innerWidth'))
+        # Another player, on a phone: the administrator never appears in the figures of the administration.
+        phone2=b.new_context(viewport={'width':390,'height':780},locale='fr-FR',has_touch=True,is_mobile=True);w2=phone2.new_page();w2.on('pageerror',lambda e:errors.append('feedback '+str(e)));w2.set_default_timeout(8000)
+        w2.route('https://login.eveonline.com/**',lambda r:r.fulfill(status=302,headers={'location':site+'/callback?code=d&state='+parse_qs(urlparse(r.request.url).query)['state'][0]}))
+        calm2=lambda:(w2.wait_for_timeout(250),w2.wait_for_function(idle,timeout=15000));w2.goto(site);w2.wait_for_selector('#sso:visible');w2.select_option('#lang','fr');w2.click('#sso');w2.wait_for_selector('#profile:not([hidden])',timeout=15000);calm2()
         g.goto(site+'/admin.html');g.wait_for_selector('#playerRows tbody tr');ok('administration : menu masque aussi',g.is_hidden('#menu'));g.click('#menuFold');ok('administration : menu affiche',g.is_visible('#menu'));shot('admin-menu');g.goto(site+'/#open');g.wait_for_selector('#lines tr');settle();ok('menu affiche garde',g.is_visible('#menu'))
         # Feedback: only with the database. A player on a phone writes, the administrator answers and deletes.
         if not os.environ.get('DATABASE_URL'):ok('feedback : absent sans base de donnees',g.is_hidden('#goFeedback'))
         else:
-            phone2=b.new_context(viewport={'width':390,'height':780},locale='fr-FR',has_touch=True,is_mobile=True);w2=phone2.new_page();w2.on('pageerror',lambda e:errors.append('feedback '+str(e)));w2.set_default_timeout(8000)
-            w2.route('https://login.eveonline.com/**',lambda r:r.fulfill(status=302,headers={'location':site+'/callback?code=d&state='+parse_qs(urlparse(r.request.url).query)['state'][0]}))
-            calm2=lambda:(w2.wait_for_timeout(250),w2.wait_for_function(idle,timeout=15000));w2.goto(site);w2.wait_for_selector('#sso:visible');w2.select_option('#lang','fr');w2.click('#sso');w2.wait_for_selector('#profile:not([hidden])',timeout=15000);calm2()
             fits2=lambda:w2.evaluate('document.documentElement.scrollWidth<=innerWidth')
             w2.goto(site+'/#feedback');w2.reload();w2.wait_for_selector('#feedbackNew:visible');calm2();w2.tap('#feedbackNew summary');ok('feedback : formulaire',w2.is_visible('#feedbackName') and 'nom d’un personnage' in w2.inner_text('#feedbackForm') and fits2())
             write=lambda title:(w2.fill('#feedbackTitle',title),w2.fill('#feedbackText','<img src=x onerror=alert(1)>\nDeuxième ligne'),w2.tap('#feedbackForm button[data-i=Publier]'),calm2())
@@ -411,7 +412,7 @@ try:
         g.set_input_files('#restoreFile',files=[{'name':'e.json','mimeType':'application/json','buffer':copy}]);settle();ok('export restaure apres effacement',not g.inner_text('#status').endswith(': 0'))
         g.locator('.pilot').first.get_by_text('Importer').click();g.wait_for_timeout(300);settle();ok('import apres effacement',g.locator('.pilot').first.locator('td').nth(4).inner_text()=='5');g.click('#jobsClose')
         g.click('#admin');g.wait_for_selector('#playerRows tbody tr');settle()
-        text=g.inner_text('#players');ok('comptes connectes','Ana' in text and 'Cy' in text and g.locator('#playerRows tbody tr:not(.more) td:nth-child(5)').first.inner_text()=='2' and '1 234' not in text and g.locator('#menu>*').all_inner_texts()==['Comptes connectés','Fréquentation','Fonctions utilisées','Système']);shot('admin-comptes')
+        text=g.inner_text('#players');ok('comptes connectes','Di' in text and 'Ana' not in text and 'Cy' not in text and 'ne sont pas comptés' in g.inner_text('#playersView') and g.locator('#playerRows tbody tr:not(.more) td:nth-child(5)').first.inner_text()=='1' and '1 234' not in text and g.locator('#menu>*').all_inner_texts()==['Comptes connectés','Fréquentation','Fonctions utilisées','Système']);shot('admin-comptes')
         cells=lambda n:g.locator(f'#playerRows tbody tr:not(.more) td:nth-child({n})').all_inner_texts();head=lambda n:g.locator(f'#playerRows th:nth-child({n}) button')
         g.wait_for_function("()=>/^Nom 80000/.test(document.querySelector('#playerRows tbody td:nth-child(2)').innerText)");firms=cells(2)[0]
         ok('comptes connectes : corporation',firms.count('Nom 80000')==min(2,len(set(g.evaluate("players.all[0].accounts.flatMap(a=>a.characters.map(c=>c.cid%3))")))) and head(4).inner_text()=='Dernière connexion ↓')
@@ -441,7 +442,7 @@ try:
             g.select_option('#functionsSpan','7');ok('fonctions : periode vide',table.count()==g.evaluate('Object.keys(functions).length') and '4' in g.inner_text('#functionsSince'));g.evaluate("void(used=keptUse)")
         go('goUsage');settle();real=g.is_visible('#usageBody');ok('frequentation : stockage',real!=g.is_visible('#usageNone'))
         if real:
-            ok('frequentation : aujourd’hui',g.locator('#usageTotals b').all_inner_texts()[0]>='1' and g.locator('#usageCharts svg').count()==4 and all(x in g.inner_text('#usageCharts') for x in ('Joueurs uniques connectés par jour','Nombre total de connexions par jour')) and 'Mesuré depuis le' in g.inner_text('#usageSince') and 'Mis à jour à' in g.inner_text('#usageSince'))
+            ok('frequentation : aujourd’hui',g.locator('#usageTotals b').all_inner_texts()==['1']*6 and 'ne sont pas comptés' in g.inner_text('#usageBody') and g.locator('#usageCharts svg').count()==4 and all(x in g.inner_text('#usageCharts') for x in ('Joueurs uniques connectés par jour','Nombre total de connexions par jour')) and 'Mesuré depuis le' in g.inner_text('#usageSince') and 'Mis à jour à' in g.inner_text('#usageSince'))
             # The test server moves its clock two hours ahead: two days exist after 22:00 UTC.
             g.click('#usageShow');ok('frequentation : valeurs',g.locator('#usageRows tbody tr').count() in (1,2));g.click('#usageShow')
             g.locator('#usageCharts svg').first.focus();g.keyboard.press('End');ok('frequentation : clavier','Joueurs inscrits' in g.inner_text('#usageTip'));g.keyboard.press('ArrowLeft');ok('frequentation : jour vide','Aucune mesure' in g.inner_text('#usageTip'));g.keyboard.press('Escape')
@@ -512,7 +513,7 @@ try:
             t.locator('#phone .pair').first.locator('button').nth(1).tap();t.locator('#phone .pair').nth(1).locator('button').nth(2).tap();ok('smartphone : palmares par vendeur',t.locator('.phonePodium .who').count()>0 and all(x in ('Ana','Bo','Cy') for x in t.locator('.phonePodium .who').all_inner_texts()) and fits())
             t.tap('#goMore');t.wait_for_timeout(150);ok('smartphone : plus',all(x in t.inner_text('#phone') for x in ('Comptes EVE','Langue','Se déconnecter','Trésorerie')) and fits());snap('plus')
             for name in ('Historique','Comptes EVE','Analyse','Analyse du stock','Valorisation','Carte','Bilan','Trésorerie','Centres de profit','Prévision','À propos','Nouveautés'):
-                t.tap('#goMore');t.locator('.phoneGo').filter(has_text=re.compile('^'+name+r'( \(Beta\))?$')).tap();t.wait_for_timeout(250);ok('smartphone : '+name,t.inner_text('#phoneTitle')==name and t.is_hidden('#phone') and t.is_visible('#phoneNav') and t.evaluate('document.documentElement.scrollWidth<=innerWidth'))
+                t.tap('#goMore');t.locator('.phoneGo').filter(has_text=re.compile('^'+name+'$')).tap();t.wait_for_timeout(250);ok('smartphone : '+name,t.inner_text('#phoneTitle')==name and t.is_hidden('#phone') and t.is_visible('#phoneNav') and t.evaluate('document.documentElement.scrollWidth<=innerWidth'))
                 if width==390:snap(name.replace(' ','-'))
             t.tap('#goMore');t.locator('button',has_text='vue complète').tap();t.wait_for_timeout(150);ok('smartphone : vue complete',t.is_visible('#menu') and t.is_hidden('#phoneNav'));t.reload();t.wait_for_selector('#menu');t.wait_for_timeout(300);t.wait_for_function(idle,timeout=15000);ok('smartphone : choix garde',t.is_hidden('#phoneNav') and t.is_visible('#phoneBack'));t.tap('#phoneBack')
             try:t.wait_for_selector('.phoneCard')
@@ -624,6 +625,12 @@ try:
         # Analysis of the stock: the characters add up to the total, each choice shows its own detail.
         go('goReview');g.wait_for_selector('#reviewWho tbody tr');same=g.evaluate("(()=>{const p=chosenPeople(),l=review.study(p),all=review.total(l),each=[...p.keys()].map(id=>review.total(l.filter(x=>x.who===id)));return ['value','sale'].every(k=>Math.abs(each.reduce((v,x)=>v+x[k],0)-all[k])<1)&&all.sale<all.value})()")
         ok('analyse du stock : totaux',same and g.locator('#reviewWho tbody tr').count()==g.evaluate('chosenPeople().size')+1 and g.locator('#reviewWho .sum th').inner_text()=='Total');
+        # Colours: the same as the blocks of the other screens, and a character keeps its own after a sort.
+        shade=lambda s,part='':g.evaluate("([s,p])=>[...document.querySelectorAll(s)].map(e=>[(p?e.querySelector(p):e).textContent,getComputedStyle(e).getPropertyValue('--c').trim()])",[s,part])
+        who=dict(shade('#reviewWho tbody tr.chosen','.pick'));cats=dict(shade('#reviewCats .slice','span'));spots=dict(shade('#reviewPlaces .slice','span'));g.locator('#reviewWho thead button').first.click();again=dict(shade('#reviewWho tbody tr.chosen','.pick'));g.locator('#reviewWho thead button').nth(1).click()
+        ok('analyse du stock : couleurs stables',len(set(who.values()))==len(who)>2 and again==who and all(v for v in cats.values()) and g.locator('#reviewItems tbody th .dot').count()==g.locator('#reviewItems tbody tr').count()>0)
+        go('goValuation');g.wait_for_selector('#worthHubs button');blocks=dict(shade('#worthBlocks button,#worthHubs button','span'));go('goReview');g.wait_for_selector('#reviewWho tbody tr')
+        ok('analyse du stock : couleurs des blocs',{'Ship','Jita','Amarr'}<=blocks.keys() and all(blocks[k]=={**cats,**spots}[k] for k in ('Ship','Jita','Amarr')))
         # The names are buttons: this one alone, then one more or one less, the last one removed gives all of them.
         size=lambda:g.evaluate('chosenPeople().size');everyone=size();names=g.locator('#reviewWho .pick');pressed=lambda:g.locator('#reviewWho .pick[aria-pressed=true]').all_inner_texts();stock=lambda:digits(g.inner_text('#reviewCards b >> nth=0'));full=stock()
         ok('analyse du stock : tous au depart',everyone>2 and len(pressed())==everyone and g.is_disabled('#reviewAll'));name=names.nth(1).inner_text();other=names.nth(2).inner_text();names.nth(1).click();one=stock()
