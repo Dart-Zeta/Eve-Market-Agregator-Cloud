@@ -143,6 +143,11 @@ test('transactions and pages are complete',async()=>{
 test('revoked character: precise error, other characters continue, new sign-in repairs',async()=>{
  fresh();market()
  const {token}=await login(),r=(await add(token,'b','Second')).result
+ // A passing refusal of CCP: the next import repairs it without the player.
+ world.revoked.add('b');assert.equal((await dispatch('sync',{id:cid(r,'Bo').id},token)).error,'invalid_grant');world.revoked.clear()
+ assert.equal((await dispatch('sync',{id:cid(r,'Bo').id},token)).state,'updated');assert.equal(cid(await dispatch('profile',{},token),'Bo').status,'')
+ const real=Date.now;Date.now=()=>real()+7200000
+ try{
  world.revoked.add('b')
  assert.equal((await dispatch('sync',{id:cid(r,'Bo').id},token)).error,'invalid_grant')
  assert.equal((await dispatch('sync',{id:cid(r,'Ana').id},token)).error,undefined)
@@ -150,6 +155,7 @@ test('revoked character: precise error, other characters continue, new sign-in r
  world.revoked.clear()
  const s=await dispatch('start',{lang:'fr',account:r.accounts[1].id},token),t=await dispatch('finish',{code:'b',state:s.state,nonce:s.nonce},token)
  assert.equal(cid(await dispatch('confirm',{ticket:t.ticket},token),'Bo').status,'')
+ }finally{Date.now=real}
 })
 test('transferred character closes every session',async()=>{
  fresh()
@@ -697,9 +703,8 @@ if(isPg)test('automatic import: switch, interval, report and retry',async()=>{
   assert.equal((await dispatch('admin-auto',{on:false,days:3},x.token)).auto.next,null)
   assert.deepEqual(await daily(),{skipped:'off'})
   await dispatch('admin-auto',{on:true,days:3},x.token)
-  world.revoked.add('b')
-  const done=await daily();assert(done.updated>=1&&done.revoked>=1)
-  assert.deepEqual(await report(),{Cy:'updated',Bo:'revoked'})
+  const done=await daily();assert(done.updated>=1)
+  assert.deepEqual(await report(),{Cy:'updated',Bo:'updated'})
   const s=(await dispatch('admin-status',{},x.token)).auto
   assert.equal(s.next,Math.floor(noon/86400000)*86400000+3*86400000);assert(s.run.finished);assert(!('results' in s.run))
   await at(1);assert.deepEqual(await daily(),{skipped:'not_due'})
@@ -723,6 +728,39 @@ if(isPg)test('automatic import: switch, interval, report and retry',async()=>{
  }finally{Date.now=real;await forgetRun();await store.saveSetting('auto',{})}
 })
 const DAY=86400000
+if(isPg)test('automatic import: a refused authorisation is tried again each day for a week',async()=>{
+ fresh();market()
+ const y=await login('c'),mark='R'+randomBytes(4).toString('hex'),bo=cid((await add(y.token,'b',mark)).result,'Bo').id,real=Date.now,noon=Math.floor(real()/DAY)*DAY+36*3600000
+ const x=await login(),asked=()=>world.calls.filter(c=>c.cid===90000002).length
+ let now;const at=async d=>{Date.now=()=>noon+d*DAY;now=await login('c')},status=async()=>cid(await dispatch('profile',{},now.token),'Bo').status
+ try{
+  await forgetRun();await at(0);await dispatch('admin-auto',{on:true,days:10},(await login()).token)
+  world.revoked.add('b')
+  for(const d of [0,1,7]){await at(d);assert.equal((await daily()).skipped,undefined,'day '+d);assert.equal(await status(),'revoked')}
+  // Accepted again within the week: read without the player.
+  world.revoked.clear();const n=asked();await at(7.2);await store.saveSetting('run',{...await store.setting('run'),cycle:0});await daily();assert.equal(await status(),'');assert(asked()>n)
+  // Refused for more than a week: no more call for this character.
+  world.revoked.add('b');await at(20);await daily();await at(28);await store.saveSetting('run',{...await store.setting('run'),cycle:0})
+  world.revoked.clear();const m=asked();await daily();assert.equal(await status(),'revoked');assert.equal(asked(),m)
+ }finally{Date.now=real;world.revoked.clear();await forgetRun();await store.saveSetting('auto',{})}
+})
+test('administration: players new since the last opening of the list',async()=>{
+ fresh();const real=Date.now
+ // Each test may leave players behind: only the one that joins here is followed.
+ const list=async token=>{const all=[];let cursor=null;do{const r=await dispatch('admin-players',{cursor},token);all.push(...r.players);cursor=r.next}while(cursor);return all.filter(p=>p.accounts.some(a=>a.characters.some(c=>c.cid===90000003)))}
+ let x=await login(),shift=0;const y=await login('c')
+ try{
+  Date.now=()=>real()+shift
+  await assert.rejects(dispatch('admin-look',{},y.token),{status:403});await assert.rejects(dispatch('admin-look',{keep:'x'},x.token))
+  shift=3600000;const first=(await dispatch('admin-look',{},x.token)).from,joined=(await list(x.token)).at(-1).joined;assert(joined>0&&joined<=real()+1000)
+  shift+=600000;const soon=await dispatch('admin-look',{},x.token);assert.equal(soon.from,first,'the same reference for half an hour')
+  shift+=7200000;const later=await dispatch('admin-look',{},x.token);assert(later.from>first)
+  assert.equal((await dispatch('admin-look',{keep:first},x.token)).from,first,'a reloaded page keeps its marks')
+  assert.notEqual((await dispatch('admin-look',{keep:real()+9e9},x.token)).from,real()+9e9)
+  // A second sign-in does not make a player new.
+  await login('c');assert.equal((await list(x.token)).at(-1).joined,joined)
+ }finally{Date.now=real}
+})
 test('finances: movements, daily values and transfers inside the profile',async()=>{
  fresh();market();publicNames()
  const now=Date.now(),at=d=>new Date(now-d*DAY).toISOString()

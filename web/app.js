@@ -283,7 +283,7 @@ function warningsOf(people){
  const out=[],read=[...people.values()].filter(p=>!p.off)
  if(!book.ready)out.push(t('Catalogue indisponible'))
  for(const person of read)if(person.status==='partial')out.push(partialMessage(person))
- if(read.some(p=>p.status&&p.status!=='partial'))out.push(t('Données à vérifier dans Comptes EVE'))
+ if(read.some(p=>p.status&&!['partial','revoked'].includes(p.status)))out.push(t('Données à vérifier dans Comptes EVE'))
  return out
 }
 function chosenPeople(every=false){
@@ -930,6 +930,15 @@ function ask(text,{value,notice,danger,max=40}={}){
 }
 
 
+// On every screen: the characters CCP no longer lets EMA read. A character whose import is switched off waits for nothing.
+function drawAccess(){
+ const box=$('access'),lost=(profile?.accounts||[]).flatMap(a=>a.characters.filter(c=>c.status==='revoked'&&!c.off).map(c=>({...c,account:a.id})))
+ box.replaceChildren();box.hidden=!lost.length;if(!lost.length)return
+ node(box,'p',t('CCP refuse l’accès à ces personnages. Leurs données ne sont plus mises à jour.'))
+ const row=node(box,'div','');row.className='row'
+ for(const c of lost.slice(0,3)){const b=node(row,'button',t('Renouveler')+' : '+c.name);b.disabled=importing;b.onclick=()=>start({account:c.account})}
+ if(lost.length>3){const b=node(row,'button','+ '+count(lost.length-3)+' · '+t('Comptes EVE'));b.className='secondary';b.onclick=()=>$('goAccounts').click()}
+}
 function draw(){
  document.documentElement.lang=lang
  $('lang').value=lang;sessionStorage.lang=lang;try{localStorage.emaLang=lang}catch{}
@@ -943,7 +952,7 @@ function draw(){
  if(profile&&screen==='feedback')feedback.show()
  $('login').hidden=!!profile||loading||failed;document.title=$('login').hidden?'EMA Cloud · '+t('Espace joueur'):'EVE Market Aggregator'
  $('retry').hidden=!(failed||profile&&!book&&!busy);$('admin').hidden=!profile?.admin;$('profile').hidden=!profile
- switchScreen()
+ switchScreen();drawAccess()
  $('people').tBodies[0].replaceChildren()
  if(!profile)return
  if(jobs)renderJobs()
@@ -1079,7 +1088,7 @@ const jobStates={wait:'En attente',run:'Import en cours',updated:'Terminé',curr
 // Menus, filters and lists stay usable. What changes data waits for the end.
 function lock(){
  document.body.classList.toggle('importing',importing)
- for(const b of document.querySelectorAll('#sync,#phoneSync,#logout,#add,#lang,#zone,#people button,#data button'))b.disabled=importing
+ for(const b of document.querySelectorAll('#sync,#phoneSync,#logout,#add,#lang,#zone,#people button,#data button,#access button'))b.disabled=importing
  $('admin').inert=importing
 }
 function renderJobs(){
@@ -1107,7 +1116,6 @@ async function importAll(people,{skipped=[],keep}={}){
   for(const j of jobs){
    const c=all().find(c=>c.id===j.id)
    if(c?.status==='transfer'){j.state='failed';j.detail=t('Personnage transféré. Accès suspendu.');continue}
-   if(c?.status==='revoked'){j.state='revoked';continue}
    j.state='run';j.from=Date.now();renderJobs()
    const read=c?.ordered?.[0]
    try{

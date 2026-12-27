@@ -34,9 +34,11 @@ function attach(d,info){
   }
   person={id:d.next++};a.characters.push(person)
  }
- Object.assign(person,c,{status:''})
+ Object.assign(person,c,{status:''});delete person.refused
  return {added:person.id}
 }
+// CCP may refuse an authorisation for a moment only: the automatic import asks again each day, for a week after the first refusal.
+const refusedFor=7.5*86400000,trial=c=>!c.refused||Date.now()-c.refused<refusedFor
 // Returns {state} when done (updated, partial or current), or {error}: why nothing new could be read.
 export async function syncCharacter(uid,cid,guard=()=>{},manual=false){
  let c=chars(await store.load(uid)).find(x=>x.id===cid)
@@ -51,7 +53,7 @@ export async function syncCharacter(uid,cid,guard=()=>{},manual=false){
   if(e.reason==='invalid_grant'){
    // Another device may just have replaced this token: keep the newer one.
    const used=c.refresh
-   await store.update(uid,d=>at(d,x=>{if(x.refresh!==used)return false;x.status='revoked'}))
+   await store.update(uid,d=>at(d,x=>{if(x.refresh!==used||x.status==='revoked'&&x.refused)return false;x.status='revoked';x.refused??=Date.now()}))
   }
   return {error:e.reason||'refresh_failed'}
  }
@@ -59,8 +61,9 @@ export async function syncCharacter(uid,cid,guard=()=>{},manual=false){
   await store.update(uid,d=>{const x=chars(d).find(x=>x.id===cid);if(x){delete x.refresh;x.status='transfer'}d.sessions={}})
   requireOk(false,403)
  }
- if(auth.refresh!==c.refresh){
-  const {d}=await store.update(uid,d=>at(d,x=>{x.refresh=auth.refresh}))
+ if(auth.refresh!==c.refresh||c.status==='revoked'){
+  // Accepted again: the warning goes, even when the reading that follows fails.
+  const {d}=await store.update(uid,d=>at(d,x=>{x.refresh=auth.refresh;if(x.status==='revoked')x.status='';delete x.refused}))
   c=chars(d).find(x=>x.id===cid)
  }
  const snap={...await download(c,auth.access),manual}
@@ -168,7 +171,7 @@ export async function dispatch(action,p,token){
   let session_,added
   const until=Date.now()+session
   const {d:saved}=await store.update(uid,x=>{
-   if(!x.accounts.length)x.news??=release
+   if(!x.accounts.length){x.news??=release;x.joined??=Date.now()}
    else if(x.news==null)x.since??=x.seen||0
    const r=attach(x,info.account==null?{c}:info)
    if(r.error)throw fail(r.error)
@@ -346,9 +349,19 @@ export async function dispatch(action,p,token){
   if(action==='admin-players'){
    // Names and visits only: no order, price, balance or token. The profiles of the administrators are left out, except for the report of the daily import (everyone).
    const {items,unreadable,next}=await store.players(p.cursor),results=(await readAuto()).run?.results||{}
-   return {unreadable,next,players:items.filter(({d})=>p.everyone===true||!chars(d).some(c=>admins.has(c.cid))).map(({ref,d,lines})=>({ref:seal('admin-player',{ref,until:Date.now()+3600000}),lines,signins:d.signins||0,signinsFrom:d.signinsFrom||null,seen:d.seen||null,reset:d.reset||null,
+   return {unreadable,next,players:items.filter(({d})=>p.everyone===true||!chars(d).some(c=>admins.has(c.cid))).map(({ref,d,lines})=>({ref:seal('admin-player',{ref,until:Date.now()+3600000}),lines,signins:d.signins||0,signinsFrom:d.signinsFrom||null,seen:d.seen||null,joined:d.joined||null,reset:d.reset||null,
     sessions:Object.values(d.sessions).filter(v=>v>Date.now()).length,
     accounts:d.accounts.map(a=>({label:a.label,characters:a.characters.map(({id,cid,name,synced,status})=>({cid,name,synced:synced||null,status:status||'',auto:results[ref]?.[id]||null}))}))}))}
+  }
+  if(action==='admin-look'){
+   // Opening of the list of players, kept in the administrator's own profile. from: a player who joined after it is new.
+   // at: last reading of the list. A reading within half an hour, or a page just reloaded (keep), stays on the same reference.
+   requireOk(p.keep==null||Number.isSafeInteger(p.keep)&&p.keep>0)
+   const {d:saved}=await store.update(uid,x=>{
+    guard(x);const now=Date.now(),was=x.look
+    x.look={at:now,from:!was?now:p.keep!=null&&p.keep<=was.at?p.keep:now-was.at<1800000?was.from:was.at}
+   })
+   return {from:saved.look.from}
   }
   if(action==='admin-usage'){
    if(!store.usage)return {now:Date.now(),days:null}
@@ -397,29 +410,31 @@ export async function daily(budget=240000){
  const all=[]
  for await(const uid of store.profiles())all.push(uid)
  all.sort(()=>Math.random()-.5)
+ let refused=false
  for(const uid of all){
   let d
   try{d=await store.load(uid)}catch{done.unreadable++;continue}
   const ref=hash(uid),before=retry&&last.results[ref]||{},results=run.results[ref]={}
   const seen=d.seen||Math.max(0,...Object.values(d.sessions),...chars(d).map(c=>(c.synced||0)*1000))
   for(const c of chars(d)){
-   const state=before[c.id]&&![...again,'off'].includes(before[c.id])?before[c.id]:await one(uid,c,seen)
+   const state=before[c.id]&&![...again,'off','revoked'].includes(before[c.id])?before[c.id]:await one(uid,c,seen)
    results[c.id]=state;done[state]++
   }
  }
  // Market prices once every character is read, so that they never delay an import.
  done.unpriced=await quote(all,Math.min(Math.max(stop,Date.now())+25000,stop+35000)).catch(()=>-1)
- await store.saveSetting?.('run',{...run,finished:Date.now(),pending:Object.values(run.results).some(r=>Object.values(r).some(x=>again.includes(x)))})
+ await store.saveSetting?.('run',{...run,finished:Date.now(),pending:refused||Object.values(run.results).some(r=>Object.values(r).some(x=>again.includes(x)))})
  return done
  async function one(uid,c,seen){
   if(c.off)return 'off'
   if(!c.refresh||c.status==='transfer')return 'transfer'
-  if(c.status==='revoked')return 'revoked'
+  if(c.status==='revoked'&&!trial(c))return 'revoked'
   if(seen<Date.now()-60*86400000)return 'inactive'
-  if((c.synced||0)*1000>Date.now()-20*3600000)return 'current'
+  if(c.status!=='revoked'&&(c.synced||0)*1000>Date.now()-20*3600000)return 'current'
   if(Date.now()>stop)return 'left'
   try{
    const {state,error}=await syncCharacter(uid,c.id)
+   if(error==='invalid_grant')refused=true
    return state||({invalid_grant:'revoked',transfer:'transfer'}[error]||'failed')
   }catch(e){return e.status===403?'transfer':'failed'}
  }

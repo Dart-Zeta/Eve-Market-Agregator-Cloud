@@ -304,7 +304,7 @@ try:
             g.click('#adviceUse');ok('prevision : conseil suivi',g.evaluate("profit.state().forecast.way")!='own' and not g.is_visible('#adviceBox'));g.click('[data-way=own]')
         else:g.click('#adviceClose')
         g.wait_for_timeout(900);g.evaluate("void(book=keptBook,renderBook())")
-        go('goAbout');g.wait_for_timeout(150);ok('a propos',all(w in g.inner_text('#aboutScreen') for w in ('vue consolidée','historique long','Dart Ofrez','Sur smartphone','vue simplifiée')) and 'ni vendues' not in g.inner_text('#aboutScreen'));ok('a propos : code source',g.is_visible('#aboutScreen #aboutCode') and 'licence MIT' in g.inner_text('#aboutScreen') and g.get_attribute('#aboutCode','href')=='https://github.com/Dart-Zeta/Eve-Market-Agregator-Cloud');shot('a-propos')
+        go('goAbout');g.wait_for_timeout(150);ok('a propos',all(w in g.inner_text('#aboutScreen') for w in ('vue consolidée','historique long','Dart Ofrez','Sur smartphone','vue simplifiée')) and 'ni vendues' not in g.inner_text('#aboutScreen'));ok('a propos : forum',g.get_attribute('#aboutScreen #aboutForum','href').startswith('https://forums.eveonline.com/t/') and g.is_visible('#aboutForum'));ok('a propos : code source',g.is_visible('#aboutScreen #aboutCode') and 'licence MIT' in g.inner_text('#aboutScreen') and g.get_attribute('#aboutCode','href')=='https://github.com/Dart-Zeta/Eve-Market-Agregator-Cloud');shot('a-propos')
         go('goStock')
         for pilot in 'bc':
             if g.is_hidden('#add'):go('goAccounts')
@@ -332,6 +332,12 @@ try:
         ok('nouvel ordre de vente',g.locator('.new').count()==1 and 'Ventes' in g.locator('#lines tr').filter(has=g.locator('.new')).inner_text() and 'première fois' in g.get_attribute('.new','title'));shot('nouveau')
         ok('dix lignes par page',g.locator('#lines tr').count()==10 and g.inner_text('#pageNo')=='1 / 2');g.click('#next');ok('page suivante',g.locator('#lines tr').count()==4 and g.is_disabled('#next'));shot('pages')
         g.select_option('#perPage','50');ok('cinquante lignes',g.locator('#lines tr').count()==14 and g.is_visible('#pager') and g.inner_text('#pageNo')=='1 / 1')
+        names=lambda:g.locator('#access button').all_inner_texts();seen=[]
+        for name in ('goOpen','goAll','goStock','goBalance','goAbout','goAccounts'):go(name);seen.append(g.is_visible('#access') and names()==['Renouveler : Bo'])
+        ok('acces refuse : message sur chaque ecran',all(seen) and 'CCP refuse' in g.inner_text('#access') and 'à vérifier' not in g.inner_text('#orderWarning'));go('goOpen');shot('acces-refuse')
+        g.set_viewport_size({'width':390,'height':844});g.wait_for_timeout(300);high=g.locator('#access button').bounding_box();ok('acces refuse : smartphone',high['height']>=44 and g.evaluate('document.documentElement.scrollWidth<=innerWidth'));shot('acces-refuse-390')
+        g.evaluate("window.kept=JSON.stringify(profile);profile.accounts.push({id:999,label:'X',characters:[1,2,3].map(n=>({...profile.accounts[0].characters[0],id:900+n,name:'Nom'+n,status:'revoked'}))});drawAccess()");ok('acces refuse : plusieurs',len(names())==4 and names()[3].startswith('+ 1'))
+        g.evaluate("profile=JSON.parse(kept);drawAccess()");g.set_viewport_size({'width':1366,'height':850});g.wait_for_timeout(300);go('goOpen')
         go('goAll');ok('nouveau : ordres en cours seulement',g.locator('.new').count()==0);go('goOpen')
         ok('comptes a jour',g.inner_text('#lastImport').endswith('2/3 comptes') and g.inner_text('#nextRead')!='');g.click('#lastImport button');ok('detail du dernier import',all(x in g.inner_text('#dialogText') for x in ('Ana','Bo','Cy')));g.click('#dialogOk')
         g.click('#jobsClose');ok('progression fermee',g.is_hidden('#jobs'));g.evaluate("fetch('/test?slow=0')");g.wait_for_timeout(1000)
@@ -354,7 +360,7 @@ try:
         with g.expect_response(lambda r:'action=prefs' in r.url):g.select_option('#zone','')
         settle();go('goOpen')
         # List of changes: nothing for a new player, then a window for the one who has not read the last releases.
-        ok('nouveautes : rien pour un nouveau joueur',g.is_hidden('#newsBox'));go('goNews');ok('nouveautes : a la demande',g.locator('#newsScreen li').count()>=9 and g.locator('#newsScreen h3').all_inner_texts()==['27 décembre 2026','26 décembre 2026','25 décembre 2026','24 décembre 2026'] and g.locator('#newsScreen h4').all_inner_texts()==['Fonctions','Interface et ergonomie','Fonctions','Interface et ergonomie','Fonctions','Fonctions','Interface et ergonomie'] and 'Sur la Carte' in g.locator('#newsScreen li').first.inner_text() and 'Menu' in g.locator('#newsScreen ul').nth(1).inner_text() and g.get_attribute('#goNews','aria-current')=='page');shot('nouveautes');go('goOpen')
+        ok('nouveautes : rien pour un nouveau joueur',g.is_hidden('#newsBox'));go('goNews');ok('nouveautes : a la demande',g.locator('#newsScreen li').count()>=9 and g.locator('#newsScreen h3').all_inner_texts()==['27 décembre 2026','26 décembre 2026','25 décembre 2026','24 décembre 2026'] and g.locator('#newsScreen h4').all_inner_texts()==['Fonctions','Interface et ergonomie','Fonctions','Interface et ergonomie','Fonctions','Fonctions','Interface et ergonomie'] and 'Si CCP refuse' in g.locator('#newsScreen li').first.inner_text() and 'Menu' in g.locator('#newsScreen ul').nth(1).inner_text() and g.get_attribute('#goNews','aria-current')=='page');shot('nouveautes');go('goOpen')
         old={'news':17,'since':None}
         def older(route):
             answer=route.fetch();route.fulfill(response=answer,json={**answer.json(),**old})
@@ -416,11 +422,16 @@ try:
         cells=lambda n:g.locator(f'#playerRows tbody tr:not(.more) td:nth-child({n})').all_inner_texts();head=lambda n:g.locator(f'#playerRows th:nth-child({n}) button')
         g.wait_for_function("()=>/^Nom 80000/.test(document.querySelector('#playerRows tbody td:nth-child(2)').innerText)");firms=cells(2)[0]
         ok('comptes connectes : corporation',firms.count('Nom 80000')==min(2,len(set(g.evaluate("players.all[0].accounts.flatMap(a=>a.characters.map(c=>c.cid%3))")))) and head(4).inner_text()=='Dernière connexion ↓')
+        ok('nouveaux joueurs : premiere ouverture','Aucun nouveau joueur depuis le' in g.inner_text('#playersNew') and g.locator('.fresh').count()==0)
         # Fictitious players: each column sorts both ways, unknown values stay last.
         g.evaluate("window.kept=players;const one=(label,cid,seen,lines)=>({ref:label,accounts:[{label,characters:cid.map(c=>({cid:c,name:'P'+c,synced:0}))}],seen,signins:lines,sessions:0,lines});players={all:[one('Bêta',[91,92,93,94],5e11,30),one('alpha',[95],0,200),one('Zeta',[96],9e11,4)],unreadable:0};[[91,'Corp C'],[92,'Corp B'],[93,'Corp B'],[94,'Corp A'],[95,null],[96,'Corp A']].forEach(x=>corporations.set(...x));drawPlayers()")
         ok('comptes connectes : plusieurs corporations',cells(1)==['Zeta','Bêta','alpha'] and cells(2)==['Corp A','Corp B · Corp A + 1','—'])
         head(1).click();up=cells(1);head(1).click();ok('comptes connectes : tri par nom',up==['alpha','Bêta','Zeta'] and cells(1)==up[::-1] and g.locator('#playerRows th').first.get_attribute('aria-sort')=='descending')
         head(2).click();up=cells(1);head(2).click();ok('comptes connectes : inconnu en dernier',up==['Zeta','Bêta','alpha'] and cells(1)==['Bêta','Zeta','alpha'])
+        g.evaluate("newFrom=1e12;players.all.forEach(p=>p.joined={alpha:2e12,Zeta:5e11}[p.accounts[0].label]||null);order={by:0,way:-1};drawPlayers()")
+        ok('nouveaux joueurs : repere',g.locator('.fresh').all_inner_texts()==['Nouveau'] and g.inner_text('#playersNew button').startswith('Nouveaux joueurs depuis le') and g.inner_text('#playersNew button').endswith(': 1') and 'alpha' in cells(1)[2]);g.click('#playersNew button')
+        ok('nouveaux joueurs : en premier','alpha' in cells(1)[0] and g.get_attribute('#playersNew button','aria-pressed')=='true');shot('admin-nouveaux');g.set_viewport_size({'width':390,'height':844});g.wait_for_timeout(200)
+        ok('nouveaux joueurs : smartphone',g.is_visible('.fresh') and g.locator('#playersNew button').bounding_box()['height']>=44 and g.evaluate('document.documentElement.scrollWidth<=innerWidth'));shot('admin-nouveaux-390');g.set_viewport_size({'width':1366,'height':850});g.click('#playersNew button');g.evaluate('newFrom=null;drawPlayers()')
         head(7).click();ok('comptes connectes : tri par nombre',cells(7)==['200','30','4'] and g.evaluate("document.activeElement.textContent")=='Lignes d’historique ↓');shot('admin-tri')
         g.set_viewport_size({'width':390,'height':800});g.select_option('#playersSort','0');ok('comptes connectes : tri sur telephone',cells(1)==['alpha','Bêta','Zeta'] and g.is_visible('#playersOrder') and g.evaluate('document.documentElement.scrollWidth<=innerWidth'));shot('admin-tri-390')
         g.set_viewport_size({'width':1366,'height':850});g.evaluate("players=kept;order={by:3,way:-1};drawPlayers()");ok('comptes connectes : choix du telephone cache',g.is_hidden('#playersOrder'))

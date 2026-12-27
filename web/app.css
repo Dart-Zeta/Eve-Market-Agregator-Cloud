@@ -376,3 +376,8 @@ body:lang(ko){word-break:keep-all}
 #profile #review #reviewWho .ledger .pick{color:#a8bed6!important}#profile #review #reviewWho .ledger .pick[aria-pressed=true]{color:#fff!important}#profile #review #reviewWho .goto{color:var(--c)!important}#profile #review #reviewWho .ledger tbody tr.chosen th{background:none}
 /* Every bar on the same width, whatever the length of the figures. */
 #review .slice>span:not(:first-child){min-width:134px;text-align:right}
+#access{margin:0 0 14px;padding:12px 18px;border:1px solid #a8794a;border-radius:12px;background:#2a1f14;color:#ffd696}#access p{margin:0 0 10px}#access .row{justify-content:flex-start;flex-wrap:wrap;gap:8px}#profile #access p{color:#ffd696}#profile #access button{width:auto;margin:0;min-height:44px;padding:6px 14px;overflow-wrap:anywhere}
+.phone #access{margin:0 0 12px}.phone #profile #access button{flex:1 1 100%}
+#playersNew{margin:0 0 12px}#playersNew p{margin:0;color:#a8bed6}#playersNew button{width:auto;margin:0;min-height:44px;color:#9be8b0;border:1px solid #3f8a5a;background:#12301f;text-align:left}#playersNew [aria-pressed=true]{background:#1d5534;color:#fff}
+#playerRows td span.fresh{width:max-content;margin:4px 0 0;padding:1px 9px;border-radius:20px;background:#1d5534;color:#c9f7d5;white-space:nowrap}
+.phone #aboutForum{display:inline-flex;align-items:center;min-height:44px}

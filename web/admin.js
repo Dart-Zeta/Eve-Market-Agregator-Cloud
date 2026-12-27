@@ -43,7 +43,15 @@ function firms(p){
  const n=new Map();for(const c of peopleOf(p)){const x=corporations.get(c.cid);if(x)n.set(x,(n.get(x)||0)+1)}
  return [...n].sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0],lang)).map(([x])=>x)
 }
+// New players: signed in for the first time since the administrator last opened this list. The server keeps that date, for the computer and the phone.
+// The tab remembers it for half an hour after the list is left, so that a reload keeps the marks.
+let newFrom=null,newFirst=false
+const isNew=p=>newFrom!=null&&p.joined>newFrom
+addEventListener('pagehide',()=>{if(newFrom!=null&&!$('playersView').hidden)sessionStorage.newFrom=newFrom+':'+Date.now()})
 async function showPlayers(){
+ // Written before the list is read: who signs in meanwhile is shown now and at the next opening, never missed.
+ const [from,left]=(sessionStorage.newFrom||'').split(':').map(Number),keep=newFrom??(left>Date.now()-1800000?from:null)
+ newFrom=(await api('admin-look',{keep})).from;sessionStorage.newFrom=newFrom+':'+Date.now()
  players=await readPlayers();drawPlayers()
  readCorporations(++reading)
 }
@@ -62,8 +70,14 @@ function drawPlayers(){
  const {all,unreadable}=players,number=v=>v.toLocaleString(localeOf(lang)),imported=p=>Math.max(0,...peopleOf(p).map(c=>c.synced||0))*1000
  // What each column is sorted on. Nothing known: last, both ways.
  const keys=[p=>title(p),p=>firms(p).join(' · ')||null,p=>peopleOf(p).length,p=>p.seen||null,p=>p.signins,p=>p.sessions,p=>p.lines,p=>imported(p)||null],key=keys[order.by]
- all.sort((a,b)=>{const x=key(a),y=key(b);return (x==null)-(y==null)||(x==null?0:order.way*(typeof x==='string'?x.localeCompare(y,lang,{sensitivity:'base',numeric:true}):x-y))||title(a).localeCompare(title(b),lang)})
+ const fresh=all.filter(isNew).length;if(!fresh)newFirst=false
+ all.sort((a,b)=>{if(newFirst&&isNew(a)!==isNew(b))return isNew(a)?-1:1;const x=key(a),y=key(b);return (x==null)-(y==null)||(x==null?0:order.way*(typeof x==='string'?x.localeCompare(y,lang,{sensitivity:'base',numeric:true}):x-y))||title(a).localeCompare(title(b),lang)})
  $('playersCount').textContent=t('Joueurs')+' : '+number(all.length)+' · '+t('Personnages')+' : '+number(all.reduce((n,p)=>n+p.accounts.reduce((m,a)=>m+a.characters.length,0),0))+(unreadable?' · '+t('Non valide')+' : '+unreadable:'')
+ $('playersNew').replaceChildren()
+ if(newFrom!=null){
+  const text=t(fresh?'Nouveaux joueurs depuis le {date} : {n}':'Aucun nouveau joueur depuis le {date}.').replace('{date}',day(newFrom)).replace('{n}',number(fresh)),e=node($('playersNew'),fresh?'button':'p',text)
+  if(fresh){e.type='button';e.className='secondary';e.title=t('Les afficher en premier');e.setAttribute('aria-pressed',String(newFirst));e.onclick=()=>{newFirst=!newFirst;pages.first('players');drawPlayers();$('playersNew').firstChild.focus()}}
+ }
  const names=['Compte','Corporation','Personnages','Dernière connexion','Connexions','Sessions ouvertes','Lignes d’historique','Dernier import'],head=$('playerRows').tHead.rows[0],body=$('playerRows').tBodies[0]
  const states={transfer:'Personnage transféré. Accès suspendu.',revoked:'Autorisation à renouveler',partial:'Import incomplet'}
  head.replaceChildren();body.replaceChildren()
@@ -77,7 +91,7 @@ function drawPlayers(){
  for(const p of pages.show($('playersPages'),'players',all,drawPlayers)){
   const tr=node(body,'tr',''),people=peopleOf(p),corps=firms(p),asked=people.some(c=>corporations.has(c.cid)),more=node(body,'tr','');more.hidden=!opened.has(title(p));more.className='more'
   const cells=[title(p),corps.length?corps.slice(0,2).join(' · ')+(corps.length>2?' + '+number(corps.length-2):''):asked?'—':'…',number(people.length),day(p.seen),number(p.signins),number(p.sessions),number(p.lines),day(imported(p))]
-  cells.forEach((v,i)=>{const td=node(tr,'td',v);td.dataset.label=t(names[i]);td.className=head.cells[i].className;if(i===1&&corps.length)td.title=corps.join('\n')})
+  cells.forEach((v,i)=>{const td=node(tr,'td',v);td.dataset.label=t(names[i]);td.className=head.cells[i].className;if(i===1&&corps.length)td.title=corps.join('\n');if(!i&&isNew(p))node(td,'span',t('Nouveau')).className='fresh'})
   // The worst state of the characters stays visible when the line is closed.
   const state=Object.keys(states).find(k=>people.some(c=>c.status===k));if(state)node(tr.lastChild,'span',t(states[state])).className='warn'
   const last=node(tr,'td',''),open=node(last,'button',t('Détail'));open.className='secondary';open.setAttribute('aria-expanded',String(!more.hidden));open.setAttribute('aria-label',t('Détail')+' : '+title(p))

@@ -44,7 +44,8 @@ http.createServer(async(req,res)=>{
  if(url.pathname==='/api/ema'){
   if(slow)await new Promise(r=>setTimeout(r,slow))
   if(broken){res.statusCode=502;return res.end('{}')}
-  let body='';for await(const x of req)body+=x
+  // The page may be left while a slow answer is prepared: that must not stop the server.
+  let body='';try{for await(const x of req)body+=x}catch{return}
   req.query=Object.fromEntries(url.searchParams);try{req.body=JSON.parse(body||'{}')}catch{}
   res.status=s=>{res.statusCode=s;return res};res.json=x=>{res.setHeader('Content-Type','application/json');res.end(JSON.stringify(x))}
   return handler(req,res)

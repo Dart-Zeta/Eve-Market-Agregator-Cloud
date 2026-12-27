@@ -48,7 +48,7 @@ export function mergeMeta(c,snap){
  if(accepted.has('orders')&&snap.open)Object.assign(c.counts,{buy:snap.open.filter(r=>r.buy).length,sell:snap.open.filter(r=>!r.buy).length})
  if(snap.areas)c.areas=Object.fromEntries(Object.entries({...c.areas,...snap.areas}).slice(-300))
  c.failures=snap.failures
- c.status=snap.failures.length?'partial':''
+ c.status=snap.failures.length?'partial':'';delete c.refused
  if(!snap.failures.length)c.synced=Math.floor(Date.now()/1000)
  return accepted
 }
