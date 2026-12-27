@@ -2,6 +2,11 @@
 // Add an entry at each release, with the same number as "release" in lib/config.js, and its texts in every language.
 // "list" holds what EMA can do, "look" what only changes the interface and its ease of use.
 const releases=[
+ {id:24,at:'2026-12-27T11:33:00Z',list:[
+  'Nouvel écran « Valorisation », en bêta, dans le menu Stock : la valeur de votre stock jour après jour, au prix de Jita ou au prix du marché local.',
+  'Il sépare l’effet des prix de celui des quantités, estime le gain latent et montre l’écart entre le marché local et Jita.',
+  'EMA lit les prix du marché une fois par jour, avec l’import. L’historique par objet commence donc à votre prochain import.',
+  'Cette partie est en bêta. Trouver les méthodes de valorisation les plus justes demandera peut-être du temps : les chiffres et les règles peuvent encore changer. Vos retours sont les bienvenus dans « Feedback ».']},
  {id:23,at:'2026-12-27T08:50:00Z',look:[
   'EMA est maintenant disponible en polonais, dans le choix de la langue.']},
  {id:22,at:'2026-12-27T08:30:00Z',list:[

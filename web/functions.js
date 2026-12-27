@@ -7,6 +7,7 @@ const functions={
  analysis:'Analyse',
  ranking:'Palmarès',
  stock:'Mes stocks',
+ valuation:'Valorisation',
  map:'Carte',
  balance:'Bilan',
  treasury:'Trésorerie',
@@ -27,6 +28,8 @@ const functions={
  rankpick:'Choix dans le Palmarès',
  stockfilter:'Filtres du stock',
  mapfilter:'Filtres de la carte',
+ worth:'Réglages de la valorisation',
+ curve:'Historique des prix d’un objet',
  fees:'Détail des prélèvements',
  copy:'Copie d’un nom',
  zoom:'Zoom sur la trésorerie',
@@ -46,4 +49,4 @@ const functions={
  export:'Export des données',
  restore:'Restauration d’un export'
 }
-const functionScreens=15
+const functionScreens=16

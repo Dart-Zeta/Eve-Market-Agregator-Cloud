@@ -24,6 +24,7 @@
 <button id="goRanking" data-i="Palmarès"></button></div>
 <div role="group" aria-labelledby="menuStock"><span id="menuStock" data-i="Stock"></span>
 <button id="goStock" data-i="Mes stocks"></button>
+<button id="goValuation"><span data-i="Valorisation"></span> (Beta)</button>
 <button id="goMap" data-i="Carte"></button></div>
 <div role="group" aria-labelledby="menuFinance"><span id="menuFinance"><span data-i="Finances"></span> (Beta)</span>
 <button id="goBalance" data-i="Bilan"></button>
@@ -133,6 +134,17 @@
  <div class="row pager" id="assetPager"><button class="secondary" id="assetPrev" data-i="Précédent"></button><span id="assetNo"></span><button class="secondary" id="assetNext" data-i="Suivant"></button><label><span data-i="Lignes par page"></span><select id="assetPerPage"><option>10</option><option>50</option><option>100</option></select></label></div>
 </div>
 
+<div id="valuation" hidden>
+ <p id="worthBeta" data-i="Cette partie est en bêta. Trouver les méthodes de valorisation les plus justes demandera peut-être du temps : les chiffres et les règles peuvent encore changer. Vos retours sont les bienvenus dans « Feedback »."></p>
+ <div class="row" id="worthBar"><div class="pair" role="group" id="worthSpans"></div><div class="pair" role="group" id="worthModes"></div></div>
+ <div id="worthNote" class="say" role="status"></div><div id="worthCards" class="cards"></div>
+ <div id="worthBody" hidden><div class="part"><div class="row title"><h3 data-i="Valeur du stock"></h3><span>ISK · EVE Time</span></div><div id="worthChart" class="draw"></div></div>
+  <div class="part"><div class="row title"><h3 data-i="Pourquoi elle a changé"></h3><p class="key"><span data-i="Cumul depuis le début de la période"></span><span><i class="priced"></i><span data-i="Effet des prix"></span></span><span><i class="moved"></i><span data-i="Effet des quantités"></span></span></p></div><div id="effectChart" class="draw"></div></div>
+  <div class="part"><div class="row title"><h3 data-i="Valeur par objet"></h3><p data-i="Cliquez sur un objet pour voir l’historique de ses prix."></p></div><div id="worthItems" class="gridWrap" tabindex="0"></div><button type="button" class="secondary worthMore" id="worthItemsMore" hidden></button></div>
+  <div class="part"><div class="row title"><h3 data-i="Écart entre le marché local et Jita"></h3><p id="gapTotal"></p></div><div id="worthGaps" class="gridWrap" tabindex="0"></div><button type="button" class="secondary worthMore" id="worthGapsMore" hidden></button><p id="gapEmpty" class="none" data-i="Aucun objet avec un prix lu à la fois sur place et à Jita." hidden></p></div>
+  <div id="worthEnd" class="say"></div></div>
+</div>
+
 <div id="mapView" hidden>
  <div class="row sub"><div class="notes"><p id="mapBasis"></p><p id="mapDate"></p></div><button class="secondary" id="mapReset" data-i="Réinitialiser les filtres"></button></div>
  <p id="mapWarning" class="warning" role="status" hidden></p>
@@ -196,6 +208,7 @@
 <p lang="en">© CCP hf. EVE Online and the EVE logo are the registered trademarks of CCP hf. All rights are reserved worldwide. EMA Cloud is an independent project. CCP hf. does not endorse it, is not affiliated with it and is not responsible for its content or functioning.</p></footer>
 <dialog id="dialog"><form method="dialog"><p id="dialogText"></p><input id="dialogInput" maxlength="40" autocomplete="off" aria-labelledby="dialogText"><div class="row"><button id="dialogCancel" class="secondary" value="" formnovalidate></button><button id="dialogOk" value="ok"></button></div></form></dialog>
 <dialog id="adviceBox" aria-labelledby="adviceTitle"><h2 id="adviceTitle" data-i="Conseil"></h2><div id="adviceText"></div><div class="row"><button class="secondary" id="adviceClose" data-i="Fermer"></button><button id="adviceUse" data-i="Utiliser cette méthode"></button></div></dialog>
+<dialog id="curveBox" aria-labelledby="curveTitle"><div class="row head"><h2 id="curveTitle"></h2><button class="secondary" id="curveClose" data-i="Fermer"></button></div><dl id="curveFacts"></dl><h3 data-i="Historique des prix"></h3><p class="key" id="curveKey"></p><div id="curveChart" class="draw"></div><p id="curveSaid" role="status"></p></dialog>
 <dialog id="newsBox" aria-labelledby="newsTitle"><h2 id="newsTitle" data-i="Nouveautés"></h2><p data-i="Ce qui a changé depuis votre dernière visite."></p><div id="newsLatest"></div><div class="row"><button class="secondary" id="newsAll" data-i="Voir toutes les nouveautés"></button><button id="newsOk" data-i="Compris" autofocus></button></div></dialog>
 <dialog id="aboutBox" aria-labelledby="aboutTitle"><div class="row head"><h2 id="aboutTitle" data-i="À propos"></h2><button class="secondary" id="aboutClose" data-i="Fermer"></button></div><div id="aboutPlace"><article id="aboutText">
 <h3 data-i="À quoi sert EMA Cloud"></h3>
@@ -231,4 +244,4 @@
 <nav id="phoneNav" hidden><button data-to="summary"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-7 9 7v9H3z"/><path d="M10 20v-6h4v6"/></svg><span data-i="Synthèse"></span></button><button data-to="open"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10"/></svg><span data-i="Ordres"></span></button><button data-to="stock"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8l9-5 9 5v8l-9 5-9-5z"/><path d="M3 8l9 5 9-5M12 13v8"/></svg><span data-i="Stock"></span></button><button data-to="more" data-unread="" id="goMore"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h.01M12 12h.01M19 12h.01"/></svg><span data-i="Plus"></span></button></nav>
 <dialog id="phoneSheet" aria-labelledby="phoneName"><h2 id="phoneName"></h2><dl id="phoneFacts"></dl><p id="phoneCopy"></p><button class="secondary" id="phoneClose" data-i="Fermer"></button></dialog>
 <noscript>JavaScript is required.</noscript>
-<script src="/texts.js"></script><script src="/zone.js"></script><script src="/demo.js"></script><script src="/map.js"></script><script src="/charts.js"></script><script src="/finance.js"></script><script src="/odds.js"></script><script src="/profit.js"></script><script src="/ranking.js"></script><script src="/feedback.js"></script><script src="/menu.js"></script><script src="/mobile.js"></script><script src="/news.js"></script><script src="/functions.js"></script><script src="/uses.js"></script><script src="/app.js"></script></html>
+<script src="/texts.js"></script><script src="/zone.js"></script><script src="/demo.js"></script><script src="/map.js"></script><script src="/charts.js"></script><script src="/finance.js"></script><script src="/odds.js"></script><script src="/profit.js"></script><script src="/worth.js"></script><script src="/ranking.js"></script><script src="/feedback.js"></script><script src="/menu.js"></script><script src="/mobile.js"></script><script src="/news.js"></script><script src="/functions.js"></script><script src="/uses.js"></script><script src="/app.js"></script></html>

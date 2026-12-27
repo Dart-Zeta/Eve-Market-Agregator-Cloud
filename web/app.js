@@ -29,7 +29,7 @@ let book=null,page=0,feesPage=0,feesPushed=false
 // Name of the administrator's character in the game, public at their request.
 const administrator='Dart Ofrez'
 // One address per screen, so the browser's back button and the administration return to it.
-const screens={summary:['goSummary','Synthèse'],open:['goOpen','Ordres en cours'],all:['goAll','Historique'],analysis:['goAnalysis','Analyse'],ranking:['goRanking','Palmarès'],stock:['goStock','Mes stocks'],map:['goMap','Carte'],balance:['goBalance','Bilan'],treasury:['goTreasury','Trésorerie'],centres:['goCentres','Centres de profit'],forecast:['goForecast','Prévision'],accounts:['goAccounts','Comptes EVE'],about:['goAbout','À propos'],news:['goNews','Nouveautés'],feedback:['goFeedback','Feedback'],more:['goMore','Plus']}
+const screens={summary:['goSummary','Synthèse'],open:['goOpen','Ordres en cours'],all:['goAll','Historique'],analysis:['goAnalysis','Analyse'],ranking:['goRanking','Palmarès'],stock:['goStock','Mes stocks'],valuation:['goValuation','Valorisation'],map:['goMap','Carte'],balance:['goBalance','Bilan'],treasury:['goTreasury','Trésorerie'],centres:['goCentres','Centres de profit'],forecast:['goForecast','Prévision'],accounts:['goAccounts','Comptes EVE'],about:['goAbout','À propos'],news:['goNews','Nouveautés'],feedback:['goFeedback','Feedback'],more:['goMore','Plus']}
 let screen='summary',feesOpen=false
 const isBrief=name=>name==='summary',onBook=['summary','open','all','analysis','ranking'],onFinance=['balance','treasury','centres','forecast']
 // Today's sales first on the summary, everything elsewhere: each keeps its own choice of side and period.
@@ -91,7 +91,7 @@ function switchScreen(){
  const manage=screen==='accounts'
  document.body.classList.toggle('manage',manage)
  document.body.classList.toggle('connected',!!profile||loading||failed)
- $('book').hidden=!book||!onBook.includes(screen);$('summary').hidden=!isBrief(screen);$('ordersPart').hidden=!['open','all'].includes(screen);$('ranking').hidden=screen!=='ranking';$('side').parentNode.hidden=screen==='ranking';$('analysis').hidden=$('metaField').hidden=screen!=='analysis';$('totals').hidden=screen==='ranking';$('counters').hidden=['analysis','ranking'].includes(screen);$('itemTypeField').hidden=$('findField').hidden=screen==='analysis';$('assets').hidden=$('blocksField').hidden=!book||screen!=='stock';$('mapView').hidden=!book||screen!=='map'
+ $('book').hidden=!book||!onBook.includes(screen);$('summary').hidden=!isBrief(screen);$('ordersPart').hidden=!['open','all'].includes(screen);$('ranking').hidden=screen!=='ranking';$('side').parentNode.hidden=screen==='ranking';$('analysis').hidden=$('metaField').hidden=screen!=='analysis';$('totals').hidden=screen==='ranking';$('counters').hidden=['analysis','ranking'].includes(screen);$('itemTypeField').hidden=$('findField').hidden=screen==='analysis';$('assets').hidden=$('blocksField').hidden=!book||screen!=='stock';$('mapView').hidden=!book||screen!=='map';$('valuation').hidden=!book||screen!=='valuation'
  $('finance').hidden=!book||!onFinance.includes(screen);$('financeZone').hidden=zone===eveTime;for(const id of ['balanceMonth','cashStep','centreBy','horizon'])if($('finance').hidden)$(id).hidden=true
  for(const el of document.querySelectorAll('.mapField'))el.hidden=$('mapView').hidden
  $('management').hidden=!manage;$('aboutScreen').hidden=screen!=='about';$('newsScreen').hidden=screen!=='news';$('feedbackScreen').hidden=screen!=='feedback';for(const id of ['accounts','characters'])$(id).hidden=['about','news','feedback'].includes(screen)
@@ -158,7 +158,7 @@ async function loadBook(){
  for(const [character,type,location,quantity,copies=0] of extras.stock)for(const [n,copy] of [[quantity-copies,false],[copies,true]])if(n)rows.push({mode:'stock',ref:'',character,date:'',buy:false,type,location,total:n,left:0,price:0,copy})
  await nameEverything(data)
  book=data
- page=tradesPage=0
+ page=tradesPage=0;worth.stale()
  renderBook()
 }
 function partialMessage(c){
@@ -462,6 +462,7 @@ function renderBook(){
  if(phone.shortScreen()){phone.render();return}
  if(screen==='stock'){renderAssets();return}
  if(screen==='map'){renderMap();return}
+ if(screen==='valuation'){worth.render(chosenPeople());return}
  if(onFinance.includes(screen)){finance.show(chosenPeople());return}
  const people=chosenPeople(),every=screen==='all',brief=isBrief(screen),charts=screen==='analysis'
  const types=new Map(),cats=new Map(),metas=new Map()
@@ -895,7 +896,7 @@ function eraseAccount(a){
 $('eraseSure').onchange=()=>{$('eraseOk').disabled=!$('eraseSure').checked}
 $('eraseExport').onclick=async()=>{$('eraseExport').disabled=true;await run(exportData);$('eraseExport').disabled=false}
 function clearSession(){
- book=null;jobs=null;clearTimeout(saving);saving=0;readPrefs();stockMap.clear();analysis.clear();finance.clear();feedback.clear();phone.clear();uses.clear();feesSize=10;$('jobs').hidden=true;resetFilters();delete sessionStorage.screen
+ book=null;jobs=null;clearTimeout(saving);saving=0;readPrefs();stockMap.clear();analysis.clear();finance.clear();worth.clear();feedback.clear();phone.clear();uses.clear();feesSize=10;$('jobs').hidden=true;resetFilters();delete sessionStorage.screen
  history.replaceState(null,'','/');readAddress()
  for(const key of ['lines','itemType','category','itemTypePanel','categoryPanel','counters','tradesDate','tradesEmpty','bars','cash','worth','nextRead','assetBlocks','assetDate','oldest','lastImport','columns','basis','mapBasis','mapDate','mapWarning','assetWarning','placePanel','assetPlacePanel','blocksPanel','hubsPanel','hubs','place','assetPlace','blocks','remaining','orderWarning'])$(key).replaceChildren()
  for(const id of ['assetCategory','assetGroup','assetMeta','meta','mapCategory','mapItem'])for(const x of [id,id+'Panel'])$(x).replaceChildren()
@@ -1023,6 +1024,7 @@ async function importAll(people,{skipped=[],keep}={}){
   await loadBook()
  }catch(e){$('status').className='error';$('status').textContent=errorText(e)}
  finally{clearInterval(ticking);importing=busy=false;lock();draw()}
+ worth.refresh()
  if(keep)fading=setTimeout(()=>{if(!$('status').className)$('status').textContent=''},8000)
  if(jobs?.every(fine))closing=setTimeout(closeJobs,10000)
 }
@@ -1061,6 +1063,7 @@ $('aboutPrivacy').onclick=()=>$('privacy').click()
 $('privacy').onclick=()=>ask(['EMA enregistre le nom, l’identifiant et l’autorisation de lecture de vos personnages, leurs soldes, ordres, transactions, frais de marché et stocks. Aucun mot de passe n’est demandé ni conservé.',
  'Pour chaque transaction, EMA conserve aussi le nom public et la corporation du client ou du vendeur, chiffrés. Vous seul les voyez dans EMA.',
  'Pour les finances, EMA conserve aussi la date, la nature et le montant de vos autres mouvements d’ISK, ainsi que la valeur de vos avoirs à chaque import. Les textes et les noms du journal ne sont pas conservés.',
+ 'Pour la valorisation, EMA conserve chaque jour les quantités de vos objets et leur prix sur le marché public. Pour lire ces prix, seuls un type d’objet et une région sont demandés à CCP.',
  'Ces données servent uniquement à afficher votre suivi commercial. Elles ne sont ni vendues, ni montrées aux autres joueurs.',
  'L’administrateur du site voit le nom des comptes et des personnages, leur corporation, les connexions et la date des mises à jour. Il peut effacer un historique. Ses écrans n’affichent ni ordres, ni prix, ni soldes.',
  'Dans Feedback, tous les joueurs connectés voient vos messages et votre pseudonyme, jamais le nom de vos personnages. Vos messages sont effacés avec votre profil.',

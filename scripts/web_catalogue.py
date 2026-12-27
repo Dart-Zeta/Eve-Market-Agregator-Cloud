@@ -41,5 +41,17 @@ def main():
         'systems':[[s,systems[s]['name']['en'],round((x-left)/scale),round((y-top)/scale),security(systems[s]['securityStatus']),used.index(systems[s]['regionID'])] for s,x,y in zip(ids,xs,ys)],
         'gates':[[at[a],at[b],kind(a,b)] for a,b in gates if a in at and b in at],
         'stations':{s['stationID']:at[s['solarSystemID']] for s in rows(tables,'npcStations') if s['solarSystemID'] in at}})
+    # For the server: stations of each region, as differences in base 36, to read the market where an item is.
+    def short(n):
+        text=''
+        while True:
+            text='0123456789abcdefghijklmnopqrstuvwxyz'[n%36]+text;n//=36
+            if not n:return text
+    held={}
+    for s in rows(tables,'npcStations'):held.setdefault(systems[s['solarSystemID']]['regionID'],[]).append(s['stationID']) if s['solarSystemID'] in systems else None
+    lines=[]
+    for r,list_ in sorted(held.items()):
+        list_=sorted(list_);lines.append(" %d:'%s'"%(r,','.join(short(b-a) for a,b in zip([60000000]+list_,list_))))
+    (root/'web/lib/places.js').write_text('// Built by scripts/web_catalogue.py from the official EVE static data. Do not edit.\nconst regions={\n'+',\n'.join(lines)+'}\nconst places=new Map()\nfor(const [region,list] of Object.entries(regions)){let id=60000000;for(const step of list.split(\',\'))places.set(id+=parseInt(step,36),+region)}\n// Region of a station, by number. Undefined for a player structure or a place in space.\nexport const regionOf=place=>places.get(place)\n',encoding='utf8',newline='\n')
     print('Catalogue :',len(types),'objets,',len(places),'stations')
 main()

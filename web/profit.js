@@ -32,7 +32,7 @@ const profit=(()=>{
    if(!all)fees.push({id:f.character,at,place:null,amount:f.amount})
    else for(const x of match)fees.push({id:f.character,at,place:x.place,known:x.known,amount:f.amount*x.value/all})
   }
-  return book.study={sales,fees}
+  return book.study={sales,fees,held}
  }
  function centres(by,from,to){
   const {sales,fees}=study(),rows=new Map(),inside=x=>x.at>=from&&x.at<to&&people.has(x.id)
@@ -374,6 +374,8 @@ const profit=(()=>{
    for(const id of ['centreCards','centreNote','centreEnd','centreChart','centreMore','forecastCards','forecastNote','forecastEnd','forecastChart'])$(id).replaceChildren()
    for(const id of ['centreRows','outlookRows','forecastRows','pastRows']){$(id).tHead.rows[0].replaceChildren();$(id).tBodies[0].replaceChildren()}
   },
+  // Average purchase price of what is left, per item: {n: quantity, v: cost}.
+  costs:()=>study().held,
   // For the checks: what is drawn.
   state:()=>state
  }

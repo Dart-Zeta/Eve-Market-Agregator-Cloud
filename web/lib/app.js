@@ -3,8 +3,10 @@ import {store} from './store.js'
 import {resealPage} from './blobstore.js'
 import {id,hash,requireOk,fail,chars,seal,open} from './util.js'
 import {login,scopes,exchange,revoke} from './sso.js'
-import {download,due,pauseOf,resolve,whois,averages,locate,liquidity} from './esi.js'
-import {largest} from './ledger.js'
+import {download,due,pauseOf,resolve,whois,averages,locate,liquidity,bookOf,curveOf,marketOf} from './esi.js'
+import {largest,dayOf} from './ledger.js'
+import {regionOf} from './places.js'
+import {study,unread,jita,plexItem} from '../valuation.js'
 import {plan,shown,readAuto,saveAuto,maxDays,again} from './auto.js'
 const session=28800000,pageSize=12000,feePage=10000,clientPage=20000
 const label=x=>{requireOk(typeof x==='string'&&x.trim()&&x.trim().length<=40);return x.trim()}
@@ -72,6 +74,44 @@ export async function syncCharacter(uid,cid,guard=()=>{},manual=false){
  const main=largest(c,snap);if(main.length)snap.market=await liquidity(main,6000)
  await store.saveSync(uid,cid,snap,guard)
  return {state:snap.failures.length?'partial':'updated'}
+}
+// Prices of the day for what the players hold: the cheapest sell order in the station of the item and in Jita, read together.
+// Only an item type and a region are sent to CCP. The largest values come first, and one answer serves every player.
+// What could not be read before "until" keeps CCP's average price, and is asked again at the next call. Returns the number of lines left.
+const forge=10000002
+export async function quote(uids,until,guard=()=>{}){
+ const days=[...new Set([dayOf(Date.now()-7200000),dayOf(Date.now())])],wanted=new Map(),found=new Map(),owners=[]
+ for(const uid of uids){
+  let d;try{d=await store.load(uid)}catch{continue}
+  const areas=new Map(chars(d).flatMap(c=>Object.entries(c.areas||{}).map(([place,[region]])=>[Number(place),region]))),region=place=>regionOf(place)||areas.get(place)
+  let any=false
+  for(const [day,,r] of await store.worth(uid,chars(d).map(c=>c.id),days[0]))if(days.includes(day))for(const l of r.l)if(unread(l)){
+   any=true;const value=(l[2]+l[3])*l[4]
+   for(const x of new Set([marketOf(l[0],forge),marketOf(l[0],region(l[1]))]))if(x){const k=x+'/'+l[0];wanted.set(k,Math.max(value,wanted.get(k)||0))}
+  }
+  if(any)owners.push([uid,region])
+ }
+ const queue=[...wanted].sort((x,y)=>y[1]-x[1]).map(x=>x[0])
+ await Promise.all(Array.from({length:12},async()=>{for(let k;Date.now()<until&&(k=queue.shift());){const [region,type]=k.split('/').map(Number),book=await bookOf(region,type);if(book)found.set(k,book)}}))
+ let left=0
+ for(const [uid,region] of owners)try{
+  let mine=0
+  await store.fillWorth(uid,days,r=>{
+   let any=false
+   for(const l of r.l)if(unread(l)){
+    const look=(n,area,place)=>{
+     if(l[n+1]!=null)return
+     // A place in space or an unknown structure has no public market.
+     const book=area?found.get(marketOf(l[0],area)+'/'+l[0]):new Map();if(!book)return
+     const [sell=null,orders=0,buy=null]=book.get(l[0]===plexItem?0:place)||[];l[n]=sell;l[n+1]=orders;l[n+2]=buy&&Number(buy.toPrecision(5));any=true
+    }
+    look(5,forge,jita);look(8,region(l[1]),l[1]);if(unread(l))mine++
+   }
+   return any
+  },guard)
+  left+=mine
+ }catch(e){console.warn('EMA prices',e.reason||'failed')}
+ return left
 }
 export async function dispatch(action,p,token){
  let uid,current,d
@@ -222,6 +262,20 @@ export async function dispatch(action,p,token){
  }
  if(action==='extras')return store.extras(uid,d,p.from??null,feePage)
  if(action==='ledger')return store.ledger(uid,d,p.from??null,feePage)
+ if(action==='worth'){
+  // Valuation of the stock of some characters over 7, 30 or 90 days, or since the first record (0).
+  const own=new Set(chars(d).map(c=>c.id));requireOk([0,7,30,90].includes(p.days)&&Array.isArray(p.characters)&&p.characters.length<=own.size&&p.characters.every(x=>own.has(x)))
+  const back=n=>dayOf(Date.now()-n*86400000)
+  return study(await store.worth(uid,p.characters,p.days?back(p.days+7):''),p.days?back(p.days):'')
+ }
+ if(action==='worth-read')return {left:await quote([uid],Date.now()+45000,guard)}
+ if(action==='price-history'){
+  // As the Price History screen of the game: by region, never by station.
+  const whole=x=>Number.isSafeInteger(x)&&x>0;requireOk(whole(p.type)&&p.type<2147483648&&(p.place==null||whole(p.place)))
+  const local=p.place==null?null:regionOf(p.place)||chars(d).map(c=>c.areas?.[p.place]?.[0]).find(Boolean),regions=[...new Set([marketOf(p.type,forge),...local?[marketOf(p.type,local)]:[]])]
+  const [names,...lists]=await Promise.all([resolve(regions),...regions.map(r=>curveOf(r,p.type))])
+  return {curves:regions.map((r,n)=>({region:r,name:names[r]||'#'+r,days:lists[n]}))}
+ }
  if(action==='clients'){
   const all=Object.entries(await store.clients(uid,d)).flatMap(([c,list])=>list.map((x,n)=>[Number(c),n,...x.slice(0,4)])),start=p.from??0
   requireOk(Number.isSafeInteger(start)&&start>=0)
@@ -337,6 +391,8 @@ export async function daily(budget=240000){
    results[c.id]=state;done[state]++
   }
  }
+ // Market prices once every character is read, so that they never delay an import.
+ done.unpriced=await quote(all,Math.min(Math.max(stop,Date.now())+25000,stop+35000)).catch(()=>-1)
  await store.saveSetting?.('run',{...run,finished:Date.now(),pending:Object.values(run.results).some(r=>Object.values(r).some(x=>again.includes(x)))})
  return done
  async function one(uid,c,seen){

@@ -112,8 +112,8 @@ $('goUsage').onclick=()=>{location.hash='#usage'}
 $('goFunctions').onclick=()=>{location.hash='#functions'}
 $('goSystem').onclick=()=>{location.hash='#system'}
 window.onhashchange=()=>run(show)
-// Use of each screen and function, the most used first. Those nobody uses stay in the list: that is what it is for.
-let used=null
+// Use of each screen and function by the players, the most used first. Those nobody uses stay in the list: that is what it is for.
+let used=null,usedOrder={by:2,way:-1}
 async function showFunctions(){used=await api('admin-functions');drawFunctions()}
 function drawFunctions(){
  $('functionsNone').hidden=!!used.spans;$('functionsBody').hidden=!used.spans;if(!used.spans)return
@@ -121,15 +121,19 @@ function drawFunctions(){
  // A trend needs a whole earlier period.
  const compared=used.since&&Date.parse(used.since)<=Date.parse(used.today)-(2*span-1)*dayMs
  $('functionsSince').textContent=(used.since?t('Mesuré depuis le')+' '+new Date(used.since).toLocaleDateString(localeOf(lang),{timeZone:'UTC'})+' · EVE Time':t('Aucune mesure pour le moment.'))+' · '+t('Joueurs actifs')+' : '+number(active)
- const none={players:0,computer:0,phone:0,own:0,before:0},rows=Object.entries(functions).map(([key,name],i)=>{const x=list[key]||none;return {...x,name:t(name),kind:t(i<functionScreens?'Écran':'Action'),all:x.computer+x.phone}})
- rows.sort((a,b)=>b.all-a.all||b.players-a.players||b.own-a.own||a.name.localeCompare(b.name,lang))
- const names=['Fonction','Type','Utilisations','Joueurs','Part des joueurs actifs','Ordinateur','Smartphone','Tendance','Administrateurs'],head=$('functionRows').tHead.rows[0],body=$('functionRows').tBodies[0];head.replaceChildren();body.replaceChildren()
- names.forEach((k,i)=>{node(head,'th',t(k)).className=i>1?'num':''})
- for(const r of rows){
-  const tr=node(body,'tr','');tr.className=r.all?'':'off'
-  const trend=!compared||!r.before?'—':(r.all>=r.before?'+':'−')+percent(Math.abs(r.all/r.before-1))
-  ;[r.name,r.kind,number(r.all),number(r.players),active?percent(r.players/active):'—',number(r.computer),number(r.phone),trend,number(r.own)].forEach((v,i)=>{const td=node(tr,'td',v);td.className=i>1?'num':'';td.dataset.label=t(names[i])})
- }
+ const none={players:0,computer:0,phone:0,before:0},rows=Object.entries(functions).map(([key,name],i)=>{const x=list[key]||none,all=x.computer+x.phone;return {...x,name:t(name),kind:t(i<functionScreens?'Écran':'Action'),all,part:active?x.players/active:null,trend:compared&&x.before?all/x.before-1:null}})
+ // Name, what it is sorted on, text. Nothing known: last, both ways. Ties: the most used first, then by name.
+ const columns=[['Fonction',r=>r.name,r=>r.name],['Type',r=>r.kind,r=>r.kind],['Utilisations',r=>r.all,r=>number(r.all)],['Joueurs',r=>r.players,r=>number(r.players)],['Part des joueurs actifs',r=>r.part,r=>r.part==null?'—':percent(r.part)],['Ordinateur',r=>r.computer,r=>number(r.computer)],['Smartphone',r=>r.phone,r=>number(r.phone)],['Tendance',r=>r.trend,r=>r.trend==null?'—':(r.trend>=0?'+':'−')+percent(Math.abs(r.trend))]]
+ const key=columns[usedOrder.by][1],head=$('functionRows').tHead.rows[0],body=$('functionRows').tBodies[0],pick=$('functionsSort');head.replaceChildren();body.replaceChildren()
+ rows.sort((a,b)=>{const x=key(a),y=key(b);return (x==null)-(y==null)||(x==null?0:usedOrder.way*(typeof x==='string'?x.localeCompare(y,lang,{sensitivity:'base',numeric:true}):x-y))||b.all-a.all||b.players-a.players||a.name.localeCompare(b.name,lang)})
+ const sortOn=i=>{usedOrder={by:i,way:usedOrder.by===i?-usedOrder.way:i<2?1:-1};drawFunctions()}
+ columns.forEach(([k],i)=>{
+  const th=node(head,'th',''),on=usedOrder.by===i;th.className=i>1?'num':'';if(on)th.setAttribute('aria-sort',usedOrder.way===1?'ascending':'descending')
+  const b=node(th,'button',t(k)+(on?usedOrder.way===1?' ↑':' ↓':''));b.type='button';b.onclick=()=>{sortOn(i);head.cells[i].firstChild.focus()}
+ })
+ // On a phone the lines are cards without a header.
+ pick.replaceChildren(...columns.map(([k],i)=>new Option(t(k),i)));pick.value=usedOrder.by;pick.onchange=()=>sortOn(+pick.value)
+ for(const r of rows){const tr=node(body,'tr','');tr.className=r.all?'':'off';columns.forEach(([k,,write],i)=>{const td=node(tr,'td',write(r));td.className=i>1?'num':'';td.dataset.label=t(k)})}
 }
 $('functionsSpan').onchange=()=>drawFunctions()
 async function showSystem(){

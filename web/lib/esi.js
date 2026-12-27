@@ -10,7 +10,7 @@ const knownOf=(c,route)=>{const k=c.esi?.[route];return format[route]&&k?.v!==fo
 // CCP blocks the whole application, so every request of this instance waits.
 let pausedUntil=0
 // For the checks: forget the pause and the prices kept in memory.
-export const resetPause=()=>{pausedUntil=0;market={until:0,prices:null};histories.clear();offered.clear();historyPause=0;historyCalls=[]}
+export const resetPause=()=>{pausedUntil=0;market={until:0,prices:null};histories.clear();offered.clear();historyPause=0;historyCalls=[];books.clear();curves.clear()}
 export const due=c=>routes.some(r=>!(knownOf(c,r)?.expires>Date.now()))
 export const pauseOf=c=>Math.max(pausedUntil,c.esi?.pause||0)
 function limits(res){
@@ -209,6 +209,50 @@ async function sellers(region,type){
   for(const x of await r.json())if(!x.is_buy_order)value.push([x.location_id,x.price,String(x.order_id)])
  }
  return keep(offered,k,{value,until:Date.now()+900000}).value
+}
+// Market of an item in a region, per place: [lowest sell price, number of sell orders, highest buy price]. Null without an answer.
+// PLEX has one market for the whole game: its only place is 0.
+const books=new Map()
+export async function bookOf(region,type){
+ const k=region+'/'+type,old=books.get(k)
+ if(old?.until>Date.now())return old.value
+ if(pausedUntil>Date.now())return null
+ const value=new Map()
+ try{
+  for(let page=1,pages=1;page<=Math.min(pages,5);page++){
+   const r=await fetch(base+'markets/'+region+'/orders?order_type=all&type_id='+type+'&page='+page,{headers:agent,signal:AbortSignal.timeout(8000)})
+   limits(r)
+   // An item CCP does not trade there: read, and nobody sells it.
+   if([400,404].includes(r.status)){await r.body?.cancel();break}
+   if(!r.ok){await r.body?.cancel();return null}
+   pages=Number(r.headers.get('x-pages')||1)
+   for(const x of await r.json()){
+    const place=type===plex?0:x.location_id;let v=value.get(place);if(!v)value.set(place,v=[null,0,null])
+    if(x.is_buy_order)v[2]=Math.max(v[2]??0,x.price);else{v[0]=Math.min(v[0]??Infinity,x.price);v[1]++}
+   }
+  }
+ }catch{return null}
+ return keep(books,k,{value,until:Date.now()+1800000}).value
+}
+export const marketOf=(type,region)=>type===plex?plexRegion:region
+// Daily prices of an item in a region, as in the game: [day, average, lowest, highest, quantity]. Null without an answer.
+const curves=new Map()
+export async function curveOf(region,type){
+ const k=region+'/'+type,now=Date.now(),old=curves.get(k)
+ if(old?.until>now)return old.value
+ historyCalls=historyCalls.filter(x=>x>now-60000)
+ if(historyPause>now||pausedUntil>now||historyCalls.length>=60)return null
+ historyCalls.push(now)
+ try{
+  const r=await fetch(base+'markets/'+region+'/history?type_id='+type,{headers:agent,signal:AbortSignal.timeout(8000)})
+  if([420,429,500].includes(r.status))historyPause=now+60000
+  if(r.status===420)limits(r)
+  const none=[400,404].includes(r.status);if(none||!r.ok)await r.body?.cancel()
+  if(!none&&!r.ok)return null
+  const value=none?[]:(await r.json()).map(x=>[x.date,x.average,x.lowest,x.highest,x.volume])
+  if(curves.size>300)curves.delete(curves.keys().next().value)
+  curves.set(k,{value,until:now+3600000});return value
+ }catch{return null}
 }
 // list: [{type,place,region,price,own}], own being the player's orders. Answers [{type,place,pace,volume,rivals}]: items one more seller can hope to sell per day.
 // What could not be read in time is left out.

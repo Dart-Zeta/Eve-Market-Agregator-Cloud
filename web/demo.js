@@ -84,6 +84,29 @@ window.emaDemo=(()=>{
   }
   data.ledger={moves,days,next:null}
  }
+ // Valuation: quantities of each day, worked out backwards from today's stock, and invented prices that move a little every day.
+ const wave=(seed,n)=>Math.sin(seed*12.9+n*.21)*.6+Math.sin(seed*7.3+n*.083)*.9+Math.sin(seed*3.1+n*.57)*.25
+ const priced=[...items,[519,1150000],[2048,620000]],jitaOf=(type,n)=>{const p=priced.find(x=>x[0]===type)?.[1];return p?Number((p*1.04*(1+.045*wave(type%17+1,-n))).toPrecision(5)):null}
+ function records(ids,span){
+  const day=86400000,today=Math.floor(Date.now()/day)*day,out=[],average=Object.fromEntries(priced.map(([type,p])=>[type,p]))
+  for(const c of data.accounts.flatMap(a=>a.characters))if(ids.includes(c.id)){
+   const held=new Map(),sale=new Map(),add=(map,type,place,n)=>{const k=type+'|'+place;map.set(k,Math.max(0,(map.get(k)||0)+n))},mine=data.rows.filter(r=>r.character===c.id)
+   for(const [who,type,place,n,copies=0] of data.stock)if(who===c.id&&average[type])add(held,type,place,n-copies)
+   for(const r of mine)if(r.mode==='open'&&!r.buy)add(sale,r.type,r.location,r.left)
+   const trades=mine.filter(r=>r.mode==='trades').sort((a,b)=>Date.parse(b.date)-Date.parse(a.date));let t=0
+   for(let n=0;n<=(span||119);n++){
+    const list=[]
+    for(const k of new Set([...held.keys(),...sale.keys()])){
+     const [type,place]=k.split('|').map(Number),jita=jitaOf(type,n),far=[1,1.02,1.07,1.18][places.indexOf(place)]??1.25,own=type%5+place%7,sellers=place===places[0]?14:own%9
+     if(jita)list.push([type,place,held.get(k)||0,sale.get(k)||0,average[type],jita,14+type%9,null,sellers?place===places[0]?jita:Number((jita*(far+.05*wave(own,-n))).toPrecision(5)):null,sellers,null])
+    }
+    out.push([new Date(today-n*day).toISOString().slice(0,10),c.id,{at:today-n*day,u:1,left:0,l:list}])
+    // Half of the trades came from or went to this stock: the rest was handled elsewhere.
+    for(;t<trades.length&&Date.parse(trades[t].date)>=today-n*day;t++){const r=trades[t];if(t%2)add(held,r.type,r.location,r.buy?-r.total:Math.ceil(r.total/2))}
+   }
+  }
+  return out.sort((x,y)=>x[0]<y[0]?-1:x[0]>y[0]?1:0)
+ }
  function ingest(entries){
   const known=new Map(),people=new Map(),spots=new Map(),types=new Map()
   for(const [id,[name]] of Object.entries(catalogue.types))known.set(name.toLowerCase(),+id)
@@ -136,6 +159,11 @@ window.emaDemo=(()=>{
   if(action==='orders')return {rows:data.rows.map(r=>({...r})),next:null,version:''}
   if(action==='extras')return {fees:data.fees,stock:data.stock,next:null}
   if(action==='ledger')return data.ledger
+  if(action==='worth')return (await import('/valuation.js')).study(example?records(params.characters,params.days):[])
+  if(action==='price-history'){
+   const list=k=>Array.from({length:420},(_,i)=>{const n=420-i,p=(jitaOf(params.type,n)||1000)*k*(1+.02*wave(k*9,n*3));return [new Date(Date.now()-(n+1)*86400000).toISOString().slice(0,10),p,p*.98,p*1.02,100]})
+   return {curves:[{region:10000002,name:'The Forge',days:list(1)},...(params.place&&params.place!==places[0]?[{region:10000030,name:'Heimatar',days:list(1.15)}]:[])]}
+  }
   if(action==='clients')return {clients:data.clients,next:null}
   if(action==='prefs')return {prefs:params}
   if(action==='prices')return {prices:Object.fromEntries([...items,[519,1150000],[2048,620000]].map(([type,price])=>[type,price]))}

@@ -9,7 +9,7 @@ import {pendingOf} from './clients.js'
 const profilePath=uid=>'v2/'+hash(uid)+'.bin'
 const legacyPath=uid=>'profiles/'+uid
 const identityPath=c=>'identity/'+identityOf(c)
-const heavy=[['rows','packed'],['fees','packedFees'],['stock','packedStock'],['clients','packedClients'],['moves','packedMoves'],['days','packedDays']]
+const heavy=[['rows','packed'],['fees','packedFees'],['stock','packedStock'],['clients','packedClients'],['moves','packedMoves'],['days','packedDays'],['worth','packedWorth']]
 export async function raw(path){
  const r=await get(path,{access:'private',useCache:false})
  if(!r)return null
@@ -138,6 +138,10 @@ export const blobStore={
   requireOk(Number.isSafeInteger(start)&&start>=0)
   return {moves:all.slice(start,start+limit),next:start+limit<all.length?String(start+limit):null,days:start?[]:chars(d).flatMap(c=>(c.days||[]).map(x=>[c.id,...x]))}
  },
+ // Quantities and market prices of each day, see valuation.js.
+ async worth(uid,ids,from){return chars(await load(uid)).filter(c=>ids.includes(c.id)).flatMap(c=>(c.worth||[]).filter(x=>x[0]>=from).map(x=>[x[0],c.id,x[1]])).sort((x,y)=>x[0]<y[0]?-1:x[0]>y[0]?1:0)},
+ // change(record) writes prices into it, and answers false when there was nothing to write.
+ fillWorth:(uid,days,change,guard)=>update(uid,d=>{guard(d);let any=false;for(const c of chars(d))for(const [day,r] of c.worth||[])if(days.includes(day)&&change(r))any=true;return any}),
  async forget(uid,c){if(await identity(c)===uid)await del(identityPath(c))},
  async remove(uid,people){
   // The profile goes last, so an interrupted deletion can be repeated.

@@ -38,6 +38,6 @@ test('use of the functions: same names on the page and the server, every screen 
  assert.deepEqual(names,counted)
  const screens=[...source('app.js').match(/const screens=\{(.*)\}/)[1].matchAll(/(\w+):\[/g)].map(m=>m[1]).filter(x=>x!=='more')
  assert.deepEqual(names.slice(0,functionScreens),screens)
- const actions=new Set([...source('uses.js').matchAll(/\['(?:click|change|submit)','[^']+','(\w+)'\]/g)].map(m=>m[1]).concat('zoom'))
+ const actions=new Set([...source('uses.js').matchAll(/\['(?:click|change|submit)','[^']+','(\w+)'\]/g)].map(m=>m[1]).concat('zoom','curve'))
  assert.deepEqual([...actions].sort(),names.slice(functionScreens).sort())
 })
