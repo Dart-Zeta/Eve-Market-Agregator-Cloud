@@ -608,7 +608,7 @@ try:
         # A period drawn on the chart: same totals as the same columns before, then finer, then back.
         go('goTreasury');g.select_option('#cashStep','month');g.wait_for_timeout(200);cash=lambda:g.evaluate("(()=>{const c=finance.state().cash,s=k=>c.reduce((v,x)=>v+x[k],0);return {n:c.length,step:finance.state().step,sums:[s('in'),s('out'),s('other'),c[0].begin,c.at(-1).end]}})()")
         def drag(a,z,cancel=False):
-            r=g.locator('#cashChart svg').bounding_box();plot=g.evaluate('({...finance.plot(),n:finance.state().cash.length})');at=lambda f:r['x']+plot['left']+plot['w']*plot['n']*f;g.mouse.move(at(a),r['y']+90);g.mouse.down();g.mouse.move(at((a+z)/2),r['y']+90);g.mouse.move(at(z),r['y']+95)
+            g.evaluate('scrollTo(0,0)');r=g.locator('#cashChart svg').bounding_box();plot=g.evaluate('({...finance.plot(),n:finance.state().cash.length})');at=lambda f:r['x']+plot['left']+plot['w']*plot['n']*f;g.mouse.move(at(a),r['y']+90);g.mouse.down();g.mouse.move(at((a+z)/2),r['y']+90);g.mouse.move(at(z),r['y']+95)
             if cancel:g.keyboard.press('Escape')
             g.mouse.up();g.wait_for_timeout(120)
         same=lambda a,z:all(abs(x-y)<1 for x,y in zip(a,z));whole=cash();n=whole['n'];one=g.evaluate("(c=>[c.in,c.out,c.other,c.begin,c.end])(finance.state().cash.at(-2))")
