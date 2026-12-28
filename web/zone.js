@@ -27,6 +27,8 @@ const calendarOf=id=>{
   floor(step,x){const [y,m,d,w]=parts(x);return step==='day'?start(y,m,d):step==='week'?start(y,m,d-w):step==='month'?start(y,m,1):start(y,0,1)},
   after(step,x){const [y,m,d,w]=parts(x);return step==='day'?start(y,m,d+1):step==='week'?start(y,m,d-w+7):step==='month'?start(y,m+1,1):start(y+1,0,1)},
   date:(x,options={year:'numeric',month:'2-digit',day:'2-digit'})=>new Date(x).toLocaleString(localeOf(lang),{timeZone:id,...options}),
+  // Day number of a spreadsheet, with the time of the zone.
+  serial:x=>+local(x)/86400000+25569,
   time:(x,seconds)=>local(x).toISOString().slice(11,seconds?19:16)
  }
 }

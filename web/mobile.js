@@ -38,7 +38,7 @@ const phone=(()=>{
  // Detail of a line, from the bottom of the screen.
  function detail(title,tag,cls,rows){
   const box=$('phoneSheet'),list=$('phoneFacts');$('phoneName').replaceChildren(title+' ');if(tag)node($('phoneName'),'span',tag).className=cls
-  list.replaceChildren();for(const [k,v] of rows)if(v!=null&&v!==''){node(list,'dt',k);node(list,'dd',v)}
+  list.replaceChildren();for(const [k,v] of rows)if(v!=null&&v!==''&&v!==false){node(list,'dt',k);node(list,'dd',v)}
   $('phoneCopy').replaceChildren(copyButton(title));node($('phoneCopy'),'span',t('Copier le nom'))
   box.showModal();box.scrollTop=0 // the browser scrolls to the first button, at the bottom
  }
@@ -85,18 +85,19 @@ const phone=(()=>{
   const ran=r=>r.exec?Date.parse(r.exec[0]):0,date=x=>zone.date(x,{day:'2-digit',month:'2-digit'})
   const own=(book.orders??=ordersOf(book.rows)).filter(r=>r.state==='open'&&people.has(r.character)),of=x=>own.filter(r=>r.buy===(x==='buy')),value=r=>r.left*r.price
   pair(box,[['sell',t('Ventes')+' '+count(of('sell').length)],['buy',t('Achats')+' '+count(of('buy').length)]],side,x=>{side=x})
-  const late=side==='sell'?of('sell').map(r=>[r.ref+'/'+r.character,gapOf(r)]):[],gaps=new Map(late),gap=r=>gaps.get(r.ref+'/'+r.character),lost=late.filter(([,x])=>x.gap>0).length
+  const late=side==='sell'?of('sell').map(r=>[r.ref+'/'+r.character,gapOf(r)]):[],gaps=new Map(late),gap=r=>gaps.get(r.ref+'/'+r.character),lost=late.filter(([,x])=>x.gap<0).length
   if(side==='sell'&&own.length){
    const row=node(box,'div','');row.className='phoneBehind';const b=node(row,'button',t('Dépassés seulement')+' : '+count(lost),()=>{behind=!behind;pages.first('phone');renderBook()});b.type='button';b.className='switch';b.id='phoneBehind';b.setAttribute('role','switch');b.setAttribute('aria-checked',String(behind));b.disabled=!behind&&!lost;row.append(info.point('behind'))
    const times=late.map(([,x])=>x.at).filter(Boolean),said=comparing?t('Lecture des prix du marché en cours…'):times.length&&!demo?t('Prix des concurrents lus')+' : '+moment(Math.max(...times)):'';if(said)node(box,'p',said).className='phoneTotal'
   }
-  const list=of(side).filter(r=>found(plainName(r.type))&&(side==='buy'||!behind||gap(r).gap>0)).sort((a,b)=>ran(b)-ran(a)||Date.parse(b.date)-Date.parse(a.date)),total=node(box,'p',t('Valeur restante')+' : ');total.className='phoneTotal';node(total,'b',short(sum(list,value))+' ISK').className=side
+  const list=of(side).filter(r=>found(plainName(r.type))&&(side==='buy'||!behind||gap(r).gap<0)).sort((a,b)=>ran(b)-ran(a)||Date.parse(b.date)-Date.parse(a.date)),total=node(box,'p',t('Valeur restante')+' : ');total.className='phoneTotal';node(total,'b',short(sum(list,value))+' ISK').className=side
   many(box,list,(lines,r)=>{
    const name=plainName(r.type),person=people.get(r.character),end=r.days?Date.parse(r.date)+r.days*86400000:0,done=1-r.left/r.total
    const {a,last}=line(lines,name,hubName(r.location)+' · '+person.name,short(value(r)),end?remaining(end):'—','',()=>detail(name,t(r.buy?'Achat':'Vente'),side,[
-    [t('Prix unitaire'),exact(r.price)+' ISK'],...gap(r)?[[t('Écart'),gap(r).gap==null?t(gap(r).why):signedPrice(gap(r).gap)+' ISK · '+signedPart(gap(r).part)],[t('Prix concurrent le plus bas'),gap(r).rival&&exact(gap(r).rival)+' ISK'],[t('Lu le'),gap(r).rival&&moment(gap(r).at)]]:[],[t('Restant / initial'),count(r.left)+' / '+count(r.total)],[t('Valeur restante'),amount(value(r))+' ISK'],[t('Lieu'),placeName(r.location)],[t('Personnage'),person.name+' · '+person.account],[t('Date de l’ordre'),moment(r.date)],[t('Dernière exécution'),r.exec?moment(r.exec[0]):'—'],[t('Temps restant'),end?remaining(end):'—']]))
+    [t('Prix unitaire'),exact(r.price)+' ISK'],...gap(r)?[[t('Prix concurrent'),gap(r).gap==null?t(gap(r).why):exact(gap(r).rival)+' ISK · '+signedPart(gap(r).part)],[t('Écart'),gap(r).gap!=null&&signedPrice(gap(r).gap)+' ISK'],[t('Lu le'),gap(r).rival&&moment(gap(r).at)]]:[],[t('Restant / initial'),count(r.left)+' / '+count(r.total)],[t('Valeur restante'),amount(value(r))+' ISK'],[t('Lieu'),placeName(r.location)],[t('Personnage'),person.name+' · '+person.account],[t('Date de l’ordre'),moment(r.date)],[t('Dernière exécution'),r.exec?moment(r.exec[0]):'—'],[t('Temps restant'),end?remaining(end):'—']]))
    if(end&&end-Date.now()<7*86400000)last.className='late'
-   if(gap(r)?.gap!=null)node(a,'small',t('Écart')+' : '+signedPrice(gap(r).gap)+' · '+signedPart(gap(r).part)).className='gap'+(gap(r).gap>0?' behind':'')
+   if(gap(r)?.gap!=null)node(a,'small',t('Prix concurrent')+' : '+priceOf(gap(r).rival)+' · '+signedPart(gap(r).part)).className='gap'+(gap(r).gap<0?' behind':'')
+   else if(gap(r)?.alone)node(a,'small',t('Aucun concurrent')).className='gap'
    if(isNew(r,people))node(a.firstChild,'em',t('Nouveau')).className='new'
    if(r.exec){const at=new Date(r.exec[0]);node(a,'small',t('Dernière exécution')+' : '+date(at)+' '+zone.time(at))}
    const bar=node(a,'i','');bar.className='done '+side;bar.title=t('Exécuté / initial')+' : '+count(r.total-r.left)+' / '+count(r.total);node(bar,'i','').style.width=100*done+'%'
@@ -124,7 +125,10 @@ const phone=(()=>{
    const b=node(line,'b','× '+count(sum(kept,i=>i.quantity))+' · '+(priced.length?short(sum(priced,i=>i.value))+' ISK':'—'));if(priced.length)b.title=exact(sum(priced,i=>i.value))+' ISK'
    if(prices&&missing)line.append(' · '+t('Lignes sans prix')+' : '+count(missing))
   }
-  many(box,kept.sort((x,y)=>(y.value??-1)-(x.value??-1)||textSort(x.item,y.item)),(rows,i)=>{
+  kept.sort((x,y)=>(y.value??-1)-(x.value??-1)||textSort(x.item,y.item))
+  const flat=kept.flatMap(i=>i.parts),out=node(box,'button',outName(flat.length));out.type='button';out.id='phoneOut';out.className='secondary wide';out.disabled=!flat.length
+  out.onclick=()=>saveSheet(out,()=>exportStock(flat,[],[[t('Rechercher'),$('phoneFind').value.trim()||'—']]))
+  many(box,kept,(rows,i)=>{
    const places=new Set(i.parts.map(r=>r.location)),where=places.size>1?count(places.size)+' '+t('lieux'):hubName(i.location)
    line(rows,i.item,'× '+count(i.quantity)+' · '+where,i.value==null?'—':short(i.value),i.copy?t('Copie de plan'):i.category,'',()=>detail(i.item,i.copy?t('Copie de plan'):i.category,'',[
     [t('Quantité'),count(i.quantity)],[t('Prix moyen de CCP'),i.price==null?'—':exact(i.price)+' ISK'],[t('Valeur'),i.value==null?'—':amount(i.value)+' ISK'],...i.parts.sort((x,y)=>y.quantity-x.quantity).map(r=>[r.place,count(r.quantity)+' · '+r.person])]))
@@ -134,7 +138,7 @@ const phone=(()=>{
  // Stock by ship and container: a tap goes inside, the button on top goes back.
  function boxes(box,people){
   loadPrices();const why=shelves.waiting();if(why){node(box,'p',t(why)).className='none';return}
-  const places=shelves.tree(people).map(x=>shelves.keep(x,()=>true)),all=shelves.all(places),words=plain($('phoneFind').value).split(/\s+/).filter(Boolean),here=!words.length&&all.find(x=>x.key===shelves.at()),worth=x=>x.value==null?'—':short(x.value)
+  const places=shelves.tree(people).map(x=>shelves.keep(x,shelves.inKind)).filter(Boolean),all=shelves.all(places),words=plain($('phoneFind').value).split(/\s+/).filter(Boolean),here=!words.length&&all.find(x=>x.key===shelves.at()),worth=x=>x.value==null?'—':short(x.value)
   if(!here)shelves.go(null)
   const enter=x=>()=>{shelves.go(x.key);$('phoneFind').value='';pages.first();renderBook();scrollTo(0,0)}
   const spot=(el,x)=>{const i=document.createElement('i');i.className='dot c'+x.cat;el.a.querySelector('b').prepend(i)},owner=(el,x)=>{const s=node(el.a,'small',x.person+' · '+x.account);s.className='who'}
@@ -142,11 +146,11 @@ const phone=(()=>{
   const lineOf=(lines,x,found)=>{
    let el
    if(x.kind==='box')el=line(lines,x.name,(x.label?x.item+' · ':'')+(found?shelves.trail(x):shelves.things(x.kids.length)),worth(x)+' ›',found?shelves.things(x.kids.length):'','',enter(x),x.label||x.item)
-   else el=line(lines,x.name,found?shelves.trail(x):'× '+count(x.quantity),worth(x),found?'× '+count(x.quantity):x.copy?t('Copie de plan'):x.category,'',()=>detail(x.name,x.copy?t('Copie de plan'):x.category,'',[[t('Quantité'),count(x.quantity)],[t('Valeur'),x.value==null?'—':amount(x.value)+' ISK'],[t('Emplacement'),shelves.trail(x)],[t('Personnage'),x.person+' · '+x.account]]))
-   spot(el,x);if(found||x.up.kind!=='box')owner(el,x)
+   else el=line(lines,x.name,found?shelves.trail(x):'× '+count(x.quantity),worth(x),found?'× '+count(x.quantity):x.copy?t('Copie de plan'):x.category,'',()=>detail(x.name,x.copy?t('Copie de plan'):x.category,'',[[t('Type de rangement'),shelves.natureName(x)],[t('Quantité'),count(x.quantity)],[t('Valeur'),x.value==null?'—':amount(x.value)+' ISK'],[t('Emplacement'),shelves.trail(x)],[t('Personnage'),x.person+' · '+x.account]]))
+   spot(el,x);shelves.tag(el.a,x);if(found||x.up.kind!=='box')owner(el,x)
   }
   if(words.length){
-   const boxFound=shelves.sorted(all.filter(x=>shelves.boxFits(x,words))),items=shelves.sorted(all.filter(x=>x.kind==='item'&&shelves.fits(x.item,words)))
+   const boxFound=shelves.sorted(all.filter(x=>shelves.inKind(x)&&shelves.boxFits(x,words))),items=shelves.sorted(all.filter(x=>x.kind==='item'&&shelves.inKind(x)&&shelves.fits(x.item,words)))
    // What is inside a container found is already in its value.
    const once=[...boxFound,...items].filter(x=>{for(let up=x.up;up;up=up.up)if(boxFound.includes(up))return false;return true});card(t('Total des lignes trouvées')+' : '+count(boxFound.length+items.length),sum(once))
    if(boxFound.length){node(box,'h3',t('Rangements trouvés')+' : '+count(boxFound.length));many(box,boxFound,(lines,x)=>lineOf(lines,x,true),'','phoneBoxes')}
@@ -156,7 +160,7 @@ const phone=(()=>{
   }
   if(here){
    const up=here.up,back=node(box,'button','‹ '+(up?up.short||up.name:t('Tous les lieux')),()=>{shelves.go(up?.key||null);pages.first();renderBook();scrollTo(0,0)});back.type='button';back.className='link phoneUp'
-   const top=node(box,'div','');top.className='phoneCard';node(top,'p',here.kind==='place'?t('Lieu'):[here.label&&here.item,here.person,here.account].filter(Boolean).join(' · '));const b=node(top,'b',here.short||here.name);if(here.kind==='box')b.append(copyButton(here.label||here.item));if(here.short&&here.short!==here.name)node(top,'p',here.name);node(top,'p',prices?worth(here)+' ISK · '+shelves.things(here.kids.length):'—')
+   const top=node(box,'div','');top.className='phoneCard';node(top,'p',here.kind==='place'?t('Lieu'):[here.label&&here.item,shelves.natureName(here),here.person,here.account].filter(Boolean).join(' · '));const b=node(top,'b',here.short||here.name);if(here.kind==='box')b.append(copyButton(here.label||here.item));if(here.short&&here.short!==here.name)node(top,'p',here.name);node(top,'p',prices?worth(here)+' ISK · '+shelves.things(here.kids.length):'—')
    const kids=shelves.under(here),parts=kids.filter(x=>x.kind==='part'),own=kids.filter(x=>x.kind!=='part')
    if(own.length)many(box,own,(lines,x)=>lineOf(lines,x),'','phoneOwn')
    // The holds before the fitted modules: they are what one comes for.
@@ -164,7 +168,7 @@ const phone=(()=>{
    return
   }
   card(t('Valeur du stock rangé'),sum(places),'shelf');const late=shelves.missing(people);if(late)node(box,'p',t('Contenu pas encore lu, au prochain import')+' : '+late).className='phoneTotal'
-  many(box,shelves.sorted(places),(lines,x)=>{line(lines,x.short,(x.short===x.name?'':x.name+' · ')+shelves.things(x.kids.length),worth(x)+' ›','','',enter(x),null)},'Aucun stock enregistré');warn(box,people)
+  many(box,shelves.sorted(places),(lines,x)=>{line(lines,x.short,(x.short===x.name?'':x.name+' · ')+shelves.things(x.kids.length),worth(x)+' ›','','',enter(x),null)},picked.boxKind?'Aucun résultat avec ces filtres':'Aucun stock enregistré');warn(box,people)
  }
  // Same totals as the full view, one block at a time, on the whole history.
  function ranks(box,people){
@@ -206,6 +210,7 @@ const phone=(()=>{
  }
  // One choice for accounts and characters, shared with the detailed screens.
  function people(){
+  $('phoneKindField').hidden=screen!=='containers';if(screen==='containers')shelves.kinds('phoneKind')
   $('phoneWhoField').hidden=screen==='more';$('phoneFind').hidden=!['open','stock','containers','ranking'].includes(screen);$('phoneFind').placeholder=t('Rechercher');$('phoneFind').setAttribute('aria-label',t('Rechercher'))
   // An account chosen on a detailed screen becomes the choice of its characters: here one list holds everything.
   const one=$('accounts').value;if(one){picked.characters=new Set(chosenPeople().keys());$('accounts').value='';peopleChoices('characters',profile.accounts)}

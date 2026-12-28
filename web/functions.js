@@ -55,6 +55,8 @@ const functions={
  switch:'Import activé ou désactivé',
  move:'Changer de compte',
  export:'Export des données',
- restore:'Restauration d’un export'
+ restore:'Restauration d’un export',
+ sheet:'Export pour tableur',
+ vote:'Pouce haut ou bas dans Feedback'
 }
 const functionScreens=18

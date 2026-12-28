@@ -300,11 +300,12 @@ export async function dispatch(action,p,token){
   if(action==='feedback-news')return {unread:await store.feedback.news(uid,master,d.heard)}
   if(action==='feedback'){
    const from=p.from??0;requireOk(Number.isSafeInteger(from)&&from>=0&&[10,50,100].includes(p.size??10))
-   const {read,...list}=await store.feedback.list(uid,from,p.size??10)
+   const {read,...list}=await store.feedback.list(uid,from,p.size??10,p.lang==null?null:language(p.lang))
    if(!from)await store.update(uid,x=>{guard(x);x.heard=read})
    return list
   }
   if(action==='feedback-write'){await store.feedback.write(uid,master,p);return {}}
+  if(action==='feedback-vote'){await store.feedback.vote(uid,p);return {}}
   if(action==='feedback-delete'){await store.feedback.remove(uid,master,p);return {}}
   if(action==='feedback-name'){requireOk(!master&&p.name!=null);return {name:await store.feedback.rename(uid,p.name)}}
  }

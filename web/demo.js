@@ -162,12 +162,13 @@ window.emaDemo=(()=>{
   }
  })
  // Invented messages of the feedback screen: French for a French page, English for the others.
+ const votes={1:[3,1,null],2:[2,0,null],3:[7,1,null],4:[4,0,true],5:[9,0,null]}
  const talk=()=>{
-  const fr=lang==='fr',day=n=>Date.now()-n*86400000,official=(id,at,text)=>({id,admin:true,name:null,mine:false,at,text})
+  const fr=lang==='fr',day=n=>Date.now()-n*86400000,official=(id,at,text)=>({id,admin:true,name:null,mine:false,at,text,votes:votes[id]})
   return [
-   {id:3,admin:false,name:'Rusty Hauler',mine:true,kind:'idea',at:day(1.2),title:fr?'Exporter le Palmarès':'Export the ranking',text:fr?'Pouvoir enregistrer la liste de mes meilleurs clients dans un fichier.':'Being able to save the list of my best clients in a file.',posts:[official(5,day(.4),fr?'Bonne idée, je l’ajoute à la liste des prochaines évolutions.':'Good idea, I am adding it to the list of the next changes.')]},
-   {id:2,admin:false,name:'Quiet Miner',mine:false,kind:'question',at:day(3),title:fr?'Prévision combinée':'Combined forecast',text:fr?'Que veut dire « prudent » exactement ?':'What does “cautious” mean exactly?',posts:[official(4,day(2.7),fr?'Vous avez 9 chances sur 10 de faire au moins aussi bien.':'You have 9 chances out of 10 of doing at least as well.')]},
-   {id:1,admin:false,name:'Jita Tourist',mine:false,kind:'problem',at:day(6),title:fr?'Carte lente sur mon téléphone':'Slow map on my phone',text:fr?'La carte met plusieurs secondes à s’ouvrir.\nLe reste est rapide.':'The map takes several seconds to open.\nThe rest is fast.',posts:[]}]
+   {id:3,admin:false,name:'Rusty Hauler',mine:true,votes:votes[3],kind:'idea',at:day(1.2),title:fr?'Exporter le Palmarès':'Export the ranking',text:fr?'Pouvoir enregistrer la liste de mes meilleurs clients dans un fichier.':'Being able to save the list of my best clients in a file.',posts:[official(5,day(.4),fr?'Bonne idée, je l’ajoute à la liste des prochaines évolutions.':'Good idea, I am adding it to the list of the next changes.')]},
+   {id:2,admin:false,name:'Quiet Miner',mine:false,votes:votes[2],kind:'question',at:day(3),title:fr?'Prévision combinée':'Combined forecast',text:fr?'Que veut dire « prudent » exactement ?':'What does “cautious” mean exactly?',posts:[official(4,day(2.7),fr?'Vous avez 9 chances sur 10 de faire au moins aussi bien.':'You have 9 chances out of 10 of doing at least as well.')]},
+   {id:1,admin:false,name:'Jita Tourist',mine:false,votes:votes[1],kind:'problem',at:day(6),title:fr?'Carte lente sur mon téléphone':'Slow map on my phone',text:fr?'La carte met plusieurs secondes à s’ouvrir.\nLe reste est rapide.':'The map takes several seconds to open.\nThe rest is fast.',posts:[]}]
  }
  return async(action,params)=>{
   if(action==='language'){lang=params.lang;setTimeout(label)}
@@ -188,6 +189,7 @@ window.emaDemo=(()=>{
   if(action==='places'){for(const [x,name] of Object.entries(params.places))if(name)own[x]=name;else delete own[x];return {lang,admin:false,feedback:true,places:own,accounts:data.accounts}}
   if(action==='prices')return {prices:Object.fromEntries([...items,[519,1150000],[2048,620000]].map(([type,price])=>[type,price]))}
   if(action==='market')return {market:params.items.map(({type,place})=>{const volume=(items.find(x=>x[0]===type)?.[2]||20)*1.5,rivals=type%4+1;return {type,place,pace:volume/2/(1+rivals),volume,rivals}})}
+  if(action==='feedback-vote'){const v=votes[params.id];votes[params.id]=[v[0]-(v[2]===true)+(params.up===true),v[1]-(v[2]===false)+(params.up===false),params.up];return {}}
   if(action==='feedback-news')return {unread:1}
   if(action==='feedback')return {name:'Rusty Hauler',next:null,topics:talk()}
   if(action==='names')return {names:Object.fromEntries(params.ids.filter(i=>names[i]).map(i=>[i,names[i]]))}

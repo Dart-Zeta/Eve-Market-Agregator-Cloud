@@ -11,13 +11,26 @@ const shelves=(()=>{
   try{own.nests=(await api('nests')).nests}catch{own.nestsFailed=true;setTimeout(()=>{own.nestsAsked=own.nestsFailed=false;if(book===own&&screen==='containers')renderBook()},15000)}
   if(book===own&&screen==='containers')renderBook()
  }
+ // Nature of what holds things: 1 ship, 2 transport container, 3 station container. 0: anything else. 4 is the hangar itself, in the filter only.
+ // The three Audit Log containers that stay in a station share their group with those that travel.
+ const natures=['','Vaisseau','Conteneur de transport','Conteneur de station','Hangar, hors conteneur'],fixed=new Set([17366,17367,17368]),carried=new Set([12,340,448,649])
+ const natureOf=i=>i.cat===ship?1:fixed.has(i.id)?3:carried.has(i.group)?2:0
+ // Kept by the filter: the ship or container itself, all it holds, or what lies in a hangar.
+ const inKind=x=>{const now=picked.boxKind;if(!now||now.has(4)&&x.kind==='item'&&x.up.kind==='place')return true;for(let y=x;y;y=y.up)if(y.nature&&now.has(y.nature))return true;return false}
+ const kinds=id=>{const list=natures.map((name,id)=>({id,name:t(name)})).slice(1);choices(id,list,list)}
+ const drawn=['','M8 1.5 10.5 8.5 14 13 8 11 2 13 5.5 8.5Z','M1.5 4h13v8h-13zM5 4v8M8 4v8M11 4v8','M2 14V6l6-4 6 4v8zM5.5 14V9h5v5']
+ function tag(el,x){
+  if(!x.nature)return
+  const s=node(el,'span',''),make=name=>document.createElementNS('http://www.w3.org/2000/svg',name),svg=make('svg'),line=make('path');s.className='nature n'+x.nature
+  svg.setAttribute('viewBox','0 0 16 16');svg.setAttribute('aria-hidden','true');line.setAttribute('d',drawn[x.nature]);svg.append(line);s.append(svg,t(natures[x.nature]))
+ }
  // Everything the chosen characters keep. A place or a box holds "kids", and each one knows what holds it (up).
  function tree(people){
   const types=assetTypes(),places=new Map()
   const placeOf=id=>{if(!places.has(id))places.set(id,{kind:'place',key:'p'+id,id,name:placeName(id),short:hubs.find(([x])=>x===id)?.[1]||placeName(id),kids:[]});return places.get(id)}
   const thing=(c,type,quantity,copy,fitted)=>{
    const i=types.get(type)||typeOf(type,typeLine(type)),p=people.get(c),price=copy?null:prices?.[type]??null
-   return {type,name:i.name,item:i.name,cat:i.cat,category:i.category,copy:!!copy,fitted:!!fitted,person:p.name,account:p.account,quantity,own:price==null?null:price*quantity,kids:[]}
+   return {type,nature:natureOf(i),name:i.name,item:i.name,cat:i.cat,category:i.category,copy:!!copy,fitted:!!fitted,person:p.name,account:p.account,quantity,own:price==null?null:price*quantity,kids:[]}
   }
   for(const [c,boxes,lines] of book.nests){
    if(!people.has(c))continue
@@ -64,17 +77,17 @@ const shelves=(()=>{
   loadPrices();const why=waiting(),note=$('boxNote');note.replaceChildren();$('boxBody').hidden=!!why
   if(why){finance.kit.say(note,[t(why)]);return}
   const places=tree(people),every=all(places).filter(x=>x.kind!=='place'),cats=[...new Map(every.map(x=>[x.cat,{id:x.cat,name:x.category}])).values()].sort((a,b)=>textSort(a.name,b.name))
-  choices('boxCategory',cats,cats);placeChoices('boxPlace',new Set(places.map(x=>x.id)))
+  choices('boxCategory',cats,cats);kinds('boxKind');placeChoices('boxPlace',new Set(places.map(x=>x.id)))
   assetNotes(people,'boxBasis','boxDate','boxWarning');const late=missing(people);if(late)finance.kit.say(note,[t('Contenu pas encore lu, au prochain import')+' : '+late])
   $('boxBasis').textContent=t(prices?'Valeur estimée au prix moyen de CCP, sans les objets en vente. La valeur d’un vaisseau ou d’un conteneur comprend son contenu.':asking?'En cours…':'Prix CCP indisponibles pour le moment.')
-  const item=typed('boxFind'),box=typed('boxName'),ofCat=x=>!picked.boxCategory||picked.boxCategory.has(x.cat)
-  const list=places.filter(x=>!picked.boxPlace||picked.boxPlace.has(x.id)).map(x=>keep(x,ofCat)).filter(Boolean),flat=item.length||box.length,sum=a=>a.reduce((v,x)=>v+(x.value||0),0)
+  const item=typed('boxFind'),box=typed('boxName'),kept=x=>(!picked.boxCategory||picked.boxCategory.has(x.cat))&&inKind(x)
+  const list=places.filter(x=>!picked.boxPlace||picked.boxPlace.has(x.id)).map(x=>keep(x,kept)).filter(Boolean),flat=item.length||box.length,sum=a=>a.reduce((v,x)=>v+(x.value||0),0)
   // A ship inside another one is already counted with it.
   const boxes=list.flatMap(x=>x.kids.filter(k=>k.kind==='box'));let rows,root=null
   if(flat){
    const within=x=>!!x.up&&(boxFits(x.up,box)||within(x.up))
    // Both names typed: the items kept in the ships and containers found.
-   rows=all(list).filter(x=>x.kind!=='place'&&(item.length?fits(x.item,item)&&(!box.length||within(x)):boxFits(x,box))).map(x=>({...x,trail:trail(x),size:x.kids.length,value:item.length?x.own:x.value}));inside=null
+   rows=all(list).filter(x=>x.kind!=='place'&&inKind(x)&&(item.length?fits(x.item,item)&&(!box.length||within(x)):boxFits(x,box))).map(x=>({...x,trail:trail(x),size:x.kids.length,value:item.length?x.own:x.value}));inside=null
   }else{
    root=inside&&all(list).find(x=>x.key===inside);if(!root)inside=null
    rows=root?[root]:list
@@ -103,7 +116,7 @@ const shelves=(()=>{
    const tr=node(body,'tr',''),first=node(tr,'th','');first.scope='row';dot(first,x)
    if(item.length){marked(node(first,'b',''),x.name,x.kind==='box'&&x.label?[]:item);if(x.kind==='box'&&x.label)marked(node(first,'small',''),x.item,item);first.append(copyButton(x.item))}
    else{const b=node(first,'button','',()=>{$('boxName').value='';enter(x.key);again()});b.type='button';b.className='link';b.title=t('Voir le contenu');marked(b,x.name,box);if(x.label)marked(node(first,'small',''),x.item,box);first.append(copyButton(x.label||x.item))}
-   if(x.copy)node(first,'span',t('Copie de plan'))
+   tag(first,x);if(x.copy)node(first,'span',t('Copie de plan'))
    who(tr,x);cell(tr,x.trail,'Emplacement');cell(tr,count(item.length?x.quantity:x.size),item.length?'Quantité':'Objets','num');cell(tr,worth(x),'Valeur','num').title=x.value==null?'':exact(x.value)+' ISK'
   }else{
    const line=(x,depth,by)=>{
@@ -113,6 +126,7 @@ const shelves=(()=>{
     else{if(x.cat!=null)dot(name,x);node(name,'b',x.name)}
     if(x.kind==='box'&&x.label)node(name,'small',x.item)
     if(x.type)name.append(copyButton(x.kind==='box'?x.label||x.item:x.item))
+    tag(name,x)
     if(holds)node(name,'small','· '+things(x.kids.length))
     if(x.copy)node(name,'small',t('Copie de plan'))
     cell(tr,x.category||'','Catégorie')
@@ -132,5 +146,5 @@ const shelves=(()=>{
  // A ship or container alone on the screen, already open with its parts.
  function enter(key){inside=key;for(const k of ['','/f','/c'])opened.add(key+k)}
  document.addEventListener('DOMContentLoaded',()=>{$('boxBack').onclick=()=>{inside=null;render(chosenPeople())}})
- return {render,tree,keep,under,all,trail,waiting,missing,things,fits,boxFits,sorted:order,at:()=>inside,go(key){inside=key},clear(){inside=null;opened.clear();limits.clear();sort={by:'value',way:-1};for(const id of ['boxCards','boxNote','boxRows','boxPages','boxBasis','boxDate','boxWarning'])$(id).replaceChildren()}}
+ return {render,inKind,kinds,tag,natureName:x=>x.nature?t(natures[x.nature]):'',tree,keep,under,all,trail,waiting,missing,things,fits,boxFits,sorted:order,at:()=>inside,go(key){inside=key},clear(){inside=null;opened.clear();limits.clear();sort={by:'value',way:-1};for(const id of ['boxCards','boxNote','boxRows','boxPages','boxBasis','boxDate','boxWarning'])$(id).replaceChildren()}}
 })()

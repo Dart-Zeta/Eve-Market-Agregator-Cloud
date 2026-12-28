@@ -2,6 +2,12 @@
 // Add an entry at each release, with the same number as "release" in lib/config.js, and its texts in every language.
 // "list" holds what EMA can do, "look" what only changes the interface and its ease of use.
 const releases=[
+ {id:33,at:'2026-12-28T12:00:00Z',list:[
+  '« Historique » et « Mes stocks » ont un bouton « Exporter (tableur) » : toutes les lignes gardées par vos filtres, dans un fichier pour Excel, LibreOffice ou Google Sheets.',
+  '« Par rangement » indique la nature de chaque rangement : vaisseau, conteneur de transport ou conteneur de station. Un nouveau filtre permet d’en choisir un ou plusieurs.',
+  'Dans Feedback, donnez votre avis sur chaque message avec un pouce haut ou bas. Seuls les totaux sont affichés.'],look:[
+  '« Ordres en cours » affiche le prix du concurrent le moins cher et son écart en % : en rouge avec un − s’il vend moins cher que vous. Le point d’information de la colonne explique chaque cas.',
+  'Dans « Mes stocks » et la Valorisation, « Blocs affichés » s’appelle maintenant « Catégories affichées ».']},
  {id:32,at:'2026-12-28T10:00:00Z',list:[
   '« Ordres en cours » montre l’écart entre votre prix de vente et le concurrent le moins cher de la station, en rouge si vous êtes dépassé. « Dépassés seulement » n’affiche que ces ordres. Les prix sont lus à chaque import.',
   'Nouvel écran « Par rangement (Beta) » dans le menu Stock : vos objets par station, puis par vaisseau ou conteneur, avec une recherche par nom d’objet ou de rangement. Il se remplit au prochain import.'],

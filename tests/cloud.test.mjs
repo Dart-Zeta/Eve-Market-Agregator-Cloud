@@ -1134,6 +1134,21 @@ if(!isPg){
   x=(await read(player)).topics.find(t=>t.id===x.id)
   assert.deepEqual(x.posts.map(o=>[o.text,o.admin,o.name,o.mine]),[['Précision',false,'Vieux loup',true],['Réponse',true,null,false]])
   await assert.rejects(dispatch('feedback-delete',{id:x.posts[1].id,answer:true},player.token),{reason:'feedback_gone'})
+  // Thumbs: one per player and message, changed or taken back, never on one's own message, totals only.
+  const vote=(who,p)=>dispatch('feedback-vote',p,who.token),seen=async who=>{const t=(await read(who)).topics.find(t=>t.id===x.id);return [t.votes,t.posts[1].votes]}
+  await assert.rejects(dispatch('feedback-vote',{id:x.id,answer:false,up:true},''),{status:403})
+  await vote(other,{id:x.id,answer:false,up:true});await vote(other,{id:x.id,answer:false,up:true});await vote(adm,{id:x.id,answer:false,up:false});await vote(player,{id:x.posts[1].id,answer:true,up:true})
+  assert.deepEqual(await seen(other),[[1,1,true],[1,0,null]]);assert.deepEqual(await seen(player),[[1,1,null],[1,0,true]]);assert.deepEqual(await seen(adm),[[1,1,false],[1,0,null]])
+  await vote(other,{id:x.id,answer:false,up:false});assert.deepEqual((await seen(other))[0],[0,2,false]);await vote(other,{id:x.id,answer:false,up:null});assert.deepEqual((await seen(other))[0],[0,1,null])
+  for(const [who,p] of [[player,{id:x.id,answer:false,up:true}],[adm,{id:x.posts[1].id,answer:true,up:true}],[other,{id:x.id,answer:false,up:1}],[other,{id:x.id,answer:false}],[other,{id:'1',answer:false,up:true}]])await assert.rejects(vote(who,p),{status:400})
+  await assert.rejects(vote(other,{id:99999999,answer:true,up:true}),{reason:'feedback_gone'})
+  // One message in several languages: the administrator only. Each reader gets their own, else English, else the original.
+  const versions=[{code:'fr',title:'Titre fr',text:'Texte fr'},{code:'en',title:'Title en',text:'Text en'},{code:'zh-CN',title:'标题',text:'好'}],inLang=async(who,lang)=>(await dispatch('feedback',{lang},who.token)).topics.find(t=>t.admin)
+  await assert.rejects(say(other,{kind:'idea',versions}),x=>x.status===400||x.reason==='pen_refused')
+  for(const bad of [[],[versions[0],versions[0]],[{...versions[0],code:'xx'}],[{...versions[0],title:' '}],[{...versions[0],text:'x'.repeat(2001)}],[{...versions[0],title:'x'.repeat(101)}],{}])await assert.rejects(say(adm,{kind:'idea',versions:bad}),{status:400})
+  await say(adm,{kind:'idea',versions});let y=await inLang(player,'zh-CN');assert.deepEqual([y.title,y.text,y.original],['标题','好',{title:'Titre fr',text:'Texte fr'}])
+  assert.equal((await inLang(player,'de')).title,'Title en');y=await inLang(player,'fr');assert.deepEqual([y.title,y.original],['Titre fr',undefined]);assert(!JSON.stringify(y).includes('Title en'));await assert.rejects(dispatch('feedback',{lang:'xx'},player.token),{status:400})
+  await say(adm,{topic:y.id,versions:versions.map(({code,text})=>({code,text}))});y=await inLang(other,'en');assert.deepEqual([y.posts[0].text,y.posts[0].original,y.posts[0].title],['Text en',{text:'Texte fr'},undefined])
   // Read once, then nothing new until the next answer.
   assert.equal((await dispatch('feedback-news',{},player.token)).unread,0)
   await wait(5);await say(adm,{topic:x.id,text:'Encore'});assert.equal((await dispatch('feedback-news',{},player.token)).unread,1)
@@ -1143,7 +1158,7 @@ if(!isPg){
   // Nothing readable in the database, everything in the backup and after a key replacement.
   const items=[];let cursor=null
   do{const part=await dispatch('admin-backup',{cursor},adm.token);items.push(...part.items);cursor=part.next}while(cursor)
-  const saved=items.filter(i=>i[0].startsWith('feedback/')).map(([p,v])=>open(p,v));assert(saved.some(r=>r.value.title==='<b>Titre</b>'));assert(saved.some(r=>r.value.text==='Réponse'));assert(!JSON.stringify(items).includes('Titre'))
+  const saved=items.filter(i=>i[0].startsWith('feedback/')).map(([p,v])=>open(p,v));assert(saved.some(r=>r.value.title==='<b>Titre</b>'));assert.equal(saved.find(r=>Array.isArray(r.value)).value.length,2);assert(saved.some(r=>r.value.versions?.['zh-CN'].title==='标题'));assert(saved.some(r=>r.value.text==='Réponse'));assert(!JSON.stringify(items).includes('Titre'))
   await store.reseal();assert.equal((await read(adm)).topics.find(t=>t.id===x.id).posts.length,6)
   await dispatch('feedback-delete',{id:x.posts[0].id,answer:true},adm.token);assert.equal((await read(adm)).topics.find(t=>t.id===x.id).posts.length,5)
   await say(other,{kind:'question',title:'Une question',text:'Comment ?'});const q=(await read(other)).topics.find(t=>t.mine)

@@ -52,7 +52,7 @@
 <p id="said" role="status"></p>
 <div id="access" role="status" hidden></div>
 <div id="jobs" hidden><div class="row"><b id="jobsTitle" aria-live="polite"></b><button class="secondary" id="jobsMore" hidden></button><button class="secondary" id="jobsClose" data-i="Fermer"></button></div><progress id="jobsBar" aria-labelledby="jobsTitle"></progress><ul id="jobsList"></ul><p id="jobsHint" data-i="Gardez cette page ouverte jusqu’à la fin. Vous pouvez changer d’écran dans EMA."></p></div>
-<div id="phone" hidden><div id="phoneTools"><div class="field folk" id="phoneWhoField"><span class="hush" data-i="Personnages" id="phoneWhoName"></span><button type="button" class="choice" id="phoneWho" aria-expanded="false" aria-labelledby="phoneWhoName phoneWho"></button><div class="panel" id="phoneWhoPanel" role="group" aria-labelledby="phoneWhoName" hidden></div></div><input id="phoneFind" type="search" autocomplete="off" spellcheck="false"></div><div id="phoneBody"></div></div>
+<div id="phone" hidden><div id="phoneTools"><div class="field folk" id="phoneWhoField"><span class="hush" data-i="Personnages" id="phoneWhoName"></span><button type="button" class="choice" id="phoneWho" aria-expanded="false" aria-labelledby="phoneWhoName phoneWho"></button><div class="panel" id="phoneWhoPanel" role="group" aria-labelledby="phoneWhoName" hidden></div></div><input id="phoneFind" type="search" autocomplete="off" spellcheck="false"></div><div class="field folk" id="phoneKindField" hidden><span class="hush" data-i="Type de rangement" id="phoneKindName"></span><button type="button" class="choice" id="phoneKind" aria-expanded="false" aria-labelledby="phoneKindName phoneKind"></button><div class="panel" id="phoneKindPanel" role="group" aria-labelledby="phoneKindName" hidden></div></div><div id="phoneBody"></div></div>
 <div id="nobody" class="none" role="status" hidden><p data-i="Aucun personnage sélectionné"></p><button type="button" class="secondary" id="nobodyReset" data-i="Afficher tous les personnages"></button></div>
 <div id="book">
  <div id="totals"></div>
@@ -78,7 +78,7 @@
  </div>
  <p id="orderWarning" class="warning" role="status" hidden></p>
  <div id="ordersPart">
- <div class="row sub"><div class="notes"><p id="basis"></p><p id="oldest"></p><p id="lastImport"></p><p id="nextRead"></p><p id="rivalRead"></p></div><p id="remaining"></p><button class="secondary" id="reset" data-i="Réinitialiser les filtres"></button></div>
+ <div class="row sub"><div class="notes"><p id="basis"></p><p id="oldest"></p><p id="lastImport"></p><p id="nextRead"></p><p id="rivalRead"></p></div><p id="remaining"></p><button class="secondary" id="linesOut" hidden></button><button class="secondary" id="reset" data-i="Réinitialiser les filtres"></button></div>
  <div class="gridWrap" tabindex="0">
   <table id="orders">
    <thead><tr id="columns"></tr></thead>
@@ -133,7 +133,7 @@
   <label><span data-i="Nom de l’objet"></span><input id="assetFind" type="search" autocomplete="off" spellcheck="false"></label>
   <div class="field"><span data-i="Hub" id="assetPlaceName"></span><button type="button" class="choice" id="assetPlace" aria-expanded="false" aria-labelledby="assetPlaceName assetPlace"></button><div class="panel" id="assetPlacePanel" role="group" aria-labelledby="assetPlaceName" hidden></div></div>
  </div>
- <div class="row sub"><div class="notes"><p id="assetBasis"></p><p id="assetDate"></p></div><button class="secondary" id="assetReset" data-i="Réinitialiser les filtres"></button></div>
+ <div class="row sub"><div class="notes"><p id="assetBasis"></p><p id="assetDate"></p></div><button class="secondary" id="assetOut"></button><button class="secondary" id="assetReset" data-i="Réinitialiser les filtres"></button></div>
  <p id="assetWarning" class="warning" role="status" hidden></p>
  <div class="gridWrap" tabindex="0"><table id="assetRows"><thead><tr></tr></thead><tbody></tbody><tfoot><tr hidden></tr></tfoot></table><div id="assetEmpty" class="empty" hidden></div></div>
  <div class="row pager" id="assetPager"><button class="secondary" id="assetPrev" data-i="Précédent"></button><span id="assetNo"></span><button class="secondary" id="assetNext" data-i="Suivant"></button><label><span data-i="Lignes par page"></span><select id="assetPerPage"><option>10</option><option>50</option><option>100</option></select></label></div>
@@ -143,6 +143,7 @@
  <div id="boxNote" class="say" role="status"></div>
  <div id="boxBody" hidden><div id="boxCards" class="cards"></div>
  <div class="filters"><div class="field"><span data-i="Catégorie" id="boxCategoryName"></span><button type="button" class="choice" id="boxCategory" aria-expanded="false" aria-labelledby="boxCategoryName boxCategory"></button><div class="panel" id="boxCategoryPanel" role="group" aria-labelledby="boxCategoryName" hidden></div></div>
+  <div class="field"><span data-i="Type de rangement" id="boxKindName"></span><button type="button" class="choice" id="boxKind" aria-expanded="false" aria-labelledby="boxKindName boxKind"></button><div class="panel" id="boxKindPanel" role="group" aria-labelledby="boxKindName" hidden></div></div>
   <label><span data-i="Nom de l’objet"></span><input id="boxFind" type="search" autocomplete="off" spellcheck="false"></label>
   <label><span data-i="Nom du rangement"></span><input id="boxName" type="search" autocomplete="off" spellcheck="false"></label>
   <div class="field"><span data-i="Hub" id="boxPlaceName"></span><button type="button" class="choice" id="boxPlace" aria-expanded="false" aria-labelledby="boxPlaceName boxPlace"></button><div class="panel" id="boxPlacePanel" role="group" aria-labelledby="boxPlaceName" hidden></div></div>
@@ -219,6 +220,7 @@
   <div id="feedbackNameField"><label><span data-i="Votre pseudonyme"></span><input id="feedbackName" required minlength="3" maxlength="20" autocomplete="off" spellcheck="false"></label><p class="small" data-i="N’utilisez pas le nom d’un personnage : les autres joueurs sauraient que vous utilisez EMA."></p></div>
   <div class="row"><label><span data-i="Type"></span><select id="feedbackKind"></select></label><label class="grow"><span data-i="Titre"></span><input id="feedbackTitle" required minlength="3" maxlength="100" autocomplete="off"></label></div>
   <label><span data-i="Message"></span><textarea id="feedbackText" rows="5" required minlength="3" maxlength="2000"></textarea></label>
+  <p class="small" id="feedbackMarks" hidden data-i="Plusieurs langues : collez un seul texte, avec une ligne [fr], [en], [de]… avant chaque version. La ligne qui suit le code est le titre. La première langue est l’originale."></p><div id="feedbackLooks" class="preview" hidden></div>
   <p class="small"><span data-i="N’écrivez ni mot de passe ni information privée."></span> <span id="feedbackLeft"></span></p>
   <div class="row" id="feedbackSend"><button data-i="Publier"></button><p id="feedbackAs"></p></div></form></details>
  <p id="feedbackSaid" role="status" hidden></p>
@@ -276,4 +278,4 @@
 <nav id="phoneNav" hidden><button data-to="summary"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-7 9 7v9H3z"/><path d="M10 20v-6h4v6"/></svg><span data-i="Synthèse"></span></button><button data-to="open"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10"/></svg><span data-i="Ordres"></span></button><button data-to="stock"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8l9-5 9 5v8l-9 5-9-5z"/><path d="M3 8l9 5 9-5M12 13v8"/></svg><span data-i="Stock"></span></button><button data-to="more" data-unread="" id="goMore"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h.01M12 12h.01M19 12h.01"/></svg><span data-i="Plus"></span></button></nav>
 <dialog id="phoneSheet" aria-labelledby="phoneName"><h2 id="phoneName"></h2><dl id="phoneFacts"></dl><p id="phoneCopy"></p><button class="secondary" id="phoneClose" data-i="Fermer"></button></dialog>
 <noscript>JavaScript is required.</noscript>
-<script src="/texts.js"></script><script src="/zone.js"></script><script src="/pages.js"></script><script src="/map.js"></script><script src="/charts.js"></script><script src="/finance.js"></script><script src="/odds.js"></script><script src="/profit.js"></script><script src="/info.js"></script><script src="/worth.js"></script><script src="/shelves.js"></script><script src="/review.js"></script><script src="/ranking.js"></script><script src="/feedback.js"></script><script src="/menu.js"></script><script src="/mobile.js"></script><script src="/news.js"></script><script src="/functions.js"></script><script src="/uses.js"></script><script src="/app.js"></script></html>
+<script src="/texts.js"></script><script src="/zone.js"></script><script src="/pages.js"></script><script src="/sheet.js"></script><script src="/map.js"></script><script src="/charts.js"></script><script src="/finance.js"></script><script src="/odds.js"></script><script src="/profit.js"></script><script src="/info.js"></script><script src="/worth.js"></script><script src="/shelves.js"></script><script src="/review.js"></script><script src="/ranking.js"></script><script src="/feedback.js"></script><script src="/menu.js"></script><script src="/mobile.js"></script><script src="/news.js"></script><script src="/functions.js"></script><script src="/uses.js"></script><script src="/app.js"></script></html>
