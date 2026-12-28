@@ -2,6 +2,10 @@
 // Add an entry at each release, with the same number as "release" in lib/config.js, and its texts in every language.
 // "list" holds what EMA can do, "look" what only changes the interface and its ease of use.
 const releases=[
+ {id:34,at:'2026-12-28T12:30:00Z',list:[
+  'Dans le menu, « Feedback » indique le nombre de messages que vous n’avez pas encore lus. Si vous n’avez jamais ouvert cet écran, tous les messages sont comptés.',
+  'Dans « Par rangement », les modules montés sur les vaisseaux sont masqués au départ. L’interrupteur « Modules montés » les affiche. La valeur des vaisseaux les comprend toujours.'],look:[
+  '« Par rangement » montre quatre blocs avec leur valeur : vaisseaux, conteneurs de transport, conteneurs de station et hangar. Cliquez dessus pour filtrer. Un conteneur rangé dans un vaisseau compte avec ce vaisseau.']},
  {id:33,at:'2026-12-28T12:00:00Z',list:[
   '« Historique » et « Mes stocks » ont un bouton « Exporter (tableur) » : toutes les lignes gardées par vos filtres, dans un fichier pour Excel, LibreOffice ou Google Sheets.',
   '« Par rangement » indique la nature de chaque rangement : vaisseau, conteneur de transport ou conteneur de station. Un nouveau filtre permet d’en choisir un ou plusieurs.',

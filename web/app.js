@@ -79,8 +79,8 @@ function resetFilters(){
  for(const [id,x] of Object.entries(firstChoice(isBrief(screen))))$(id).value=x
  otherChoice=firstChoice(!isBrief(screen));ownPeriod=false
  // The choices of blocks and hubs are display choices, not filters.
- for(const id in picked){if(!display.includes(id))picked[id]=null;closePanel(id)}
- behindOnly=false;for(const id in twins)closePanel(id);firstPages();ranking.clear()
+ for(const id in picked){if(!display.includes(id))picked[id]=null;if(words[id])closePanel(id)}
+ behindOnly=false;shelves.show(false);for(const id in twins)closePanel(id);firstPages();ranking.clear()
 }
 // Back to the first page of every list.
 function firstPages(){page=assetPage=tradesPage=forecastPage=0;ranking.first();pages.first()}
@@ -88,7 +88,7 @@ function firstPages(){page=assetPage=tradesPage=forecastPage=0;ranking.first();p
 const shownFilters={summary:['side','period','find','category','itemType','place'],open:['side','period','find','category','itemType','place'],all:['side','period','state','find','category','itemType','place'],analysis:['side','period','category','meta','place'],ranking:['period','find','category','itemType','place'],stock:['assetFind','assetCategory','assetGroup','assetMeta','assetPlace'],map:['mapCategory','mapItem'],containers:['boxCategory','boxKind','boxFind','boxName','boxPlace'],valuation:['worthFind','worthCategory','worthGroup','worthMeta','worthPlace']}
 function renderResets(){
  const first=firstChoice(isBrief(screen));if(isBrief(screen)&&profile&&book&&!soldToday(chosenPeople()))first.period=''
- const changed=['accounts','characters',...(shownFilters[screen]||[])].some(id=>Object.hasOwn(picked,id)?picked[id]:$(id).value!==(first[id]||''))||screen==='ranking'&&!!ranking.chosen()||screen==='open'&&behindOnly
+ const changed=['accounts','characters',...(shownFilters[screen]||[])].some(id=>Object.hasOwn(picked,id)?picked[id]:$(id).value!==(first[id]||''))||screen==='ranking'&&!!ranking.chosen()||screen==='open'&&behindOnly||screen==='containers'&&shelves.shown()
  for(const id of resets)$(id).disabled=!changed
  $('when').hidden=!isBrief(screen)&&screen!=='ranking';$('when').title=t('Période')+' · '+zone.label;$('periodZone').textContent=zone.label
  $('whenDay').setAttribute('aria-pressed',String($('period').value==='day'));$('whenAll').setAttribute('aria-pressed',String(!$('period').value))
@@ -378,12 +378,12 @@ const placeWords=['Tous les lieux','Lieux','Aucun lieu sélectionné']
 const itemWords=['Tous les objets','Objets','Aucun objet sélectionné'],categoryWords=['Toutes les catégories','Catégories','Aucune catégorie sélectionnée']
 const metaWords=['Tous les méta-groupes','Méta-groupes','Aucun méta-groupe sélectionné']
 const peopleWords=['Tous les personnages','Personnages','Aucun personnage sélectionné'],groupWords=['Tous les types','Types','Aucun type sélectionné']
-const words={characters:peopleWords,phoneWho:peopleWords,category:categoryWords,itemType:itemWords,assetCategory:categoryWords,assetGroup:groupWords,assetMeta:metaWords,meta:metaWords,place:placeWords,assetPlace:placeWords,mapCategory:categoryWords,mapItem:itemWords,worthCategory:categoryWords,worthGroup:groupWords,worthMeta:metaWords,worthPlace:placeWords,boxCategory:categoryWords,boxKind:groupWords,phoneKind:groupWords,boxPlace:placeWords,blocks:['Toutes les catégories','Catégories affichées','Aucune catégorie affichée'],hubs:['Tous les lieux','Hubs affichés','Aucun hub affiché'],worthShown:['Toutes les catégories','Catégories affichées','Aucune catégorie affichée'],worthSpots:['Lieux affichés','Lieux affichés','Aucun lieu affiché']}
+const words={characters:peopleWords,phoneWho:peopleWords,category:categoryWords,itemType:itemWords,assetCategory:categoryWords,assetGroup:groupWords,assetMeta:metaWords,meta:metaWords,place:placeWords,assetPlace:placeWords,mapCategory:categoryWords,mapItem:itemWords,worthCategory:categoryWords,worthGroup:groupWords,worthMeta:metaWords,worthPlace:placeWords,boxCategory:categoryWords,boxPlace:placeWords,blocks:['Toutes les catégories','Catégories affichées','Aucune catégorie affichée'],hubs:['Tous les lieux','Hubs affichés','Aucun hub affiché'],worthShown:['Toutes les catégories','Catégories affichées','Aucune catégorie affichée'],worthSpots:['Lieux affichés','Lieux affichés','Aucun lieu affiché']}
 const lists=Object.fromEntries(Object.keys(words).map(id=>[id,[]])),everything={...lists},most=500
 // Lists where only one line can be chosen.
 const single=new Set(['mapItem'])
-// The characters and the kinds of storage have two lists, one for each view, and one choice.
-const twins={phoneWho:'characters',phoneKind:'boxKind'},sameAs=id=>twins[id]||id
+// The characters have two lists, one for each view, and one choice.
+const twins={phoneWho:'characters'},sameAs=id=>twins[id]||id
 function choices(id,all,visible){
  everything[id]=all.map(i=>i.id)
  lists[id]=visible.map(i=>({...i,on:!picked[sameAs(id)]||picked[sameAs(id)].has(i.id)}))
@@ -448,7 +448,7 @@ function openPanel(id){
  panel.classList.toggle('left',$(id).getBoundingClientRect().left+panel.offsetWidth>innerWidth-12)
  find.focus()
 }
-for(const id of [...Object.keys(picked),...Object.keys(twins)]){
+for(const id in words){
  $(id).onclick=()=>{if($(id+'Panel').hidden)openPanel(id);else closePanel(id)}
  $(id).parentNode.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$(id+'Panel').hidden){e.preventDefault();closePanel(id,true)}})
  document.addEventListener('pointerdown',e=>{if(!$(id).parentNode.contains(e.target))closePanel(id)})
@@ -959,7 +959,7 @@ function renderAssets(){
 $('assetPrev').onclick=()=>{assetPage--;renderAssets()}
 $('assetNext').onclick=()=>{assetPage++;renderAssets()}
 for(const [name,[id]] of Object.entries(screens))$(id).onclick=()=>{location.hash=name}
-window.onhashchange=()=>{const before=screen,top=visit?.top;readAddress();if(before!==screen){finance.entered();phone.entered();feedback.entered();firstPages();for(const id of [...Object.keys(picked),...Object.keys(twins)])closePanel(id);if(before==='map')leaveMap()}draw();if(before!==screen)arrive(before==='map'&&screen==='review'?top:null)}
+window.onhashchange=()=>{const before=screen,top=visit?.top;readAddress();if(before!==screen){finance.entered();phone.entered();feedback.entered();firstPages();for(const id in words)closePanel(id);if(before==='map')leaveMap()}draw();if(before!==screen)arrive(before==='map'&&screen==='review'?top:null)}
 $('retry').onclick=()=>location.reload()
 function closeFees(){
  if(!feesOpen)return
@@ -1095,7 +1095,7 @@ function clearSession(){
  book=null;jobs=null;clearTimeout(saving);saving=0;readPrefs();stockMap.clear();analysis.clear();finance.clear();worth.clear();review.clear();shelves.clear();feedback.clear();phone.clear();uses.clear();feesSize=10;$('jobs').hidden=true;resetFilters();delete sessionStorage.screen
  history.replaceState(null,'','/');readAddress()
  for(const key of ['lines','itemType','category','itemTypePanel','categoryPanel','counters','tradesDate','tradesEmpty','bars','cash','worth','nextRead','assetBlocks','assetDate','oldest','lastImport','columns','basis','mapBasis','mapDate','mapWarning','assetWarning','placePanel','assetPlacePanel','blocksPanel','hubsPanel','worthShownPanel','worthSpotsPanel','worthShown','worthSpots','hubs','place','assetPlace','blocks','remaining','orderWarning','rivalRead','behind'])$(key).replaceChildren()
- for(const id of ['characters','phoneWho','assetCategory','assetGroup','assetMeta','meta','mapCategory','mapItem','worthCategory','worthGroup','worthMeta','worthPlace','boxCategory','boxKind','phoneKind','boxPlace'])for(const x of [id,id+'Panel'])$(x).replaceChildren()
+ for(const id of ['characters','phoneWho','assetCategory','assetGroup','assetMeta','meta','mapCategory','mapItem','worthCategory','worthGroup','worthMeta','worthPlace','boxCategory','boxPlace'])for(const x of [id,id+'Panel'])$(x).replaceChildren()
  $('assetRows').tFoot.rows[0].replaceChildren()
  for(const id of ['assetRows','trades','people']){$(id).tHead.rows[0].replaceChildren();$(id).tBodies[0].replaceChildren()}
  news.clear();for(const id of ['fees','erase'])if($(id).open)$(id).close()

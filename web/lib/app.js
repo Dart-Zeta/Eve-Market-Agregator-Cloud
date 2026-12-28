@@ -297,7 +297,7 @@ export async function dispatch(action,p,token){
   // Read by every signed-in player. "heard": last time this profile opened the list.
   requireOk(store.feedback)
   const master=admins.has(chars(d).find(c=>c.id===current)?.cid)
-  if(action==='feedback-news')return {unread:await store.feedback.news(uid,master,d.heard)}
+  if(action==='feedback-news')return {unread:await store.feedback.news(uid,d.heard)}
   if(action==='feedback'){
    const from=p.from??0;requireOk(Number.isSafeInteger(from)&&from>=0&&[10,50,100].includes(p.size??10))
    const {read,...list}=await store.feedback.list(uid,from,p.size??10,p.lang==null?null:language(p.lang))

@@ -52,7 +52,7 @@
 <p id="said" role="status"></p>
 <div id="access" role="status" hidden></div>
 <div id="jobs" hidden><div class="row"><b id="jobsTitle" aria-live="polite"></b><button class="secondary" id="jobsMore" hidden></button><button class="secondary" id="jobsClose" data-i="Fermer"></button></div><progress id="jobsBar" aria-labelledby="jobsTitle"></progress><ul id="jobsList"></ul><p id="jobsHint" data-i="Gardez cette page ouverte jusqu’à la fin. Vous pouvez changer d’écran dans EMA."></p></div>
-<div id="phone" hidden><div id="phoneTools"><div class="field folk" id="phoneWhoField"><span class="hush" data-i="Personnages" id="phoneWhoName"></span><button type="button" class="choice" id="phoneWho" aria-expanded="false" aria-labelledby="phoneWhoName phoneWho"></button><div class="panel" id="phoneWhoPanel" role="group" aria-labelledby="phoneWhoName" hidden></div></div><input id="phoneFind" type="search" autocomplete="off" spellcheck="false"></div><div class="field folk" id="phoneKindField" hidden><span class="hush" data-i="Type de rangement" id="phoneKindName"></span><button type="button" class="choice" id="phoneKind" aria-expanded="false" aria-labelledby="phoneKindName phoneKind"></button><div class="panel" id="phoneKindPanel" role="group" aria-labelledby="phoneKindName" hidden></div></div><div id="phoneBody"></div></div>
+<div id="phone" hidden><div id="phoneTools"><div class="field folk" id="phoneWhoField"><span class="hush" data-i="Personnages" id="phoneWhoName"></span><button type="button" class="choice" id="phoneWho" aria-expanded="false" aria-labelledby="phoneWhoName phoneWho"></button><div class="panel" id="phoneWhoPanel" role="group" aria-labelledby="phoneWhoName" hidden></div></div><input id="phoneFind" type="search" autocomplete="off" spellcheck="false"></div><div id="phoneBody"></div></div>
 <div id="nobody" class="none" role="status" hidden><p data-i="Aucun personnage sélectionné"></p><button type="button" class="secondary" id="nobodyReset" data-i="Afficher tous les personnages"></button></div>
 <div id="book">
  <div id="totals"></div>
@@ -74,7 +74,7 @@
   <div class="field" id="itemTypeField"><span data-i="Nom de l’objet" id="itemTypeName"></span><button type="button" class="choice" id="itemType" aria-expanded="false" aria-labelledby="itemTypeName itemType"></button><div class="panel" id="itemTypePanel" role="group" aria-labelledby="itemTypeName" hidden></div></div>
   <div class="field"><span data-i="Hub" id="placeName"></span><button type="button" class="choice" id="place" aria-expanded="false" aria-labelledby="placeName place"></button><div class="panel" id="placePanel" role="group" aria-labelledby="placeName" hidden></div></div>
   <label id="findField"><span data-i="Rechercher"></span><input id="find" type="search" autocomplete="off"></label>
-  <div class="field" id="behindField" hidden><span><span data-i="Concurrence"></span><span data-info="behind"></span></span><button type="button" class="switch" id="behind" role="switch" aria-checked="false"></button></div>
+  <div class="field" id="behindField" hidden><span data-i="Concurrence"></span><button type="button" class="switch" id="behind" role="switch" aria-checked="false"></button></div>
  </div>
  <p id="orderWarning" class="warning" role="status" hidden></p>
  <div id="ordersPart">
@@ -141,13 +141,14 @@
 
 <div id="containers" hidden>
  <div id="boxNote" class="say" role="status"></div>
- <div id="boxBody" hidden><div id="boxCards" class="cards"></div>
+ <div id="boxBody" hidden><div id="boxCards" class="cards"></div><span class="hush" data-i="Type de rangement" id="boxKindsName"></span><div id="boxKinds" class="stockBlocks" role="group" aria-labelledby="boxKindsName"></div>
  <div class="filters"><div class="field"><span data-i="Catégorie" id="boxCategoryName"></span><button type="button" class="choice" id="boxCategory" aria-expanded="false" aria-labelledby="boxCategoryName boxCategory"></button><div class="panel" id="boxCategoryPanel" role="group" aria-labelledby="boxCategoryName" hidden></div></div>
-  <div class="field"><span data-i="Type de rangement" id="boxKindName"></span><button type="button" class="choice" id="boxKind" aria-expanded="false" aria-labelledby="boxKindName boxKind"></button><div class="panel" id="boxKindPanel" role="group" aria-labelledby="boxKindName" hidden></div></div>
   <label><span data-i="Nom de l’objet"></span><input id="boxFind" type="search" autocomplete="off" spellcheck="false"></label>
   <label><span data-i="Nom du rangement"></span><input id="boxName" type="search" autocomplete="off" spellcheck="false"></label>
   <div class="field"><span data-i="Hub" id="boxPlaceName"></span><button type="button" class="choice" id="boxPlace" aria-expanded="false" aria-labelledby="boxPlaceName boxPlace"></button><div class="panel" id="boxPlacePanel" role="group" aria-labelledby="boxPlaceName" hidden></div></div>
+  <div class="field" id="boxFittedField"><span data-i="Affichage"></span><button type="button" class="switch" id="boxFitted" role="switch" aria-checked="false" data-i="Modules montés"></button></div>
  </div>
+ <div id="boxHidden" class="unseen" hidden></div>
  <div class="row sub"><div class="notes"><p id="boxBasis"></p><p id="boxDate"></p></div><button type="button" class="secondary" id="boxOpen" data-i="Tout déplier"></button><button type="button" class="secondary" id="boxClose" data-i="Tout replier"></button><button class="secondary" id="boxReset" data-i="Réinitialiser les filtres"></button></div>
  <p id="boxWarning" class="warning" role="status" hidden></p>
  <button type="button" class="secondary" id="boxBack" hidden></button>

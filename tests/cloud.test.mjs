@@ -1126,6 +1126,8 @@ if(!isPg){
   assert.deepEqual([x.title,x.text,x.mine,x.admin],['<b>Titre</b>','Bonjour\n<script>alert(1)</script>',false,false])
   assert(!JSON.stringify(list).includes('"'+player.accounts[0].characters[0].name+'"'));assert(!/"k"|uid/.test(JSON.stringify(list)))
   assert.equal((await dispatch('feedback-news',{},adm.token)).unread>0,true);assert.equal((await dispatch('feedback-news',{},player.token)).unread,0)
+  // Never opened: every message of the others. A new player sees them all.
+  const never=(await dispatch('feedback-news',{},adm.token)).unread;assert(never>=1)
   // Another player can neither answer nor delete, nor pass for the administrator.
   await dispatch('feedback-name',{name:'Autre'},other.token)
   await assert.rejects(say(other,{topic:x.id,text:'Bonjour'}),{status:400})
@@ -1149,9 +1151,11 @@ if(!isPg){
   await say(adm,{kind:'idea',versions});let y=await inLang(player,'zh-CN');assert.deepEqual([y.title,y.text,y.original],['标题','好',{title:'Titre fr',text:'Texte fr'}])
   assert.equal((await inLang(player,'de')).title,'Title en');y=await inLang(player,'fr');assert.deepEqual([y.title,y.original],['Titre fr',undefined]);assert(!JSON.stringify(y).includes('Title en'));await assert.rejects(dispatch('feedback',{lang:'xx'},player.token),{status:400})
   await say(adm,{topic:y.id,versions:versions.map(({code,text})=>({code,text}))});y=await inLang(other,'en');assert.deepEqual([y.posts[0].text,y.posts[0].original,y.posts[0].title],['Text en',{text:'Texte fr'},undefined])
-  // Read once, then nothing new until the next answer.
-  assert.equal((await dispatch('feedback-news',{},player.token)).unread,0)
-  await wait(5);await say(adm,{topic:x.id,text:'Encore'});assert.equal((await dispatch('feedback-news',{},player.token)).unread,1)
+  // Read once, then nothing new until the next message.
+  await read(player);assert.equal((await dispatch('feedback-news',{},player.token)).unread,0)
+  await read(player);await read(other);await read(adm);await wait(5);await say(adm,{topic:x.id,text:'Encore'})
+  // An answer counts for every other player, not for its author.
+  for(const [who,n] of [[player,1],[other,1],[adm,0]])assert.equal((await dispatch('feedback-news',{},who.token)).unread,n)
   // Five messages a day for a player, none counted for the administrator.
   for(let n=0;n<3;n++)await say(player,{topic:x.id,text:'Suite '+n})
   await assert.rejects(say(player,{topic:x.id,text:'De trop'}),{reason:'feedback_limit'})

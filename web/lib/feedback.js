@@ -52,11 +52,11 @@ export const feedback=(tx,keyOf)=>{
   await q('insert into ema_pens values($1,$2,$3) on conflict(k) do update set h=excluded.h,value=excluded.value',[k,h,sealed(name)])
   return name
  }
- const count=async(q,k,admin,since)=>(await q(admin?`select (select count(*) from ema_topics where at>$2 and k<>$1)::int+(select count(*) from ema_posts where at>$2 and k<>$1 and not admin)::int n`
-  :'select count(*)::int n from ema_posts p join ema_topics t on t.id=p.topic where t.k=$1 and p.admin and p.k<>$1 and p.at>$2',[k,new Date(since||0).toISOString()])).rows[0].n
+ // Topics and answers of the others since the last time the list was opened. Never opened: all of them.
+ const count=async(q,k,since)=>(await q('select (select count(*) from ema_topics where at>$2 and k<>$1)::int+(select count(*) from ema_posts where at>$2 and k<>$1)::int n',[k,new Date(since||0).toISOString()])).rows[0].n
  return {
   // Messages not read yet: answers for a player, everything new for an administrator.
-  news:(uid,admin,since)=>tx(q=>count(q,keyOf(uid),admin,since)),
+  news:(uid,since)=>tx(q=>count(q,keyOf(uid),since)),
   list:(uid,from,perPage,lang)=>tx(async q=>{
    const k=keyOf(uid),rows=(await q('select t.*,p.value pen from ema_topics t left join ema_pens p on p.k=t.k order by t.last desc,t.id desc limit $1 offset $2',[perPage+1,from])).rows,topics=rows.slice(0,perPage)
    const posts=(await q('select o.*,p.value pen from ema_posts o left join ema_pens p on p.k=o.k where topic=any($1::bigint[]) order by o.id',[topics.map(t=>t.id)])).rows
