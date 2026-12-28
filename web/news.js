@@ -2,6 +2,10 @@
 // Add an entry at each release, with the same number as "release" in lib/config.js, and its texts in every language.
 // "list" holds what EMA can do, "look" what only changes the interface and its ease of use.
 const releases=[
+ {id:32,at:'2026-12-28T10:00:00Z',list:[
+  '« Ordres en cours » montre l’écart entre votre prix de vente et le concurrent le moins cher de la station, en rouge si vous êtes dépassé. « Dépassés seulement » n’affiche que ces ordres. Les prix sont lus à chaque import.',
+  'Nouvel écran « Par rangement (Beta) » dans le menu Stock : vos objets par station, puis par vaisseau ou conteneur, avec une recherche par nom d’objet ou de rangement. Il se remplit au prochain import.'],
+  look:['Dans la Valorisation, la valeur du stock et l’effet des prix sont sur un seul graphique.']},
  {id:31,at:'2026-12-27T23:15:00Z',list:[
   'Un compte EVE contient 3 personnages au plus : EMA en tient compte à l’ajout. Dans « Comptes EVE », « Changer de compte » déplace un personnage mal classé, avec tout son historique.']},
  {id:30,at:'2026-12-27T22:30:00Z',list:[

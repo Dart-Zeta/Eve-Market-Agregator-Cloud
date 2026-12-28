@@ -42,7 +42,9 @@ window.emaDemo=(()=>{
    // The orders behind these sales, and a few that found no buyer.
    if(usual){const end=Date.parse(row.date),begin=end-(2+i*13%31)*86400000,unsold=i%6===5;rows.push({...row,mode:'closed',ref:String(50000+i),date:new Date(begin).toISOString(),days:90,state:unsold?'cancelled':'expired',...(unsold?{type:items[(n+1)%6][0],price:Math.round(items[(n+1)%6][1]*112)/100,total:items[(n+1)%6][2],left:items[(n+1)%6][2],gone:end}:{clients:row.client==null?[]:[[row.client,amount,0]],exec:[row.date,Math.round(amount*price*100)/100]})})}
   }
-  data={accounts:profileOf(people),rows,fees,clients:people.flatMap(p=>buyers.map((x,n)=>[p[2],n,...x])),stock:people.flatMap((p,i)=>items.map(([type,,total],n)=>[p[2],type,places[(i+n)%4],Math.ceil(total*(i+1)/5)]).filter((x,n)=>(n+i)%3).concat([[p[2],995,places[i],2+i,1+i],[p[2],[519,2048,3057,17887][i],places[i],3],[p[2],626,[60012526,60005686,60011893,1035466617946][i],2],...(i?[]:[[p[2],12005,1036000009314,1]])]))}
+  const stock=people.flatMap((p,i)=>items.map(([type,,total],n)=>[p[2],type,places[(i+n)%4],Math.ceil(total*(i+1)/5)]).filter((x,n)=>(n+i)%3).concat([[p[2],995,places[i],2+i,1+i],[p[2],[519,2048,3057,17887][i],places[i],3],[p[2],626,[60012526,60005686,60011893,1035466617946][i],2],...(i?[]:[[p[2],12005,1036000009314,1]])]))
+  for(const [i,p] of people.entries())for(const [type,n] of [[i?626:28606,1],[i?17366:3467,1],[2048,4],[519,i?2:4],[35,60000],[2456,144],[34,250000]]){const line=stock.find(s=>s[0]===p[2]&&s[1]===type&&s[2]===places[i]);if(line)line[3]+=n;else stock.push([p[2],type,places[i],n])}
+  data={accounts:profileOf(people),rows,fees,clients:people.flatMap(p=>buyers.map((x,n)=>[p[2],n,...x])),stock}
   books(rows,fees)
   // A player structure whose system was found.
   data.accounts[0].characters[0].areas=[[1036000009314,10000002,30000144]]
@@ -110,6 +112,18 @@ window.emaDemo=(()=>{
   }
   return out.sort((x,y)=>x[0]<y[0]?-1:x[0]>y[0]?1:0)
  }
+ // The same stock, put away in a few ships and containers: what they hold is added to the stock when it is made up.
+ function nests(){
+  const fr=lang==='fr'
+  return data.accounts.flatMap(a=>a.characters).map(({id})=>{
+   const boxes=[],lines=data.stock.filter(s=>s[0]===id).map(([,type,place,n,copies=0])=>[type,n-copies,place,copies]),at=places[id-1],orca=id===1
+   const take=(type,n)=>{lines.find(l=>l[0]===type&&l[2]===at)[1]-=n}
+   const box=(type,name,up)=>{const x=1050000000000+id*100+boxes.length;boxes.push([x,type,up,at,0,name]);take(type,1);return x}
+   const home=box(orca?28606:626,['Orca Transport','','Vexor PvP',''][id-1],0),small=box(orca?3467:17366,(fr?['Munitions et drones','À vendre','Réserve transport','Minerais']:['Ammo and drones','To sell','Hauling reserve','Minerals'])[id-1],orca?home:0)
+   const put=[[home,1,2048,1],[home,1,519,orca?4:2],[home,0,35,60000],[home,0,2456,24],[small,0,2456,120],[small,0,2048,3],[small,0,34,250000]].map(([x,fitted,type,n])=>{take(type,n);return [type,n,x,fitted,0]})
+   return [id,boxes,[...lines.flatMap(([type,n,place,copies])=>[[type,n,place,0,0],[type,copies,place,0,1]]).filter(l=>l[1]),...put]]
+  })
+ }
  function ingest(entries){
   const known=new Map(),people=new Map(),spots=new Map(),types=new Map()
   for(const [id,[name]] of Object.entries(catalogue.types))known.set(name.toLowerCase(),+id)
@@ -160,7 +174,9 @@ window.emaDemo=(()=>{
   if(action==='profile')setTimeout(label)
   if(['profile','language'].includes(action))return {lang,admin:false,feedback:true,places:own,accounts:data.accounts}
   if(action==='orders')return {rows:data.rows.map(r=>({...r})),next:null,version:''}
-  if(action==='extras')return {fees:data.fees,stock:data.stock,next:null}
+  // Three open sell orders out of four are undercut or not, one has no competitor.
+  if(action==='extras')return {fees:data.fees,stock:data.stock,next:null,rivals:example?data.rows.filter(r=>r.mode==='open'&&!r.buy).map((r,n)=>[r.character,r.ref,n%4===3?0:Math.round(r.price*[.962,1.013,.9985][n%4]*100)/100,Date.now()-600000]):[]}
+  if(action==='nests')return {nests:example?nests():[]}
   if(action==='ledger')return data.ledger
   if(action==='worth')return (await import('/valuation.js')).study(example?records(params.characters,params.days):[],'',{types:params.types,places:params.places})
   if(action==='price-history'){

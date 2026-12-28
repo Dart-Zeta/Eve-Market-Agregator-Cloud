@@ -3,13 +3,13 @@ import {gzipSync,gunzipSync} from 'node:zlib'
 import {get,put,head,del,list} from '@vercel/blob'
 import {keys} from './config.js'
 import {open,openWith,seal,hash,requireOk,fail,wait,chars,identityOf} from './util.js'
-import {mergeMeta,mergeRows,past,forgetHistory,forgetCharacters,outdated,clientOf,numbered,relink} from './rows.js'
+import {mergeMeta,mergeRows,past,forgetHistory,forgetCharacters,outdated,clientOf,numbered,relink,compared} from './rows.js'
 import {pendingOf} from './clients.js'
 
 const profilePath=uid=>'v2/'+hash(uid)+'.bin'
 const legacyPath=uid=>'profiles/'+uid
 const identityPath=c=>'identity/'+identityOf(c)
-const heavy=[['rows','packed'],['fees','packedFees'],['stock','packedStock'],['clients','packedClients'],['moves','packedMoves'],['days','packedDays'],['worth','packedWorth']]
+const heavy=[['rows','packed'],['fees','packedFees'],['stock','packedStock'],['clients','packedClients'],['moves','packedMoves'],['days','packedDays'],['worth','packedWorth'],['nest','packedNest'],['rivals','packedRivals']]
 export async function raw(path){
  const r=await get(path,{access:'private',useCache:false})
  if(!r)return null
@@ -131,8 +131,13 @@ export const blobStore={
  async extras(uid,d,from=null,limit=1e6){
   const all=chars(d).flatMap(c=>(c.fees||[]).map(f=>({...f,character:c.id}))),start=from?Number(from):0
   requireOk(Number.isSafeInteger(start)&&start>=0)
-  return {fees:all.slice(start,start+limit),next:start+limit<all.length?String(start+limit):null,stock:start?[]:chars(d).flatMap(c=>(c.stock||[]).map(s=>[c.id,...s]))}
+  return {fees:all.slice(start,start+limit),next:start+limit<all.length?String(start+limit):null,stock:start?[]:chars(d).flatMap(c=>(c.stock||[]).map(s=>[c.id,...s])),...(!start&&{rivals:chars(d).flatMap(c=>(c.rivals||[]).map(x=>[c.id,...x]))})}
  },
+ // Ships and containers of some characters, with their contents: [character, holders, lines], see nest() in esi.js.
+ async nests(uid,ids){return chars(await load(uid)).filter(c=>c.nest&&ids.includes(c.id)).map(c=>[c.id,...c.nest])},
+ // Open sell orders with the time of their last comparison, and the cheapest competitors just read: {character: {order: [price, time]}}.
+ async selling(uid){return chars(await load(uid)).flatMap(c=>{const at=new Map((c.rivals||[]).map(x=>[x[0],x[2]]));return (c.rows||[]).filter(r=>r.mode==='open'&&!r.buy).map(r=>({...r,character:c.id,compared:at.get(r.ref)||0}))})},
+ saveRivals:(uid,found,guard)=>update(uid,d=>{guard(d);for(const c of chars(d))if(found[c.id])c.rivals=compared(c.rivals,(c.rows||[]).filter(r=>r.mode==='open'&&!r.buy).map(r=>r.ref),found[c.id])}),
  async ledger(uid,d,from,limit){
   const all=chars(d).flatMap(c=>(c.moves||[]).map(m=>[c.id,m.date,m.kind,m.amount])),start=from?Number(from):0
   requireOk(Number.isSafeInteger(start)&&start>=0)

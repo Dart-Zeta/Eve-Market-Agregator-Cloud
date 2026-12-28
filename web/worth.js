@@ -34,23 +34,30 @@ const worth=(()=>{
   const box=$(id);box.replaceChildren()
   for(const [value,name] of list){const b=node(box,'button',t(name),()=>{pick(value);renderBook()});b.type='button';b.className='';b.setAttribute('aria-pressed',String(value===now))}
  }
- // Lines over the days, on one scale. series: [[name, colour, values]].
- function chart(id,days,series,label){
+ // Lines over the days, on the scale of the left. series: [[name, colour, values]]. bars: [name, colour, values], from zero, on a scale of their own on the right.
+ function chart(id,days,series,label,bars){
   const box=$(id),{put,scale,marks,mark,full}=analysis.tools,room=getComputedStyle(box),width=box.clientWidth-parseFloat(room.paddingLeft)-parseFloat(room.paddingRight);box.replaceChildren();if(!(width>0)||!days.length)return
   const values=series.flatMap(s=>s[2]).filter(v=>v!=null),low=Math.min(...values),high=Math.max(...values),gap=Math.max(high-low,Math.abs(high)*.002,1e-9),ticks=scale(low-(high-low<gap?gap/2:0),high+(high-low<gap?gap/2:0)),height=220,top=12,bottom=26
-  const svg=put(box,'svg',{width,height,role:'img','aria-label':label}),names=marks(ticks).map(n=>put(svg,'text',{'text-anchor':'end'},n)),left=Math.ceil(Math.max(...names.map(e=>e.getBBox().width)))+14,right=12
-  const at=days.map(d=>Date.parse(d)),first=at[0],long=Math.max(day,at.at(-1)-first),x=i=>at.length>1?left+8+(width-left-right-16)*(at[i]-first)/long:left+(width-left-right)/2,y=v=>top+(ticks.at(-1)-v)/(ticks.at(-1)-ticks[0])*(height-top-bottom)
+  const svg=put(box,'svg',{width,height,role:'img','aria-label':label}),names=marks(ticks).map(n=>put(svg,'text',{'text-anchor':'end'},n)),left=Math.ceil(Math.max(...names.map(e=>e.getBBox().width)))+14,others=bars?finance.kit.beside([Math.min(0,...bars[2]),Math.max(0,...bars[2])||(bars[2].some(v=>v<0)?0:1)],ticks.length-1):[],far=others.length?marks(others).map(n=>put(svg,'text',{class:'far'},n)):[],right=others.length?Math.ceil(Math.max(...far.map(e=>e.getBBox().width)))+14:12
+  const at=days.map(d=>Date.parse(d)),first=at[0],long=Math.max(day,at.at(-1)-first),wide=bars?Math.max(1,Math.min(28,(width-left-right)*day/(long+day)*.62)):0,edge=8+wide/2,x=i=>at.length>1?left+edge+(width-left-right-2*edge)*(at[i]-first)/long:left+(width-left-right)/2,y=v=>top+(ticks.at(-1)-v)/(ticks.at(-1)-ticks[0])*(height-top-bottom)
   ticks.forEach((v,i)=>{put(svg,'line',{x1:left,x2:width-right,y1:y(v),y2:y(v),stroke:Math.abs(v)<1e-9?'#6d88a6':'#1e3047'});names[i].setAttribute('x',left-8);names[i].setAttribute('y',y(v)+4)})
+  if(bars){
+   const low=others[0],top_=others.at(-1),h=v=>top+(top_-v)/(top_-low)*(height-top-bottom)
+   far.forEach((e,i)=>{e.setAttribute('x',width-right+8);e.setAttribute('y',h(others[i])+4)})
+   put(svg,'line',{x1:left,x2:width-right,y1:h(0),y2:h(0),stroke:'#8a6a3a'})
+   bars[2].forEach((v,i)=>{if(v)put(svg,'rect',{x:x(i)-wide/2,y:Math.min(h(0),h(v)),width:wide,height:Math.max(.8,Math.abs(h(0)-h(v))),rx:wide>6?2:0,fill:bars[1],opacity:.72})})
+  }
   if(long>200*day){
    // The first day of each month, one month out of several when the room is short.
    const months=days.map((d,i)=>i).filter(i=>i&&days[i].slice(0,7)!==days[i-1].slice(0,7)),step=Math.max(1,Math.ceil(70*long/(30.4*day*(width-left-right-16))))
    months.forEach((i,k)=>{if((months.length-1-k)%step===0&&x(i)+30<width)put(svg,'text',{x:x(i),y:height-8,'text-anchor':'middle'},mark('month',at[i]))})
   }else{
    let last=Infinity
-   for(let i=days.length-1;i>=0;i--)if(last-x(i)>=58){last=x(i);put(svg,'text',i===days.length-1?{x:width-4,y:height-8,'text-anchor':'end'}:{x:last,y:height-8,'text-anchor':'middle'},mark('day',at[i]))}
+   for(let i=days.length-1;i>=0;i--)if(last-x(i)>=58){last=x(i);put(svg,'text',i===days.length-1&&!bars?{x:width-4,y:height-8,'text-anchor':'end'}:{x:last,y:height-8,'text-anchor':'middle'},mark('day',at[i]))}
   }
   for(const [,colour,list] of series){
    let d='',pen=false;list.forEach((v,i)=>{if(v==null){pen=false;return}d+=(pen?'L':'M')+x(i).toFixed(1)+' '+y(v).toFixed(1);pen=true})
+   if(bars)put(svg,'path',{d,fill:'none',stroke:'#0b1524','stroke-width':5,'stroke-linejoin':'round',class:'halo'})
    put(svg,'path',{d,fill:'none',stroke:colour,'stroke-width':2,'stroke-linejoin':'round'})
    const end=list.findLastIndex(v=>v!=null);if(end>=0)put(svg,'circle',{cx:x(end),cy:y(list[end]),r:4,fill:colour,stroke:'#0b1524','stroke-width':1.5})
   }
@@ -58,7 +65,7 @@ const worth=(()=>{
   const line=put(svg,'line',{y1:top,y2:height-bottom,stroke:'#7de0fc',opacity:0}),tip=node(box,'div','');tip.className='tip inside';tip.hidden=true
   const show=i=>{
    line.setAttribute('x1',x(i));line.setAttribute('x2',x(i));line.setAttribute('opacity',.6);tip.replaceChildren();node(tip,'b',full('day',at[i]))
-   for(const [name,colour,list] of series){const p=node(tip,'p','');node(p,'i','').style.background=colour;node(p,'span',name);node(p,'em',list[i]==null?'—':Math.abs(list[i])<1000?exact(list[i]).replace('-','−'):finance.kit.minus(list[i]))}
+   for(const [name,colour,list] of [...series,...bars?[bars]:[]]){const p=node(tip,'p','');node(p,'i','').style.background=colour;node(p,'span',name);node(p,'em',list[i]==null?'—':Math.abs(list[i])<1000?exact(list[i]).replace('-','−'):finance.kit.minus(list[i]))}
    tip.hidden=false;tip.style.left=Math.max(4,Math.min(x(i)+12,width-tip.offsetWidth-4))+'px';tip.style.top=top+'px'
   }
   const hide=()=>{tip.hidden=true;line.setAttribute('opacity',0)}
@@ -130,7 +137,7 @@ const worth=(()=>{
    ['Effet des prix',single?'—':signed(price),single?t('Ce que le marché vous a fait gagner ou perdre'):since,single?'':cls(price),single?null:price,'effect'],
    ['Gain latent',gain==null?'—':signed(gain),t('Après frais et taxes, coût connu pour {n} du stock').replace('{n}',finance.kit.percent(known)),gain==null?'':cls(gain),gain,'gain']])
   // One day alone draws no line.
-  for(const id of ['worthChart','effectChart'])$(id).parentElement.hidden=single
+  $('worthChart').parentElement.hidden=single
   draw()
   const spread=x=>x.spread==null?['—','',t(x.quantity?'Pas de prix fiable à comparer':'Plus en stock')]:[percent(x.spread),cls(x.spread*100),(x.gap>0?'+':'')+exact(x.gap).replace('-','−')+' ISK · '+t('Ordres de vente')+' : '+count(x.sellers),td=>{if(x.weak)mark(td)}]
   const mark=td=>{const s=node(td,'span',' ⚠\uFE0E');s.className='few';s.title=t('Un ou deux vendeurs seulement : prix peu fiable');s.setAttribute('role','img');s.setAttribute('aria-label',s.title)}
@@ -147,10 +154,9 @@ const worth=(()=>{
  }
  function draw(){
   if(!data)return
-  const list=started();if(!list.length){for(const id of ['worthChart','effectChart'])$(id).replaceChildren();return}
+  const list=started();if(!list.length){$('worthChart').replaceChildren();return}
   const days=list.map(d=>d.day);let a=0
-  chart('worthChart',days,[[t('Valeur du stock'),'#7de0fc',list.map(d=>d.value[mode])]],t('Valeur du stock'))
-  chart('effectChart',days,[[t('Effet des prix'),'#f0b35a',list.map(d=>a+=d.price[mode])]],t('Effet des prix'))
+  chart('worthChart',days,[[t('Valeur du stock'),'#7de0fc',list.map(d=>d.value[mode])]],t('Valeur du stock et effet des prix'),[t('Effet des prix'),'#f0b35a',list.map(d=>a+=d.price[mode])])
  }
  const visible=()=>profile&&book&&screen==='valuation'
  // Several characters ticked in a row ask the server once.
@@ -211,5 +217,5 @@ const worth=(()=>{
   // New data in the page: read again at the next display.
   stale(){key='';tried=false},
   state:()=>data&&{...data,shown:part.days,ready:part.key===choice()},
-  clear(){span=30;mode=0;kept=null;data=null;key=asked='';part={key:'',days:[]};view.order=['value',-1];tried=reading=false;opened++;if($('curveBox').open)$('curveBox').close();for(const id of ['worthCards','worthNote','worthEnd','worthChart','effectChart','worthItems','worthItemsMore','worthBlocks','worthBlocksMore','worthHubs','gapTotal','curveTitle','curveFacts','curveKey','curveChart'])$(id).replaceChildren()}}
+  clear(){span=30;mode=0;kept=null;data=null;key=asked='';part={key:'',days:[]};view.order=['value',-1];tried=reading=false;opened++;if($('curveBox').open)$('curveBox').close();for(const id of ['worthCards','worthNote','worthEnd','worthChart','worthItems','worthItemsMore','worthBlocks','worthBlocksMore','worthHubs','gapTotal','curveTitle','curveFacts','curveKey','curveChart'])$(id).replaceChildren()}}
 })()

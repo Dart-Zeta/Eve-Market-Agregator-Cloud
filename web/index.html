@@ -22,6 +22,7 @@
 <button id="goRanking" data-i="Palmarès"></button></div>
 <div role="group" aria-labelledby="menuStock"><span id="menuStock" data-i="Stock"></span>
 <button id="goStock" data-i="Mes stocks"></button>
+<button id="goContainers"><span data-i="Par rangement"></span> <small>(Beta)</small></button>
 <button id="goReview"><span data-i="Analyse du stock"></span></button>
 <button id="goValuation"><span data-i="Valorisation"></span></button>
 <button id="goMap" data-i="Carte"></button></div>
@@ -73,10 +74,11 @@
   <div class="field" id="itemTypeField"><span data-i="Nom de l’objet" id="itemTypeName"></span><button type="button" class="choice" id="itemType" aria-expanded="false" aria-labelledby="itemTypeName itemType"></button><div class="panel" id="itemTypePanel" role="group" aria-labelledby="itemTypeName" hidden></div></div>
   <div class="field"><span data-i="Hub" id="placeName"></span><button type="button" class="choice" id="place" aria-expanded="false" aria-labelledby="placeName place"></button><div class="panel" id="placePanel" role="group" aria-labelledby="placeName" hidden></div></div>
   <label id="findField"><span data-i="Rechercher"></span><input id="find" type="search" autocomplete="off"></label>
+  <div class="field" id="behindField" hidden><span><span data-i="Concurrence"></span><span data-info="behind"></span></span><button type="button" class="switch" id="behind" role="switch" aria-checked="false"></button></div>
  </div>
  <p id="orderWarning" class="warning" role="status" hidden></p>
  <div id="ordersPart">
- <div class="row sub"><div class="notes"><p id="basis"></p><p id="oldest"></p><p id="lastImport"></p><p id="nextRead"></p></div><p id="remaining"></p><button class="secondary" id="reset" data-i="Réinitialiser les filtres"></button></div>
+ <div class="row sub"><div class="notes"><p id="basis"></p><p id="oldest"></p><p id="lastImport"></p><p id="nextRead"></p><p id="rivalRead"></p></div><p id="remaining"></p><button class="secondary" id="reset" data-i="Réinitialiser les filtres"></button></div>
  <div class="gridWrap" tabindex="0">
   <table id="orders">
    <thead><tr id="columns"></tr></thead>
@@ -137,6 +139,20 @@
  <div class="row pager" id="assetPager"><button class="secondary" id="assetPrev" data-i="Précédent"></button><span id="assetNo"></span><button class="secondary" id="assetNext" data-i="Suivant"></button><label><span data-i="Lignes par page"></span><select id="assetPerPage"><option>10</option><option>50</option><option>100</option></select></label></div>
 </div>
 
+<div id="containers" hidden>
+ <div id="boxNote" class="say" role="status"></div>
+ <div id="boxBody" hidden><div id="boxCards" class="cards"></div>
+ <div class="filters"><div class="field"><span data-i="Catégorie" id="boxCategoryName"></span><button type="button" class="choice" id="boxCategory" aria-expanded="false" aria-labelledby="boxCategoryName boxCategory"></button><div class="panel" id="boxCategoryPanel" role="group" aria-labelledby="boxCategoryName" hidden></div></div>
+  <label><span data-i="Nom de l’objet"></span><input id="boxFind" type="search" autocomplete="off" spellcheck="false"></label>
+  <label><span data-i="Nom du rangement"></span><input id="boxName" type="search" autocomplete="off" spellcheck="false"></label>
+  <div class="field"><span data-i="Hub" id="boxPlaceName"></span><button type="button" class="choice" id="boxPlace" aria-expanded="false" aria-labelledby="boxPlaceName boxPlace"></button><div class="panel" id="boxPlacePanel" role="group" aria-labelledby="boxPlaceName" hidden></div></div>
+ </div>
+ <div class="row sub"><div class="notes"><p id="boxBasis"></p><p id="boxDate"></p></div><button type="button" class="secondary" id="boxOpen" data-i="Tout déplier"></button><button type="button" class="secondary" id="boxClose" data-i="Tout replier"></button><button class="secondary" id="boxReset" data-i="Réinitialiser les filtres"></button></div>
+ <p id="boxWarning" class="warning" role="status" hidden></p>
+ <button type="button" class="secondary" id="boxBack" hidden></button>
+ <div id="boxRows" class="gridWrap" tabindex="0"></div><div id="boxPages" hidden></div></div>
+</div>
+
 <div id="review" hidden>
  <div id="reviewNote" class="say" role="status"></div><div id="reviewCards" class="cards"></div>
  <div id="reviewBody" hidden><div class="part"><div class="row title"><h3 data-i="Comparer les personnages"></h3><p data-i="Cliquez sur un nom pour ne garder que lui, puis sur d’autres pour les ajouter ou les retirer."></p><div class="whole"><button type="button" class="secondary" id="reviewAll" data-i="Tous"></button><button type="button" class="secondary" id="reviewNone" data-i="Aucun"></button></div></div><div id="reviewWho" class="gridWrap" tabindex="0"></div></div>
@@ -154,8 +170,7 @@
   <button class="secondary" id="worthReset" data-i="Réinitialiser les filtres"></button></div></div>
  <div id="worthBlocks" class="stockBlocks" hidden></div><div id="worthBlocksMore" class="folds" hidden></div><div id="worthHubs" class="stockBlocks" hidden></div>
  <div id="worthNote" class="say" role="status"></div><div id="worthCards" class="cards"></div>
- <div id="worthBody" hidden><div class="part"><div class="row title"><h3 data-i="Valeur du stock"></h3><span>ISK · EVE Time</span></div><div id="worthChart" class="draw"></div></div>
-  <div class="part"><div class="row title"><h3><span data-i="Effet des prix"></span><span data-info="effect"></span></h3><p data-i="Cumul depuis le début de la période"></p></div><div id="effectChart" class="draw"></div></div>
+ <div id="worthBody" hidden><div class="part"><div class="row title"><h3 data-i="Valeur du stock et effet des prix"></h3><p class="key"><span><i class="value"></i><span data-i="Valeur du stock (échelle de gauche)"></span></span><span><i class="effect"></i><span data-i="Effet des prix cumulé (échelle de droite)"></span><span data-info="effect"></span></span></p><span>ISK · EVE Time</span></div><div id="worthChart" class="draw"></div></div>
   <div class="part"><div class="row title"><h3 data-i="Valeur par objet"></h3><p data-i="Cliquez sur un objet pour voir l’historique de ses prix."></p></div><p id="gapTotal"></p><div id="worthItems" class="gridWrap" tabindex="0"></div><div id="worthItemsMore" hidden></div><p id="worthNone" class="none" data-i="Aucun résultat avec ces filtres" hidden></p></div>
   <div id="worthEnd" class="say"></div></div>
 </div>
@@ -261,4 +276,4 @@
 <nav id="phoneNav" hidden><button data-to="summary"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-7 9 7v9H3z"/><path d="M10 20v-6h4v6"/></svg><span data-i="Synthèse"></span></button><button data-to="open"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10"/></svg><span data-i="Ordres"></span></button><button data-to="stock"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8l9-5 9 5v8l-9 5-9-5z"/><path d="M3 8l9 5 9-5M12 13v8"/></svg><span data-i="Stock"></span></button><button data-to="more" data-unread="" id="goMore"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h.01M12 12h.01M19 12h.01"/></svg><span data-i="Plus"></span></button></nav>
 <dialog id="phoneSheet" aria-labelledby="phoneName"><h2 id="phoneName"></h2><dl id="phoneFacts"></dl><p id="phoneCopy"></p><button class="secondary" id="phoneClose" data-i="Fermer"></button></dialog>
 <noscript>JavaScript is required.</noscript>
-<script src="/texts.js"></script><script src="/zone.js"></script><script src="/pages.js"></script><script src="/map.js"></script><script src="/charts.js"></script><script src="/finance.js"></script><script src="/odds.js"></script><script src="/profit.js"></script><script src="/info.js"></script><script src="/worth.js"></script><script src="/review.js"></script><script src="/ranking.js"></script><script src="/feedback.js"></script><script src="/menu.js"></script><script src="/mobile.js"></script><script src="/news.js"></script><script src="/functions.js"></script><script src="/uses.js"></script><script src="/app.js"></script></html>
+<script src="/texts.js"></script><script src="/zone.js"></script><script src="/pages.js"></script><script src="/map.js"></script><script src="/charts.js"></script><script src="/finance.js"></script><script src="/odds.js"></script><script src="/profit.js"></script><script src="/info.js"></script><script src="/worth.js"></script><script src="/shelves.js"></script><script src="/review.js"></script><script src="/ranking.js"></script><script src="/feedback.js"></script><script src="/menu.js"></script><script src="/mobile.js"></script><script src="/news.js"></script><script src="/functions.js"></script><script src="/uses.js"></script><script src="/app.js"></script></html>

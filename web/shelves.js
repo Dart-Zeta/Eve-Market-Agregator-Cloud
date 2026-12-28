@@ -1,0 +1,136 @@
+// Stock by ship and container: station, then what holds the items, then the items. The contents come from nest() in lib/esi.js, read when the screen opens.
+// Items on sale are not here: they are no longer in the hangars. Values: CCP's average price, as in Mes stocks.
+const shelves=(()=>{
+ const ship=6,some=10,opened=new Set(),limits=new Map()
+ let sort={by:'value',way:-1}
+ // One ship or container looked at alone: from a search on a computer, by going inside on a phone (where it can be a place).
+ let inside=null
+ async function load(){
+  if(book.nests||book.nestsAsked)return
+  const own=book;own.nestsAsked=true
+  try{own.nests=(await api('nests')).nests}catch{own.nestsFailed=true;setTimeout(()=>{own.nestsAsked=own.nestsFailed=false;if(book===own&&screen==='containers')renderBook()},15000)}
+  if(book===own&&screen==='containers')renderBook()
+ }
+ // Everything the chosen characters keep. A place or a box holds "kids", and each one knows what holds it (up).
+ function tree(people){
+  const types=assetTypes(),places=new Map()
+  const placeOf=id=>{if(!places.has(id))places.set(id,{kind:'place',key:'p'+id,id,name:placeName(id),short:hubs.find(([x])=>x===id)?.[1]||placeName(id),kids:[]});return places.get(id)}
+  const thing=(c,type,quantity,copy,fitted)=>{
+   const i=types.get(type)||typeOf(type,typeLine(type)),p=people.get(c),price=copy?null:prices?.[type]??null
+   return {type,name:i.name,item:i.name,cat:i.cat,category:i.category,copy:!!copy,fitted:!!fitted,person:p.name,account:p.account,quantity,own:price==null?null:price*quantity,kids:[]}
+  }
+  for(const [c,boxes,lines] of book.nests){
+   if(!people.has(c))continue
+   const mine=new Map(boxes.map(([id,type,,,fitted,label])=>{const x=thing(c,type,1,0,fitted);return [id,{...x,kind:'box',key:'b'+c+'/'+id,label,name:label||x.item}]}))
+   const put=(x,home)=>{x.up=home;home.kids.push(x)}
+   for(const [id,,up,place] of boxes)put(mine.get(id),mine.get(up)||placeOf(place))
+   lines.forEach(([type,quantity,at,fitted,copy],n)=>put({...thing(c,type,quantity,copy,fitted),kind:'item',key:'i'+c+'/'+n},mine.get(at)||placeOf(at)))
+  }
+  return [...places.values()]
+ }
+ // What the filters keep. The value of a box is its own and that of its contents; null when nothing in it has a price.
+ function keep(x,test){
+  const kids=x.kids.map(k=>keep(k,test)).filter(Boolean),self=x.kind!=='place'&&test(x);if(!kids.length&&!self)return null
+  const priced=[...kids.map(k=>k.value),self?x.own:null].filter(v=>v!=null),out={...x,kids,value:priced.length?priced.reduce((v,y)=>v+y,0):null}
+  for(const k of kids)k.up=out
+  return out
+ }
+ const order=list=>list.sort((a,b)=>{const x=a[sort.by],y=b[sort.by];return (x==null)-(y==null)||(x==null?0:sort.way*(typeof x==='string'?textSort(x,y):x-y))||textSort(a.name,b.name)})
+ // Under a place: ships and containers, then what lies loose in the hangar. In a ship: fitted modules, then its holds.
+ function under(x){
+  const part=(id,name,kids)=>{const priced=kids.filter(k=>k.value!=null);return {kind:'part',key:x.key+'/'+id,name:t(name),kids,up:x,value:priced.length?priced.reduce((v,k)=>v+k.value,0):null}}
+  if(x.kind==='place'){const boxes=x.kids.filter(k=>k.kind==='box'),loose=x.kids.filter(k=>k.kind!=='box');return boxes.length&&loose.length?[...order(boxes),part('h','Hangar, hors conteneur',loose)]:order(x.kids)}
+  if(x.kind==='box'&&x.cat===ship){const fitted=x.kids.filter(k=>k.fitted),cargo=x.kids.filter(k=>!k.fitted);return [...fitted.length?[part('f','Modules montés',fitted)]:[],...cargo.length?[part('c','Soute',cargo)]:[]]}
+  return order(x.kids)
+ }
+ const all=list=>list.flatMap(x=>[x,...all(x.kids)])
+ // Where a thing is: Jita › Orca Transport › hold.
+ const chain=b=>[...b.up.kind==='place'?[b.up.short]:chain(b.up),b.name]
+ const path=({up,fitted})=>up.kind==='place'?[up.short,t('Hangar')]:[...chain(up),...up.cat===ship?[t(fitted?'Modules montés':'Soute')]:[]]
+ const trail=x=>path(x).join(' › '),things=n=>count(n)+' '+t(n>1?'objets':'objet'),worth=x=>x.value==null?'—':amount(x.value)
+ const typed=id=>plain($(id).value).split(/\s+/).filter(Boolean),fits=(text,words)=>{const x=plain(text);return words.every(w=>x.includes(w))}
+ // A ship or container is found by the name the player gave it, or by its type.
+ const boxFits=(x,words)=>x.kind==='box'&&fits((x.label||'')+' '+x.item,words)
+ // The word looked for stands out in the name.
+ function marked(el,name,words){
+  const low=plain(name);if(!words.length||low.length!==name.length){el.append(name);return}
+  const on=Array(name.length).fill(false);for(const w of words)for(let at=low.indexOf(w);at>=0;at=low.indexOf(w,at+1))on.fill(true,at,at+w.length)
+  for(let n=0;n<name.length;){let m=n;while(m<name.length&&on[m]===on[n])m++;if(on[n])node(el,'mark',name.slice(n,m));else el.append(name.slice(n,m));n=m}
+ }
+ // Why there is nothing to show, or null.
+ function waiting(){load();return book.nestsFailed?'Connexion impossible':!book.nests?'En cours…':!book.nests.length?book.rows.some(r=>r.mode==='stock')?'Cet écran se remplit au prochain import : EMA lit alors le contenu de vos vaisseaux et conteneurs.':'Aucun stock enregistré':null}
+ const missing=people=>[...people.values()].filter(p=>p.stocked&&!book.nests.some(([c])=>c===p.id)).map(p=>p.name).join(', ')
+ function render(people){
+  loadPrices();const why=waiting(),note=$('boxNote');note.replaceChildren();$('boxBody').hidden=!!why
+  if(why){finance.kit.say(note,[t(why)]);return}
+  const places=tree(people),every=all(places).filter(x=>x.kind!=='place'),cats=[...new Map(every.map(x=>[x.cat,{id:x.cat,name:x.category}])).values()].sort((a,b)=>textSort(a.name,b.name))
+  choices('boxCategory',cats,cats);placeChoices('boxPlace',new Set(places.map(x=>x.id)))
+  assetNotes(people,'boxBasis','boxDate','boxWarning');const late=missing(people);if(late)finance.kit.say(note,[t('Contenu pas encore lu, au prochain import')+' : '+late])
+  $('boxBasis').textContent=t(prices?'Valeur estimée au prix moyen de CCP, sans les objets en vente. La valeur d’un vaisseau ou d’un conteneur comprend son contenu.':asking?'En cours…':'Prix CCP indisponibles pour le moment.')
+  const item=typed('boxFind'),box=typed('boxName'),ofCat=x=>!picked.boxCategory||picked.boxCategory.has(x.cat)
+  const list=places.filter(x=>!picked.boxPlace||picked.boxPlace.has(x.id)).map(x=>keep(x,ofCat)).filter(Boolean),flat=item.length||box.length,sum=a=>a.reduce((v,x)=>v+(x.value||0),0)
+  // A ship inside another one is already counted with it.
+  const boxes=list.flatMap(x=>x.kids.filter(k=>k.kind==='box'));let rows,root=null
+  if(flat){
+   const within=x=>!!x.up&&(boxFits(x.up,box)||within(x.up))
+   // Both names typed: the items kept in the ships and containers found.
+   rows=all(list).filter(x=>x.kind!=='place'&&(item.length?fits(x.item,item)&&(!box.length||within(x)):boxFits(x,box))).map(x=>({...x,trail:trail(x),size:x.kids.length,value:item.length?x.own:x.value}));inside=null
+  }else{
+   root=inside&&all(list).find(x=>x.key===inside);if(!root)inside=null
+   rows=root?[root]:list
+  }
+  // A container found inside another one found is not added twice.
+  const seen=flat&&!item.length?rows.filter(x=>{for(let up=x.up;up;up=up.up)if(boxFits(up,box))return false;return true}):rows
+  finance.kit.cards($('boxCards'),flat?[['Total des lignes trouvées',amount(sum(seen)),'','',sum(seen)],item.length?['Quantité',count(rows.reduce((v,x)=>v+x.quantity,0)),'']:['Rangements trouvés',count(rows.length),''],['Lieux',count(new Set(rows.map(x=>x.trail.split(' › ')[0])).size),'']]
+   :[['Valeur du stock rangé',amount(sum(list)),'','',sum(list),'shelf'],['Dans des vaisseaux et conteneurs',amount(sum(boxes)),'','',sum(boxes)],['Lieux',count(list.length),'']])
+  const wrap=$('boxRows'),focus=wrap.contains(document.activeElement)?document.activeElement.dataset.key:null;wrap.replaceChildren()
+  const again=()=>render(chosenPeople()),back=$('boxBack');back.hidden=!root;back.textContent='‹ '+t('Tous les lieux')
+  $('boxOpen').hidden=$('boxClose').hidden=!!flat
+  const columns=!flat?[['name','Nom'],['category','Catégorie'],['person','Personnage'],['quantity','Quantité'],['value','Valeur']]:item.length?[['name','Nom'],['person','Personnage'],['trail','Emplacement'],['quantity','Quantité'],['value','Valeur']]:[['name','Rangement'],['person','Personnage'],['trail','Emplacement'],['size','Objets'],['value','Valeur']]
+  if(!columns.some(([k])=>k===sort.by))sort={by:'value',way:-1}
+  const shown=order(rows).length?pages.show($('boxPages'),'boxes',rows,again):pages.show($('boxPages'),'boxes',[],again)
+  $('boxOpen').onclick=()=>{for(const x of shown)unfold(x);again()};$('boxClose').onclick=()=>{opened.clear();limits.clear();if(root)unfold(root,true);again()}
+  if(!rows.length){node(wrap,'p',t(every.length?'Aucun résultat avec ces filtres':'Aucun stock enregistré')).className='none';return}
+  const table=node(wrap,'table',''),head=node(node(table,'thead',''),'tr',''),body=node(table,'tbody','');table.className='shelf'+(flat?' found':'')
+  for(const [k,name] of columns){
+   const th=node(head,'th',''),on=sort.by===k,number=['quantity','size','value'].includes(k);th.scope='col';if(number)th.className='num';if(on)th.setAttribute('aria-sort',sort.way===1?'ascending':'descending')
+   const b=node(th,'button',t(name)+(k==='value'?' · ISK':'')+(on?sort.way===1?' ↑':' ↓':''),()=>{sort={by:k,way:on?-sort.way:number?-1:1};pages.first('boxes');again()});b.type='button';b.className='';b.dataset.key='sort/'+k
+  }
+  const cell=(tr,text,label,cls='')=>{const td=node(tr,'td',text);td.className=cls;td.dataset.label=t(label);return td}
+  const who=(tr,x)=>{const td=cell(tr,x?.person||'','Personnage');if(x)node(td,'span',x.account)}
+  const dot=(el,x)=>{node(el,'i','').className='dot c'+x.cat}
+  if(flat)for(const x of shown){
+   const tr=node(body,'tr',''),first=node(tr,'th','');first.scope='row';dot(first,x)
+   if(item.length){marked(node(first,'b',''),x.name,x.kind==='box'&&x.label?[]:item);if(x.kind==='box'&&x.label)marked(node(first,'small',''),x.item,item);first.append(copyButton(x.item))}
+   else{const b=node(first,'button','',()=>{$('boxName').value='';enter(x.key);again()});b.type='button';b.className='link';b.title=t('Voir le contenu');marked(b,x.name,box);if(x.label)marked(node(first,'small',''),x.item,box);first.append(copyButton(x.label||x.item))}
+   if(x.copy)node(first,'span',t('Copie de plan'))
+   who(tr,x);cell(tr,x.trail,'Emplacement');cell(tr,count(item.length?x.quantity:x.size),item.length?'Quantité':'Objets','num');cell(tr,worth(x),'Valeur','num').title=x.value==null?'':exact(x.value)+' ISK'
+  }else{
+   const line=(x,depth,by)=>{
+    const tr=node(body,'tr',''),first=node(tr,'th',''),name=node(first,'div','');first.scope='row';tr.className=x.kind;name.className='in';name.style.setProperty('--depth',depth)
+    const holds=x.kids.length>0,on=opened.has(x.key)
+    if(holds){const b=node(name,'button','',()=>{if(!opened.delete(x.key))opened.add(x.key);again()});b.type='button';b.className='fold';b.dataset.key=x.key;b.setAttribute('aria-expanded',String(on));if(x.cat!=null)dot(b,x);node(b,'b',x.name)}
+    else{if(x.cat!=null)dot(name,x);node(name,'b',x.name)}
+    if(x.kind==='box'&&x.label)node(name,'small',x.item)
+    if(x.type)name.append(copyButton(x.kind==='box'?x.label||x.item:x.item))
+    if(holds)node(name,'small','· '+things(x.kids.length))
+    if(x.copy)node(name,'small',t('Copie de plan'))
+    cell(tr,x.category||'','Catégorie')
+    // The character is written once: what is inside a ship belongs to the same one.
+    who(tr,x.person&&x.person+x.account!==by?x:null)
+    cell(tr,x.kind==='item'?count(x.quantity):'','Quantité','num');cell(tr,worth(x),'Valeur','num').title=x.value==null?'':exact(x.value)+' ISK'
+    if(!on)return
+    const kids=under(x),most=limits.get(x.key)||some,mine=x.person?x.person+x.account:by
+    for(const k of kids.slice(0,most))line(k,depth+1,mine)
+    if(kids.length>most){const tr=node(body,'tr',''),td=node(tr,'td','');tr.className='rest';td.colSpan=5;const b=node(td,'button',t('Afficher plus')+' ('+count(kids.length-most)+')',()=>{limits.set(x.key,most+50);again()});b.type='button';b.className='secondary';b.style.setProperty('--depth',depth+1);b.dataset.key=x.key+'/more'}
+   }
+   for(const x of shown)line(x,0,'')
+  }
+  if(focus)[...wrap.querySelectorAll('[data-key]')].find(e=>e.dataset.key===focus)?.focus()
+ }
+ function unfold(x,once){if(!x.kids.length)return;opened.add(x.key);for(const k of under(x))if(!once||k.kind==='part')unfold(k,once)}
+ // A ship or container alone on the screen, already open with its parts.
+ function enter(key){inside=key;for(const k of ['','/f','/c'])opened.add(key+k)}
+ document.addEventListener('DOMContentLoaded',()=>{$('boxBack').onclick=()=>{inside=null;render(chosenPeople())}})
+ return {render,tree,keep,under,all,trail,waiting,missing,things,fits,boxFits,sorted:order,at:()=>inside,go(key){inside=key},clear(){inside=null;opened.clear();limits.clear();sort={by:'value',way:-1};for(const id of ['boxCards','boxNote','boxRows','boxPages','boxBasis','boxDate','boxWarning'])$(id).replaceChildren()}}
+})()

@@ -5,7 +5,7 @@ const agent={'User-Agent':'EMA-Cloud/1.0 ('+origin+')','X-Compatibility-Date':'2
 const routes=['wallet','orders','orders/history','wallet/transactions','wallet/journal','assets']
 export const taxes=new Set(['brokers_fee','transaction_tax','market_provider_tax','market_security_tax'])
 // These routes keep more than before: a character read by an older version is read again once.
-const format={orders:4,'orders/history':4,'wallet/transactions':2,'wallet/journal':3,assets:2}
+const format={orders:4,'orders/history':4,'wallet/transactions':2,'wallet/journal':3,assets:3}
 const knownOf=(c,route)=>{const k=c.esi?.[route];return format[route]&&k?.v!==format[route]?undefined:k}
 // CCP blocks the whole application, so every request of this instance waits.
 let pausedUntil=0
@@ -99,8 +99,27 @@ export async function download(c,access){
  if(got['wallet/transactions'])snap.trades=got['wallet/transactions'].filter(personal).map(x=>({mode:'trades',ref:String(x.transaction_id),date:x.date,buy:!!x.is_buy,type:x.type_id,location:x.location_id,total:x.quantity,left:0,price:x.unit_price,...(x.client_id?{who:x.client_id}:{})}))
  if(got['wallet/journal'])snap.fees=got['wallet/journal'].filter(x=>taxes.has(x.ref_type)&&Number.isFinite(x.amount)).map(x=>({ref:String(x.id),date:x.date,kind:x.ref_type,amount:x.amount,...(typeof x.description==='string'&&x.description?{note:x.description.slice(0,300)}:{})}))
  if(got['wallet/journal'])snap.journal=got['wallet/journal'].filter(x=>Number.isFinite(x.amount)&&Number.isFinite(Date.parse(x.date))).map(x=>({ref:String(x.id),date:x.date,kind:/^[a-z0-9_]{1,60}$/.test(x.ref_type)?x.ref_type:'other',amount:x.amount,balance:Number.isFinite(x.balance)?x.balance:null,sides:[x.first_party_id,x.second_party_id]}))
- if(got.assets){snap.stock=stock(got.assets)}
+ if(got.assets){snap.stock=stock(got.assets);snap.nest=nest(got.assets);snap.labels=await labels(snap.nest[0].map(b=>b[0]))}
  return snap
+ // Names the player gave to ships and containers. An answer that is missing is left out: the former name stays.
+ // One number CCP does not accept refuses the whole list, so split it to keep the others.
+ async function labels(ids){
+  const out={};let calls=0
+  async function ask(part){
+   if(!part.length||calls++>=16||pausedUntil>Date.now()||Date.now()>deadline-1000)return
+   try{
+    const r=await fetch(base+'characters/'+c.cid+'/assets/names',{method:'POST',headers:{...agent,Authorization:'Bearer '+access,'Content-Type':'application/json'},body:JSON.stringify(part),redirect:'error',signal:AbortSignal.timeout(6000)})
+    limits(r)
+    if(r.ok){for(const x of await r.json())if(typeof x.name==='string')out[x.item_id]=x.name==='None'?'':x.name.replace(/[\p{Cc}\u2028\u2029\u202a-\u202e\u2066-\u2069]/gu,' ').trim().slice(0,100);return}
+    await r.body?.cancel()
+    if(![400,404].includes(r.status)||part.length===1)return
+   }catch{return}
+   const half=part.length>>1
+   await ask(part.slice(0,half));await ask(part.slice(half))
+  }
+  for(let n=0;n<ids.length;n+=1000)await ask(ids.slice(n,n+1000))
+  return out
+ }
 }
 // Items in containers and ships count at the place that holds the container. Blueprint copies are counted apart: they have no market price.
 export function stock(items){
@@ -113,6 +132,23 @@ export function stock(items){
   if(x.is_blueprint_copy)copies.set(k,(copies.get(k)||0)+x.quantity)
  }
  return [...sum].map(([k,q])=>[...k.split(':').map(Number),q,...(copies.has(k)?[copies.get(k)]:[])])
+}
+// Where each item is kept: [ships and containers that hold something, lines].
+// A ship or container: [number, type, number of the one that holds it or 0, place, fitted, name]. A line: [type, quantity, number of the holder or place, fitted, blueprint copy].
+// The place is that of stock() above, so both give the same totals.
+const fittedIn=/^(Hi|Med|Lo|Rig|SubSystem|Service)Slot|^FighterTube/
+export function nest(items){
+ const all=new Map(items.map(x=>[x.item_id,x])),holders=new Set(items.map(x=>x.location_id).filter(x=>all.has(x))),boxes=[],lines=new Map()
+ for(const x of items){
+  let at=x,n=0
+  for(;n<10&&all.has(at.location_id);n++)at=all.get(at.location_id)
+  const fitted=all.has(x.location_id)&&fittedIn.test(x.location_flag||'')?1:0,inside=!all.has(at.location_id)&&n>0
+  if(holders.has(x.item_id)){boxes.push([x.item_id,x.type_id,inside?x.location_id:0,at.location_id,fitted,'']);continue}
+  const line=[x.type_id,0,inside?x.location_id:at.location_id,fitted,x.is_blueprint_copy?1:0],k=[line[0],...line.slice(2)].join()
+  if(!lines.has(k))lines.set(k,line)
+  lines.get(k)[1]+=x.quantity
+ }
+ return [boxes,[...lines.values()]]
 }
 // Solar system of player structures, without any permission: CCP's public orders of a region give it beside each place.
 // Only a region and an item type are sent. seen: from download. known: {place: [region, system or 0, time of the search]}.
@@ -210,16 +246,17 @@ async function sellers(region,type){
  }
  return keep(offered,k,{value,until:Date.now()+900000}).value
 }
-// Market of an item in a region, per place: [lowest sell price, number of sell orders, highest buy price]. Null without an answer.
+// Market of an item in a region, per place: [lowest sell price, number of sell orders, highest buy price, sell orders as [price, order]]. Null without an answer.
+// "at" is the time of the reading. Every page is read: a missing one could hide the lowest price. CCP renews these orders every 5 minutes.
 // PLEX has one market for the whole game: its only place is 0.
 const books=new Map()
 export async function bookOf(region,type){
  const k=region+'/'+type,old=books.get(k)
  if(old?.until>Date.now())return old.value
  if(pausedUntil>Date.now())return null
- const value=new Map()
+ const value=new Map();value.at=Date.now()
  try{
-  for(let page=1,pages=1;page<=Math.min(pages,5);page++){
+  for(let page=1,pages=1;page<=Math.min(pages,40);page++){
    const r=await fetch(base+'markets/'+region+'/orders?order_type=all&type_id='+type+'&page='+page,{headers:agent,signal:AbortSignal.timeout(8000)})
    limits(r)
    // An item CCP does not trade there: read, and nobody sells it.
@@ -227,12 +264,12 @@ export async function bookOf(region,type){
    if(!r.ok){await r.body?.cancel();return null}
    pages=Number(r.headers.get('x-pages')||1)
    for(const x of await r.json()){
-    const place=type===plex?0:x.location_id;let v=value.get(place);if(!v)value.set(place,v=[null,0,null])
-    if(x.is_buy_order)v[2]=Math.max(v[2]??0,x.price);else{v[0]=Math.min(v[0]??Infinity,x.price);v[1]++}
+    const place=type===plex?0:x.location_id;let v=value.get(place);if(!v)value.set(place,v=[null,0,null,[]])
+    if(x.is_buy_order)v[2]=Math.max(v[2]??0,x.price);else{v[0]=Math.min(v[0]??Infinity,x.price);v[1]++;v[3].push([x.price,String(x.order_id)])}
    }
   }
  }catch{return null}
- return keep(books,k,{value,until:Date.now()+1800000}).value
+ return keep(books,k,{value,until:Date.now()+300000}).value
 }
 export const marketOf=(type,region)=>type===plex?plexRegion:region
 // Daily prices of an item in a region, as in the game: [day, average, lowest, highest, quantity]. Null without an answer.

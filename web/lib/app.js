@@ -120,6 +120,34 @@ export async function quote(uids,until,guard=()=>{}){
  }catch(e){console.warn('EMA prices',e.reason||'failed')}
  return left
 }
+// Cheapest competitor of every open sell order read since its last comparison: same item, same station, whatever the profile owns left out.
+// Only an item type and a region are sent to CCP, the largest values first. A market read less than 5 minutes ago serves again, and counts as read with the import.
+// Returns the number of orders left, asked again after the next import.
+export async function compare(uids,until,guard=()=>{}){
+ const wanted=new Map(),found=new Map(),owners=[]
+ for(const uid of uids){
+  let d,all;try{d=await store.load(uid);all=await store.selling(uid)}catch{continue}
+  const people=new Map(chars(d).map(c=>[c.id,c])),areas=new Map(chars(d).flatMap(c=>Object.entries(c.areas||{}).map(([place,[region]])=>[Number(place),region])))
+  const list=all.map(r=>({...r,ordered:people.get(r.character)?.esi?.orders?.at||0})).filter(r=>r.compared<r.ordered).map(r=>({...r,key:marketOf(r.type,r.region||regionOf(r.location)||areas.get(r.location))+'/'+r.type}))
+  for(const r of list)if(!r.key.startsWith('undefined'))wanted.set(r.key,Math.max(r.left*r.price,wanted.get(r.key)||0))
+  if(list.length)owners.push([uid,list,new Set(all.map(r=>r.ref))])
+ }
+ const queue=[...wanted].sort((x,y)=>y[1]-x[1]).map(x=>x[0])
+ await Promise.all(Array.from({length:12},async()=>{for(let k;Date.now()<until&&(k=queue.shift());){const book=await bookOf(...k.split('/').map(Number));if(book)found.set(k,book)}}))
+ let left=0
+ for(const [uid,list,own] of owners)try{
+  const out={}
+  for(const r of list){
+   const book=found.get(r.key),known=!r.key.startsWith('undefined');if(known&&!book){left++;continue}
+   const place=r.type===plexItem?0:r.location,there=book?.get(place)
+   // A player structure CCP lists no order for: its market is not public.
+   const price=!known||!there&&place>1e12?-1:(there?.[3]||[]).reduce((low,[x,ref])=>own.has(ref)||low&&low<=x?low:x,0)
+   ;(out[r.character]??={})[r.ref]=[price,Math.max(book?.at||0,r.ordered)]
+  }
+  if(Object.keys(out).length)await store.saveRivals(uid,out,guard)
+ }catch(e){console.warn('EMA competitors',e.reason||'failed')}
+ return left
+}
 export async function dispatch(action,p,token){
  let uid,current,d
  const guard=x=>{requireOk(x.sessions[hash(token)]>Date.now()&&chars(x).some(c=>c.id===current&&c.status!=='transfer'),403)}
@@ -290,6 +318,8 @@ export async function dispatch(action,p,token){
   const back=n=>dayOf(Date.now()-n*86400000)
   return study(await store.worth(uid,p.characters,p.days?back(p.days+7):''),p.days?back(p.days):'',{types:p.types,places:p.places})
  }
+ if(action==='rivals-read'){const left=await compare([uid],Date.now()+45000,guard);return {left,rivals:(await store.extras(uid,await store.load(uid),null,1)).rivals}}
+ if(action==='nests')return {nests:await store.nests(uid,chars(d).map(c=>c.id))}
  if(action==='worth-read')return {left:await quote([uid],Date.now()+45000,guard)}
  if(action==='price-history'){
   // As the Price History screen of the game: by region, never by station.
@@ -440,6 +470,7 @@ export async function daily(budget=240000){
   }
  }
  // Market prices once every character is read, so that they never delay an import.
+ done.uncompared=await compare(all,Math.min(Math.max(stop,Date.now())+12000,stop+15000)).catch(()=>-1)
  done.unpriced=await quote(all,Math.min(Math.max(stop,Date.now())+25000,stop+35000)).catch(()=>-1)
  await store.saveSetting?.('run',{...run,finished:Date.now(),pending:refused||Object.values(run.results).some(r=>Object.values(r).some(x=>again.includes(x)))})
  return done

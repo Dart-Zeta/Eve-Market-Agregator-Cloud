@@ -19,7 +19,7 @@ const routes=['wallet','orders','orders/history','wallet/transactions','wallet/j
 export function forgetCharacters(people){
  const at=Date.now()
  for(const c of people){
-  for(const k of ['rows','fees','stock','clients','balance','counts','synced','looks','linked','areas'])delete c[k]
+  for(const k of ['rows','fees','stock','nest','rivals','clients','balance','counts','synced','looks','linked','areas'])delete c[k]
   forgetLedger(c)
   // As above. "erased" also refuses the lines of an import already running.
   c.esi={...(c.esi?.pause?{pause:c.esi.pause}:{}),...Object.fromEntries(routes.map(r=>[r,{at}]))}
@@ -52,6 +52,14 @@ export function mergeMeta(c,snap){
  if(!snap.failures.length)c.synced=Math.floor(Date.now()/1000)
  return accepted
 }
+// Ships and containers just read, with their names. A name CCP did not answer stays as it was.
+export function labelled(snap,old){
+ const [boxes,lines]=snap.nest,before=new Map((old?.[0]||[]).map(b=>[b[0],b[5]]))
+ return [boxes.map(b=>[...b.slice(0,5),snap.labels?.[b[0]]??before.get(b[0])??'']),lines]
+}
+// Cheapest competitor of each open sell order: [order, price, time of the reading]. 0: nobody else sells there. -1: a place whose market CCP does not give.
+// Only the orders still open are kept. found: {order: [price, time]}.
+export const compared=(old,open,found)=>{const known=new Map((old||[]).map(([ref,...x])=>[ref,x]));return open.map(ref=>[ref,...found[ref]||known.get(ref)||[]]).filter(x=>x.length===3)}
 // own: CCP ids of the characters of the profile.
 export function mergeRows(c,snap,accepted,own){
  const replaceOpen=accepted.has('orders')&&snap.open
@@ -70,6 +78,7 @@ export function mergeRows(c,snap,accepted,own){
   c.fees=[...fees.values()]
  }
  if(accepted.has('assets')&&snap.stock)c.stock=snap.stock
+ if(accepted.has('assets')&&snap.nest)c.nest=labelled(snap,c.nest)
  mergeLedger(c,snap,accepted,own)
 }
 export const clientOf=rows=>new Map(rows.filter(r=>r.mode==='trades'&&r.client!=null).map(r=>[r.ref,r.client]))

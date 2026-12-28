@@ -28,10 +28,11 @@ Object.assign(world.routes,{
  'orders/history':({cid})=>reply(['cancelled','expired','expired'].map((state,i)=>({order_id:cid*100+i,type_id:35,location_id:i===1?60003760:1035466617946,volume_total:10,volume_remain:[4,0,10][i],issued:new Date(Date.now()-(i===1?3*86400000:0)).toISOString(),price:i===1?5.25:9,is_buy_order:false,state}))),
  'wallet/transactions':({cid,url})=>reply(url.searchParams.has('from_id')?[]:sold(cid)),
  'wallet/journal':({cid})=>reply(journal(cid)),
- assets:()=>reply([{item_id:1,type_id:36,location_id:60003760,quantity:77},{item_id:2,type_id:626,location_id:60003760,quantity:2},{item_id:3,type_id:995,location_id:60003760,quantity:1},{item_id:4,type_id:995,location_id:60003760,quantity:3,is_blueprint_copy:true},{item_id:5,type_id:519,location_id:1035466617946,quantity:4}]),
+ assets:()=>reply([{item_id:1,type_id:36,location_id:2,location_flag:'Cargo',quantity:77},{item_id:2,type_id:626,location_id:60003760,quantity:1,is_singleton:true},{item_id:6,type_id:626,location_id:60003760,quantity:1,is_singleton:true},{item_id:3,type_id:995,location_id:60003760,quantity:1},{item_id:4,type_id:995,location_id:60003760,quantity:3,is_blueprint_copy:true},{item_id:5,type_id:519,location_id:1035466617946,quantity:4}]),
+ 'assets/names':({options})=>reply(JSON.parse(options.body).map(id=>({item_id:id,name:id===2?'Vexor <b>Marchand</b>':'None'}))),
  'markets/prices/':()=>reply([{type_id:34,average_price:4},{type_id:36,average_price:70}],{expires:3600}),
  // Prices of the valuation only: the forecast asks for the sell orders alone and keeps its own checks.
- 'markets/10000002/orders':({url})=>reply(url.searchParams.get('order_type')==='all'?[{order_id:1,location_id:60003760,price:url.searchParams.get('type_id')==='36'?80:5,is_buy_order:false}]:[]),
+ 'markets/10000002/orders':({url})=>reply(url.searchParams.get('order_type')==='all'?[{order_id:99999991,location_id:60003760,price:url.searchParams.get('type_id')==='36'?80:5,is_buy_order:false}]:[]),
  'markets/10000043/orders':({url})=>reply(url.searchParams.get('type_id')==='36'?[1,2,3].map(n=>({order_id:n,location_id:60008494,price:87+n,is_buy_order:false})):[]),
  'characters/affiliation/':({options})=>reply(JSON.parse(options.body).map(id=>({character_id:id,corporation_id:800000+id%3}))),
  'universe/names/':({options})=>reply(JSON.parse(options.body).map(id=>({id,category:id>=800000&&id<900000?'corporation':'character',name:({34:'Tritanium',35:'Pyerite',36:'Mexallon',60003760:'Jita IV - Moon 4'})[id]||'Nom '+id})))

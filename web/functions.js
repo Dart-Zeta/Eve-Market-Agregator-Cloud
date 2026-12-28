@@ -7,6 +7,7 @@ const functions={
  analysis:'Analyse',
  ranking:'Palmarès',
  stock:'Mes stocks',
+ containers:'Par rangement',
  review:'Analyse du stock',
  valuation:'Valorisation',
  map:'Carte',
@@ -24,10 +25,12 @@ const functions={
  period:'Choix de la période',
  filter:'Filtres des ordres',
  find:'Recherche d’un objet',
+ behind:'Ordres dépassés seulement',
  sort:'Tri des ordres',
  split:'Réglages de l’analyse',
  rankpick:'Choix dans le Palmarès',
  stockfilter:'Filtres du stock',
+ shelffilter:'Filtres et dépliage du stock par rangement',
  mapfilter:'Filtres de la carte',
  place:'Nom donné à une structure',
  reviewpick:'Choix d’un personnage dans l’analyse du stock',
@@ -54,4 +57,4 @@ const functions={
  export:'Export des données',
  restore:'Restauration d’un export'
 }
-const functionScreens=17
+const functionScreens=18

@@ -1,6 +1,6 @@
 import pg from 'pg'
 import {open,seal,hash,requireOk,fail,chars,identityOf} from './util.js'
-import {mergeMeta,past,forgetHistory,forgetCharacters,outdated} from './rows.js'
+import {mergeMeta,past,forgetHistory,forgetCharacters,outdated,labelled,compared} from './rows.js'
 import {admins} from './config.js'
 import {gzipSync,gunzipSync} from 'node:zlib'
 import {readJournal,valuation,heldOn,offers,joinDay,dayOf} from './ledger.js'
@@ -26,6 +26,7 @@ create table if not exists ema_clients(k text not null references ema_profiles o
 create table if not exists ema_moves(k text not null references ema_profiles on delete cascade,c int not null,ref text not null,date text not null,kind text not null,amount double precision not null,primary key(k,c,ref));
 create table if not exists ema_days(k text not null references ema_profiles on delete cascade,c int not null,day date not null,value text not null,primary key(k,c,day));
 create table if not exists ema_worth(k text not null references ema_profiles on delete cascade,c int not null,day date not null,value bytea not null,primary key(k,c,day));
+create table if not exists ema_extra(k text not null references ema_profiles on delete cascade,c int not null,kind text not null,value bytea not null,primary key(k,c,kind));
 create table if not exists ema_events(day date not null default current_date,code text not null,n int not null default 1,primary key(day,code));
 create table if not exists ema_settings(name text primary key,value text not null);
 create table if not exists ema_functions(day date not null,name text not null,phone boolean not null,own boolean not null,n int not null,primary key(day,name,phone,own));
@@ -41,7 +42,7 @@ end $$;
 `
 const isAdmin=d=>chars(d).some(c=>admins.has(c.cid))
 // Tables holding lines of a character: they leave with it.
-const own=['ema_rows','ema_fees','ema_stock','ema_clients','ema_moves','ema_days','ema_worth']
+const own=['ema_rows','ema_fees','ema_stock','ema_clients','ema_moves','ema_days','ema_worth','ema_extra']
 const stockOf=s=>[s.type,Number(s.location),Number(s.quantity),...(Number(s.copies)?[Number(s.copies)]:[])]
 const rowOf=x=>({mode:x.mode,ref:x.ref,character:x.c,date:x.date,buy:x.buy,type:x.type,location:Number(x.location),total:Number(x.total),left:Number(x.remaining),price:x.price,...x.extra})
 export function pgStore(connectionString){
@@ -66,7 +67,7 @@ export function pgStore(connectionString){
   }finally{db.release()}
  }
  const keyOf=uid=>hash(uid),purpose=k=>'pg/'+k
- const light=d=>({...d,accounts:d.accounts.map(a=>({...a,characters:a.characters.map(({rows,fees,stock,clients,moves,days,worth,...c})=>c)}))})
+ const light=d=>({...d,accounts:d.accounts.map(a=>({...a,characters:a.characters.map(({rows,fees,stock,clients,moves,days,worth,nest,rivals,...c})=>c)}))})
  const save=(q,k,d)=>q('update ema_profiles set doc=$2,seen=now() where k=$1',[k,seal(purpose(k),light(d))])
  async function insertRows(q,k,c,rows,replace){
   // Large first synchronisations go in slices to bound memory.
@@ -117,6 +118,12 @@ export function pgStore(connectionString){
  // One sealed and compressed record per day. It is binary: a third smaller than text.
  const sealWorth=(k,r)=>Buffer.from(seal('worth/'+k,gzipSync(JSON.stringify(r)).toString('base64')),'base64url'),openWorth=(k,b)=>JSON.parse(gunzipSync(Buffer.from(open('worth/'+k,b.toString('base64url')),'base64')))
  const saveWorth=(q,k,c,day,r)=>q('insert into ema_worth values($1,$2,$3,$4) on conflict(k,c,day) do update set value=excluded.value',[k,c,day,sealWorth(k,r)])
+ // One sealed and compressed block per character and kind, replaced as a whole. nest: ships and containers. rivals: cheapest competitor of each open sell order.
+ const sealPart=(k,x)=>Buffer.from(seal('extra/'+k,gzipSync(JSON.stringify(x)).toString('base64')),'base64url'),openPart=(k,b)=>JSON.parse(gunzipSync(Buffer.from(open('extra/'+k,b.toString('base64url')),'base64')))
+ const savePart=(q,k,c,kind,x)=>q('insert into ema_extra values($1,$2,$3,$4) on conflict(k,c,kind) do update set value=excluded.value',[k,c,kind,sealPart(k,x)])
+ const readPart=async(q,k,c,kind)=>{const r=(await q('select value from ema_extra where k=$1 and c=$2 and kind=$3',[k,c,kind])).rows[0];return r&&openPart(k,r.value)}
+ // Written only when something changed.
+ const changePart=async(q,k,c,kind,change)=>{const old=await readPart(q,k,c,kind),now=change(old);if(JSON.stringify(old)!==JSON.stringify(now))await savePart(q,k,c,kind,now)}
  // Only the items of the lines just received can change. Without them, every order is linked again.
  async function relink(q,k,c,incoming){
   if(incoming&&!incoming.length)return
@@ -142,6 +149,7 @@ export function pgStore(connectionString){
    if(c.moves?.length)await insertMoves(q,k,c.id,c.moves)
    if(c.days?.length)await saveDays(q,k,c.id,c.days)
    for(const [day,r] of c.worth||[])await saveWorth(q,k,c.id,day,r)
+   for(const kind of ['nest','rivals'])if(c[kind]?.length)await savePart(q,k,c.id,kind,c[kind])
    const {rows:[got]}=await q('select count(*)::int n,coalesce(sum(total),0)::text t,coalesce(sum(remaining),0)::text r from ema_rows where k=$1 and c=$2',[k,c.id])
    const sum=f=>rows.reduce((v,r)=>v+BigInt(r[f]),0n).toString()
    if(got.n!==rows.length||got.t!==sum('total')||got.r!==sum('left'))throw fail('storage_import')
@@ -217,6 +225,7 @@ export function pgStore(connectionString){
    c.linked=linkVersion
    if(snap.fees?.length)await insertFees(q,k,cid,snap.fees)
    if(accepted.has('assets')&&snap.stock)await insertStock(q,k,cid,snap.stock)
+   if(accepted.has('assets')&&snap.nest)await changePart(q,k,cid,'nest',old=>labelled(snap,old))
    const {moves,days}=readJournal(c,snap,accepted,chars(d).map(x=>x.cid)),listed=(await q("select * from ema_rows where k=$1 and c=$2 and mode='open'",[k,cid])).rows.map(rowOf)
    const stocked=(await q('select * from ema_stock where k=$1 and c=$2',[k,cid])).rows.map(stockOf),m=valuation(c,snap,listed,stocked),held=heldOn(c,snap,listed,stocked),f=offers(c,snap,accepted,listed)
    await insertMoves(q,k,cid,moves)
@@ -257,7 +266,21 @@ export function pgStore(connectionString){
    requireOk(at.length===2&&Number.isSafeInteger(Number(at[0])))
    const k=keyOf(uid),fees=await q('select * from ema_fees where k=$1 and (c,ref)>($2,$3) order by c,ref limit $4',[k,Number(at[0]),at[1],limit]),last=fees.rows.at(-1)
    const stock=from?{rows:[]}:await q('select * from ema_stock where k=$1',[k])
-   return {fees:fees.rows.map(f=>({character:f.c,...feeOf(f)})),next:fees.rowCount===limit?last.c+'|'+last.ref:null,stock:stock.rows.map(s=>[s.c,...stockOf(s)])}
+   return {fees:fees.rows.map(f=>({character:f.c,...feeOf(f)})),next:fees.rowCount===limit?last.c+'|'+last.ref:null,stock:stock.rows.map(s=>[s.c,...stockOf(s)]),...(!from&&{rivals:(await q("select c,value from ema_extra where k=$1 and kind='rivals'",[k])).rows.flatMap(x=>openPart(k,x.value).map(y=>[x.c,...y]))})}
+  }),
+  // Ships and containers of some characters, with their contents: [character, holders, lines], see nest() in esi.js.
+  nests:(uid,ids)=>tx(async q=>{const k=keyOf(uid);return (await q("select c,value from ema_extra where k=$1 and kind='nest' and c=any($2::int[]) order by c",[k,ids])).rows.map(x=>[x.c,...openPart(k,x.value)])}),
+  // Open sell orders with the time of their last comparison, and the cheapest competitors just read: {character: {order: [price, time]}}.
+  selling:uid=>tx(async q=>{
+   const k=keyOf(uid),at=new Map((await q("select c,value from ema_extra where k=$1 and kind='rivals'",[k])).rows.flatMap(x=>openPart(k,x.value).map(y=>[x.c+'/'+y[0],y[2]])))
+   return (await q("select * from ema_rows where k=$1 and mode='open' and not buy",[k])).rows.map(rowOf).map(r=>({...r,compared:at.get(r.character+'/'+r.ref)||0}))
+  }),
+  saveRivals:(uid,found,guard)=>tx(async q=>{
+   const {k,d}=await locked(q,uid);guard(d)
+   for(const c of chars(d))if(found[c.id]){
+    const open=(await q("select ref from ema_rows where k=$1 and c=$2 and mode='open' and not buy order by ref",[k,c.id])).rows.map(r=>r.ref)
+    await changePart(q,k,c.id,'rivals',old=>compared(old,open,found[c.id]))
+   }
   }),
   ledger:(uid,d,from,limit)=>tx(async q=>{
    const at=from?String(from).split('|'):[-1,'']
@@ -440,6 +463,7 @@ export function pgStore(connectionString){
     const days=(await q('select c,day::text,value from ema_days where k=$1 for update',[k])).rows
     for(const c of new Set(days.map(x=>x.c)))await saveDays(q,k,c,days.filter(x=>x.c===c).map(x=>[x.day,openDay(k,x.value)]))
     for(const x of (await q('select c,day::text,value from ema_worth where k=$1 for update',[k])).rows)await saveWorth(q,k,x.c,x.day,openWorth(k,x.value))
+    for(const x of (await q('select c,kind,value from ema_extra where k=$1 for update',[k])).rows)await savePart(q,k,x.c,x.kind,openPart(k,x.value))
     const notes=(await q('select k,c,ref,note from ema_fees where k=$1 and note is not null',[k])).rows.map(f=>({c:f.c,ref:f.ref,note:sealNote(k,openNote(k,f.note).note)})).filter(f=>f.note)
     for(let n=0;n<notes.length;n+=5000)await q('update ema_fees f set note=x.note from jsonb_to_recordset($2::jsonb) as x(c int,ref text,note text) where f.k=$1 and f.c=x.c and f.ref=x.ref',[k,JSON.stringify(notes.slice(n,n+5000))])
    })
@@ -464,7 +488,7 @@ export function pgStore(connectionString){
      const k=r.rows[0].k;let d
      // One damaged profile never blocks the others, but it is reported.
      try{d=open(purpose(k),r.rows[0].doc)}catch{unreadable++;last=k;continue}
-     const lines=await q('select * from ema_rows where k=$1 order by c,mode,ref',[k]),fees=await q('select * from ema_fees where k=$1',[k]),stock=await q('select * from ema_stock where k=$1',[k]),clients=await q('select c,value from ema_clients where k=$1',[k]),moves=await q('select * from ema_moves where k=$1',[k]),days=await q('select c,day::text,value from ema_days where k=$1 order by day',[k]),worth=await q('select c,day::text,value from ema_worth where k=$1 order by day',[k])
+     const lines=await q('select * from ema_rows where k=$1 order by c,mode,ref',[k]),fees=await q('select * from ema_fees where k=$1',[k]),stock=await q('select * from ema_stock where k=$1',[k]),clients=await q('select c,value from ema_clients where k=$1',[k]),moves=await q('select * from ema_moves where k=$1',[k]),days=await q('select c,day::text,value from ema_days where k=$1 order by day',[k]),worth=await q('select c,day::text,value from ema_worth where k=$1 order by day',[k]),parts=await q('select c,kind,value from ema_extra where k=$1',[k])
      for(const c of chars(d)){
       c.rows=lines.rows.filter(x=>x.c===c.id).map(rowOf)
       c.fees=fees.rows.filter(f=>f.c===c.id).map(feeOf)
@@ -473,6 +497,7 @@ export function pgStore(connectionString){
       c.moves=moves.rows.filter(x=>x.c===c.id).map(({ref,date,kind,amount})=>({ref,date,kind,amount}))
       c.days=days.rows.filter(x=>x.c===c.id).map(x=>[x.day,openDay(k,x.value)])
       c.worth=worth.rows.filter(x=>x.c===c.id).map(x=>[x.day,openWorth(k,x.value)])
+      for(const x of parts.rows)if(x.c===c.id)c[x.kind]=openPart(k,x.value)
      }
      const path='v2/'+k+'.bin',value=seal(path,pack(d))
      if(items.length&&size+value.length>2500000)break

@@ -238,6 +238,6 @@ const finance=(()=>{
   // For the checks: what is drawn.
   state:()=>drawn,plot:()=>area&&{left:area.left,w:area.w},
   // Shared with the screens of profit.js. total: all the chosen wallets at the start of a day, null when one is unknown.
-  kit:{cards,minus,percent,say,heads,line,written,months,total(at){const all=[...own.values()].map(c=>wallet(c,at));return all.some(x=>x==null)?null:sum(all,x=>x)}}
+  kit:{beside,cards,minus,percent,say,heads,line,written,months,total(at){const all=[...own.values()].map(c=>wallet(c,at));return all.some(x=>x==null)?null:sum(all,x=>x)}}
  }
 })()

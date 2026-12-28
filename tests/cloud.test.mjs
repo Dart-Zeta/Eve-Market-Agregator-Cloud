@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {createHash,randomBytes} from 'node:crypto'
 import {files,faults,ops} from './blob.mjs'
 import {world,resetWorld,reply} from './world.mjs'
-import {resetPause,stock,whois} from '../web/lib/esi.js'
+import {resetPause,stock,nest,whois} from '../web/lib/esi.js'
 import {readJournal,valuation,joinDay,dayOf,offers} from '../web/lib/ledger.js'
 import {carry,link,number} from '../web/lib/clients.js'
 import {allow,limits} from '../web/lib/limit.js'
@@ -731,7 +731,7 @@ if(isPg)test('automatic import: switch, interval, report and retry',async()=>{
   // Only what failed is read again the next day, then the interval counts from the first day.
   delete world.routes.wallet;await at(4)
   const n=world.calls.length;await daily()
-  assert.equal((await report()).Cy,'updated');assert(world.calls.slice(n).every(c=>!c.cid||c.cid===90000003))
+  assert.equal((await report()).Cy,'updated');assert(world.calls.slice(n).every(c=>!c.cid||c.route.startsWith('markets/')||c.cid===90000003))
   await at(5);assert.deepEqual(await daily(),{skipped:'not_due'});await at(6);assert(!(await daily()).skipped)
   // An interrupted run is visible and done again.
   await store.saveSetting('run',{started:Date.now()-3600000,finished:null,cycle:Math.floor(Date.now()/86400000),results:{}})
@@ -1153,3 +1153,61 @@ if(!isPg){
   assert.equal((await dispatch('feedback-name',{name:'Vieux Loup'},other.token)).name,'Vieux Loup')
  })
 }
+test('containers: same totals as the stock, nested ships, names, owner only',async()=>{
+ const A=60008494,S=1035466617946,item=(item_id,type_id,location_id,x={})=>({item_id,type_id,location_id,quantity:1,location_flag:'Hangar',...x})
+ const list=[item(1e12+1,28606,A),item(1e12+2,2046,1e12+1,{location_flag:'LoSlot0'}),item(1e12+3,34,1e12+1,{quantity:9,location_flag:'Cargo'}),item(1e12+4,17366,1e12+1,{location_flag:'Cargo'}),item(1e12+5,35,1e12+4,{quantity:4}),item(1e12+6,35,1e12+4,{quantity:3}),
+  item(1e12+7,34,A,{quantity:5}),item(1e12+8,34,A,{quantity:2}),item(1e12+9,995,S,{is_blueprint_copy:true}),item(1e12+10,995,S)]
+ const [boxes,lines]=nest(list)
+ assert.deepEqual(boxes,[[1e12+1,28606,0,A,0,''],[1e12+4,17366,1e12+1,A,0,'']])
+ assert.deepEqual(lines,[[2046,1,1e12+1,1,0],[34,9,1e12+1,0,0],[35,7,1e12+4,0,0],[34,7,A,0,0],[995,1,S,0,1],[995,1,S,0,0]])
+ // Per item and place, the sum is that of the stock.
+ const place=new Map(boxes.map(b=>[b[0],b[3]])),sum=new Map(),plus=(type,at,n)=>sum.set(type+':'+at,(sum.get(type+':'+at)||0)+n)
+ for(const b of boxes)plus(b[1],b[3],1);for(const [type,n,at] of lines)plus(type,place.get(at)??at,n)
+ assert.deepEqual([...sum].sort(),stock(list).map(([type,at,n])=>[type+':'+at,n]).sort())
+ // Two containers inside each other: nothing is lost and nothing turns for ever.
+ assert.deepEqual(nest([item(1,2,2),item(2,3,1)])[0].map(b=>b[2]),[0,0])
+ fresh();const asked=[],name=ids=>ids.map(id=>({item_id:id,name:id===1e12+4?'None':'Mon \u202eOrca <b>'}))
+ let refuse=1e12+4;world.routes.assets=()=>reply(list);world.routes['assets/names']=({options})=>{const ids=JSON.parse(options.body);asked.push(ids);return ids.includes(refuse)?reply({},{status:404}):reply(name(ids))}
+ const {token,...p}=await login(),id=cid(p,'Ana').id,read=async t=>(await dispatch('nests',{},t)).nests,sync=async()=>{await store.update(open('session',token).uid,d=>{for(const a of d.accounts)for(const c of a.characters)delete c.esi});resetPause();assert.equal((await dispatch('sync',{id},token)).state,'updated')}
+ assert.deepEqual(await read(token),[]);await sync()
+ // One number refused by CCP does not lose the other names.
+ assert.equal(asked.length,3);let [[c,b,l]]=await read(token);assert.equal(c,id);assert.deepEqual(b.map(x=>x[5]),['Mon  Orca <b>','']);assert.equal(l.length,6)
+ // Without an answer the former names stay.
+ world.routes['assets/names']=()=>reply({},{status:503});await sync();assert.equal((await read(token))[0][1][0][5],'Mon  Orca <b>')
+ const other=await login('c');assert.deepEqual(await read(other.token),[]);await assert.rejects(dispatch('nests',{},''))
+ // Sealed in the storage and in the backup, readable after a key replacement, gone with the data of the account.
+ const parts=[];let cursor=null;do{const x=await dispatch('admin-backup',{cursor},token);parts.push(...x.items);cursor=x.next}while(cursor);assert(!JSON.stringify(parts).includes('Orca'))
+ await store.reseal?.();assert.equal((await read(token))[0][1].length,2)
+ await dispatch('erase',{account:p.accounts[0].id,confirm:true},token);assert.deepEqual(await read(token),[])
+})
+test('competitors: cheapest order of the station, own orders left out, read with each import',async()=>{
+ fresh();const S=1035466617946,seen=[],sale=(order_id,price,location_id=60003760,is_buy_order=false)=>({order_id,price,location_id,is_buy_order}),mine=(n,x)=>order(n,{is_buy_order:false,...x})
+ // Mine: undercut, cheapest with an equal price beside, alone in its station, in a structure CCP lists, in one it does not, PLEX, a purchase.
+ let list=[mine(1),mine(2,{type_id:35}),mine(3,{location_id:60008494}),mine(4,{location_id:S,region_id:10000002}),mine(5,{location_id:S+1,region_id:10000002}),mine(6,{type_id:44992}),order(7)]
+ world.routes.orders=({cid})=>reply(cid===90000001?list:[mine(20,{price:1})]);world.routes['markets/10000043/orders']=()=>reply([sale(3,2.5,60008494)])
+ let down=false
+ world.routes['markets/10000002/orders']=({url,options})=>{if(!url.search.includes('=all'))return reply([]);seen.push([url.search,options.headers]);if(down)return reply({},{status:503});return reply(url.searchParams.get('type_id')==='34'?[sale(1,2.5),sale(20,1),sale(30,2.2),sale(31,2.1),sale(32,9,60003760,true),sale(33,0.5,60000000),sale(4,2.5,S),sale(34,3,S)]:[sale(2,2.5),sale(40,2.5)])}
+ world.routes['markets/19000001/orders']=()=>reply([sale(50,2,7)])
+ const {token,...p}=await login(),{result}=await add(token,'b','Second'),id=cid(p,'Ana').id,bo=cid(result,'Bo').id,ask=()=>dispatch('rivals-read',{},token),of=(r,c=id)=>Object.fromEntries(r.rivals.filter(x=>x[0]===c).map(x=>[x[1],x[2]]))
+ assert.deepEqual(await ask(),{left:0,rivals:[]})
+ for(const x of [id,bo])await dispatch('sync',{id:x},token)
+ // The import does not wait for the prices. The character of the other account is not a competitor, though it is the cheapest.
+ seen.length=0;let r=await ask();assert.equal(r.left,0);assert.deepEqual(of(r),{1:2.1,2:2.5,3:0,4:3,5:-1,6:2});assert.deepEqual(of(r,bo),{20:2.1})
+ assert(!/Authorization|9000000|Ana/.test(JSON.stringify(seen)));assert(r.rivals.every(x=>Math.abs(x[3]-Date.now())<60000))
+ // Read once for an import. The page finds the prices with the rest of its data.
+ const n=seen.length;await ask();assert.equal(seen.length,n);assert.deepEqual((await dispatch('extras',{},token)).rivals.sort(),r.rivals.sort())
+ // Next import, CCP does not answer: the former price stays with its time, and an order gone from the market leaves.
+ const again=async()=>{await store.update(open('session',token).uid,d=>{for(const a of d.accounts)for(const c of a.characters)if(c.id===id)delete c.esi});resetPause();await wait(5);await dispatch('sync',{id},token)}
+ const old=r.rivals.find(x=>x[1]==='1')[3];down=true;list=list.slice(0,2);await again();r=await ask();assert.equal(r.left,2);assert.deepEqual(of(r),{1:2.1,2:2.5,3:0,4:3,5:-1,6:2});assert.equal(r.rivals.find(x=>x[1]==='1')[3],old)
+ down=false;resetPause();r=await ask();assert.equal(r.left,0);assert.deepEqual(of(r),{1:2.1,2:2.5});assert(r.rivals.find(x=>x[1]==='1')[3]>old)
+ // Every page counts: the cheapest one can be on the last.
+ world.routes['markets/10000002/orders']=({url})=>reply(url.searchParams.get('page')==='7'?[sale(60,1.5)]:[sale(1,2.5)],{'x-pages':'7'});await again();assert.equal(of(await ask())[1],1.5)
+ const other=await login('c');assert.deepEqual((await dispatch('extras',{},other.token)).rivals,[]);await assert.rejects(dispatch('rivals-read',{},''))
+ await store.reseal?.();assert.equal((await dispatch('extras',{},token)).rivals.length,3)
+ await dispatch('erase',{account:p.accounts[0].id,confirm:true},token);assert.deepEqual((await dispatch('extras',{},token)).rivals.map(x=>x[0]),[bo])
+})
+test('competitors: the daily run reads them too, after every import',async()=>{
+ fresh();await forgetRun();market();world.routes['markets/10000002/orders']=()=>reply([{order_id:2,price:2.5,location_id:60003760,is_buy_order:false},{order_id:9,price:2,location_id:60003760,is_buy_order:false}])
+ const {token}=await login();if(isPg)await store.saveSetting('auto',{on:true,days:1})
+ const done=await daily();assert.equal(done.uncompared,0);assert.deepEqual((await dispatch('extras',{},token)).rivals.map(x=>x.slice(1,3)),[['2',2]]);await forgetRun()
+})
