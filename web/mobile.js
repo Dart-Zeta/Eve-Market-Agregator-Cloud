@@ -140,14 +140,14 @@ const phone=(()=>{
  // Stock by ship and container: a tap goes inside, the button on top goes back.
  function boxes(box,people){
   loadPrices();const why=shelves.waiting();if(why){node(box,'p',t(why)).className='none';return}
-  const held=shelves.tree(people),tree=shelves.chosenPlaces(held),chosen=tree.map(x=>shelves.keep(x,shelves.inKind)).filter(Boolean),gone=[],places=shelves.pruned(chosen,gone),all=shelves.all(places),full=shelves.all(shelves.pruned(chosen)),words=plain($('phoneFind').value).split(/\s+/).filter(Boolean),here=!words.length&&(all.find(x=>x.key===shelves.at())||full.find(x=>x.key===shelves.at())),worth=x=>x.value==null?'—':short(x.value)
+  const held=shelves.tree(people),tree=shelves.chosenPlaces(held),whole=tree.map(x=>shelves.keep(x,()=>true)).filter(Boolean),chosen=tree.map(x=>shelves.keep(x,shelves.inKind)).filter(Boolean),places=shelves.pruned(chosen),all=shelves.all(places),words=plain($('phoneFind').value).split(/\s+/).filter(Boolean),here=!words.length&&all.find(x=>x.key===shelves.at()),worth=x=>x.value==null?'—':short(x.value)
   if(!here)shelves.go(null)
   const enter=x=>()=>{shelves.go(x.key);$('phoneFind').value='';pages.first();renderBook();scrollTo(0,0)}
   const spot=(el,x)=>{const i=document.createElement('i');i.className='dot c'+x.cat;el.a.querySelector('b').prepend(i)},owner=(el,x)=>{const s=node(el.a,'small',x.person+' · '+x.account);s.className='who'}
   const card=(name,value,about)=>{const el=node(box,'div','');el.className='phoneCard';const p=node(el,'p',name);if(about)p.append(info.point(about));const b=node(p,'b',prices?short(value)+' ISK':'—');b.title=exact(value)+' ISK';return el},sum=list=>list.reduce((v,x)=>v+(x.value||0),0)
   const lineOf=(lines,x,found)=>{
    let el
-   if(x.kind==='box')el=line(lines,x.name,(x.label?x.item+' · ':'')+(found?shelves.trail(x):shelves.things(x.kids.length)),worth(x)+' ›',found?shelves.things(x.kids.length):'','',enter(x),x.label||x.item)
+   if(x.kind==='box')el=line(lines,x.name,(x.label?x.item+' · ':'')+(found?shelves.trail(x):[x.kids.length||!x.bare?shelves.things(x.kids.length):'',x.bare?t('Modules montés masqués'):''].filter(Boolean).join(' · ')),worth(x)+' ›',found?shelves.things(x.kids.length):'','',enter(x),x.label||x.item)
    else el=line(lines,x.name,found?shelves.trail(x):'× '+count(x.quantity),worth(x),found?'× '+count(x.quantity):x.copy?t('Copie de plan'):x.category,'',()=>detail(x.name,x.copy?t('Copie de plan'):x.category,'',[[t('Type de rangement'),shelves.natureName(x)],[t('Quantité'),count(x.quantity)],[t('Valeur'),x.value==null?'—':amount(x.value)+' ISK'],[t('Emplacement'),shelves.trail(x)],[t('Personnage'),x.person+' · '+x.account]]))
    spot(el,x);shelves.tag(el.a,x);if(found||x.up.kind!=='box')owner(el,x)
   }
@@ -161,15 +161,14 @@ const phone=(()=>{
    flip('phoneFitted','Modules montés',shelves.shown(),shelves.show)
    if(!shelves.shown()&&!words.length)node(box,'p',t('Les modules montés sont masqués, mais comptés dans la valeur des vaisseaux.')).className='phoneTotal'
   }
-  const unseen=(n,gone=[])=>{if(n||gone.length){const el=node(box,'div','');el.className='unseen';shelves.hiddenLine(el,n,gone)}}
   if(words.length){
-   const every=shelves.all(shelves.pruned(tree.map(x=>shelves.keep(x,()=>true)).filter(Boolean))),search=list=>[list.filter(x=>shelves.boxFits(x,words)),list.filter(x=>x.kind==='item'&&shelves.fits(x.item,words))]
+   const every=shelves.all(shelves.pruned(whole)),search=list=>[list.filter(x=>shelves.boxFits(x,words)),list.filter(x=>x.kind==='item'&&shelves.fits(x.item,words))]
    // What is inside a container found is already in its value.
    const alone=([a,b])=>[...a,...b].filter(x=>{for(let up=x.up;up;up=up.up)if(a.includes(up))return false;return true})
-   const [boxFound,items]=search(full).map(shelves.sorted),once=alone([boxFound,items]),hidden=shelves.shown()?0:shelves.all(chosen).filter(x=>x.fitted&&shelves.fits(x.item,words)).length;card(t('Total des lignes trouvées')+' : '+count(boxFound.length+items.length),sum(once));tools(alone(search(every)));unseen(hidden)
+   const [boxFound,items]=search(all).map(shelves.sorted),once=alone([boxFound,items]),hidden=shelves.hides(chosen,x=>shelves.fits(x.item,words));card(t('Total des lignes trouvées')+' : '+count(boxFound.length+items.length),sum(once));tools(alone(search(every)))
    if(boxFound.length){node(box,'h3',t('Rangements trouvés')+' : '+count(boxFound.length));many(box,boxFound,(lines,x)=>lineOf(lines,x,true),'','phoneBoxes')}
    if(items.length){node(box,'h3',t('Objets trouvés')+' : '+count(items.length));many(box,items,(lines,x)=>lineOf(lines,x,true),'','phone')}
-   if(!boxFound.length&&!items.length&&!hidden)node(box,'p',t('Aucun résultat avec ces filtres')).className='none'
+   if(!boxFound.length&&!items.length)node(box,'p',t(hidden?shelves.onlyFitted:'Aucun résultat avec ces filtres')).className='none'
    return
   }
   if(here){
@@ -180,11 +179,11 @@ const phone=(()=>{
    if(own.length)many(box,own,(lines,x)=>lineOf(lines,x),'','phoneOwn')
    // The holds before the fitted modules: they are what one comes for.
    for(const p of parts.reverse()){node(box,'h3',p.name+' · '+worth(p));many(box,shelves.sorted(p.kids),(lines,x)=>lineOf(lines,x),'','phone'+p.key.slice(-1))}
-   unseen(here.bare)
+   if(!here.kids.length&&shelves.hides(chosen,x=>x.up.key===here.key))node(box,'p',t(shelves.onlyFitted)).className='none'
    return
   }
-  card(t('Valeur du stock rangé'),sum(places),'shelf');tools(tree.map(x=>shelves.keep(x,()=>true)).filter(Boolean).flatMap(x=>x.kids));unseen(0,gone);const late=shelves.missing(people);if(late)node(box,'p',t('Contenu pas encore lu, au prochain import')+' : '+late).className='phoneTotal'
-  many(box,shelves.sorted(places),(lines,x)=>{line(lines,x.short,(x.short===x.name?'':x.name+' · ')+shelves.things(x.kids.length),worth(x)+' ›','','',enter(x),null)},picked.boxKind||shelves.owned()||gone.length?'Aucun résultat avec ces filtres':'Aucun stock enregistré');warn(box,people)
+  card(t('Valeur du stock rangé'),sum(places),'shelf');tools(whole.flatMap(x=>x.kids));const late=shelves.missing(people);if(late)node(box,'p',t('Contenu pas encore lu, au prochain import')+' : '+late).className='phoneTotal'
+  many(box,shelves.sorted(places),(lines,x)=>{line(lines,x.short,(x.short===x.name?'':x.name+' · ')+shelves.things(x.kids.length),worth(x)+' ›','','',enter(x),null)},picked.boxKind||shelves.owned()?'Aucun résultat avec ces filtres':'Aucun stock enregistré');warn(box,people)
  }
  // Same totals as the full view, one block at a time, on the whole history.
  function ranks(box,people){
