@@ -1195,7 +1195,8 @@ test('containers: same totals as the stock, nested ships, names, owner only',asy
  world.routes['assets/names']=()=>reply({},{status:503});await sync();assert.equal((await read(token))[0][1][0][5],'Mon  Orca <b>')
  const other=await login('c');assert.deepEqual(await read(other.token),[]);await assert.rejects(dispatch('nests',{},''))
  // Sealed in the storage and in the backup, readable after a key replacement, gone with the data of the account.
- const parts=[];let cursor=null;do{const x=await dispatch('admin-backup',{cursor},token);parts.push(...x.items);cursor=x.next}while(cursor);assert(!JSON.stringify(parts).includes('Orca'))
+ // The whole name: four letters alone turn up by chance in 170 KB of sealed text, about one run in a hundred.
+ const parts=[];let cursor=null;do{const x=await dispatch('admin-backup',{cursor},token);parts.push(...x.items);cursor=x.next}while(cursor);assert(!JSON.stringify(parts).includes('Orca <b>'))
  await store.reseal?.();assert.equal((await read(token))[0][1].length,2)
  await dispatch('erase',{account:p.accounts[0].id,confirm:true},token);assert.deepEqual(await read(token),[])
 })
