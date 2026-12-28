@@ -91,18 +91,20 @@ const phone=(()=>{
    const times=late.map(([,x])=>x.at).filter(Boolean),said=comparing?t('Lecture des prix du marché en cours…'):times.length&&!demo?t('Prix des concurrents lus')+' : '+moment(Math.max(...times)):'';
    // No column title here: the explanation goes with the time of the prices.
    if(said||late.some(([,x])=>x.gap!=null)){const p=node(box,'p',said||t('Prix concurrent'));p.className='phoneTotal';p.append(info.point('behind'))}
+   const p=node(box,'p',t('Prix de vente minimum'));p.className='phoneTotal';p.append(info.point('least'))
   }
   const list=of(side).filter(r=>found(plainName(r.type))&&(side==='buy'||!behind||gap(r).gap<0)).sort((a,b)=>ran(b)-ran(a)||Date.parse(b.date)-Date.parse(a.date)),total=node(box,'p',t('Valeur restante')+' : ');total.className='phoneTotal';node(total,'b',short(sum(list,value))+' ISK').className=side
   many(box,list,(lines,r)=>{
-   const name=plainName(r.type),person=people.get(r.character),end=r.days?Date.parse(r.date)+r.days*86400000:0,done=1-r.left/r.total
+   const name=plainName(r.type),person=people.get(r.character),end=r.days?Date.parse(r.date)+r.days*86400000:0,done=1-r.left/r.total,floor=least.of(r)
    const {a,last}=line(lines,name,hubName(r.location)+' · '+person.name,short(value(r)),end?remaining(end):'—','',()=>detail(name,t(r.buy?'Achat':'Vente'),side,[
-    [t('Prix unitaire'),exact(r.price)+' ISK'],...gap(r)?[[t('Prix concurrent'),gap(r).gap==null?t(gap(r).why):exact(gap(r).rival)+' ISK · '+signedPart(gap(r).part)],[t('Écart'),gap(r).gap!=null&&signedPrice(gap(r).gap)+' ISK'],[t('Lu le'),gap(r).rival&&moment(gap(r).at)]]:[],[t('Restant / initial'),count(r.left)+' / '+count(r.total)],[t('Valeur restante'),amount(value(r))+' ISK'],[t('Lieu'),placeName(r.location)],[t('Personnage'),person.name+' · '+person.account],[t('Date de l’ordre'),moment(r.date)],[t('Dernière exécution'),r.exec?moment(r.exec[0]):'—'],[t('Temps restant'),end?remaining(end):'—']]))
+    [t('Prix unitaire'),exact(r.price)+' ISK'],...gap(r)?[[t('Prix concurrent'),gap(r).gap==null?t(gap(r).why):exact(gap(r).rival)+' ISK · '+signedPart(gap(r).part)],[t('Écart'),gap(r).gap!=null&&signedPrice(gap(r).gap)+' ISK'],[t('Lu le'),gap(r).rival&&moment(gap(r).at)]]:[],...floor?least.lines(floor):[],[t('Restant / Initial'),count(r.left)+' / '+count(r.total)],[t('Valeur restante'),amount(value(r))+' ISK'],[t('Lieu'),placeName(r.location)],[t('Personnage'),person.name+' · '+person.account],[t('Date de l’ordre'),moment(r.date)],[t('Dernière exécution'),r.exec?moment(r.exec[0]):'—'],[t('Temps restant'),end?remaining(end):'—']]))
    if(end&&end-Date.now()<7*86400000)last.className='late'
-   if(gap(r)?.gap!=null)node(a,'small',t('Prix concurrent')+' : '+priceOf(gap(r).rival)+' · '+signedPart(gap(r).part)).className='gap'+(gap(r).gap<0?' behind':'')
+   if(gap(r)?.gap!=null){const line=node(a,'small',t('Prix concurrent')+' : '+priceOf(gap(r).rival)+' · '+signedPart(gap(r).part));line.className='gap'+(gap(r).gap<0?' behind':'');if(gap(r).gap<0&&floor.min!=null)node(line,'span',' · '+least.against(floor,gap(r).rival)).className=gap(r).rival<floor.min?'':'fine'}
    else if(gap(r)?.alone)node(a,'small',t('Aucun concurrent')).className='gap'
+   if(floor)node(a,'small',t('Prix minimum')+' : '+[least.text(floor),least.seen(floor)].filter(Boolean).join(' · ')+(floor.low?' · '+t('Sous le minimum'):'')).className='least'+(floor.low?' low':'')
    if(isNew(r,people))node(a.firstChild,'em',t('Nouveau')).className='new'
    if(r.exec){const at=new Date(r.exec[0]);node(a,'small',t('Dernière exécution')+' : '+date(at)+' '+zone.time(at))}
-   const bar=node(a,'i','');bar.className='done '+side;bar.title=t('Exécuté / initial')+' : '+count(r.total-r.left)+' / '+count(r.total);node(bar,'i','').style.width=100*done+'%'
+   const bar=node(a,'i','');bar.className='done '+side;bar.title=t('Exécuté / Initial')+' : '+count(r.total-r.left)+' / '+count(r.total);node(bar,'i','').style.width=100*done+'%'
   },behind&&side==='sell'&&own.length?'Aucun ordre dépassé avec ces filtres':own.length?'Aucun résultat avec ces filtres':'Aucun ordre en cours')
   warn(box,people)
  }

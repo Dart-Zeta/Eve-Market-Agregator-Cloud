@@ -112,23 +112,38 @@ function drawPlayers(){
 }
 // The address keeps the open menu after a reload.
 async function show(){
- const p=await api('profile'),view={'#system':'system','#usage':'usage','#functions':'functions'}[location.hash]||'players'
+ const p=await api('profile'),view={'#system':'system','#usage':'usage','#functions':'functions','#languages':'languages'}[location.hash]||'players'
  if(p.lang)lang=p.lang
  document.documentElement.lang=lang
  document.querySelectorAll('[data-i]').forEach(n=>n.textContent=t(n.dataset.i))
  $('menu').setAttribute('aria-label',t('Menu'))
- for(const [id,on] of [['goPlayers',view==='players'],['goUsage',view==='usage'],['goFunctions',view==='functions'],['goSystem',view==='system']])if(on)$(id).setAttribute('aria-current','page');else $(id).removeAttribute('aria-current')
- menu.draw();$('screenTitle').textContent=t({system:'Système',usage:'Fréquentation',functions:'Fonctions utilisées',players:'Comptes connectés'}[view])
- for(const v of ['players','usage','functions','system'])$(v+'View').hidden=v!==view
- await({system:showSystem,usage:usage.show,functions:showFunctions,players:showPlayers}[view])()
+ for(const [id,on] of [['goPlayers',view==='players'],['goUsage',view==='usage'],['goFunctions',view==='functions'],['goLanguages',view==='languages'],['goSystem',view==='system']])if(on)$(id).setAttribute('aria-current','page');else $(id).removeAttribute('aria-current')
+ menu.draw();$('screenTitle').textContent=t({system:'Système',usage:'Fréquentation',functions:'Fonctions utilisées',languages:'Langues',players:'Comptes connectés'}[view])
+ for(const v of ['players','usage','functions','languages','system'])$(v+'View').hidden=v!==view
+ await({system:showSystem,usage:usage.show,functions:showFunctions,languages:showLanguages,players:showPlayers}[view])()
 }
 $('goPlayers').onclick=()=>{location.hash='#accounts'}
 $('goUsage').onclick=()=>{location.hash='#usage'}
 $('goFunctions').onclick=()=>{location.hash='#functions'}
+$('goLanguages').onclick=()=>{location.hash='#languages'}
 $('goSystem').onclick=()=>{location.hash='#system'}
 window.onhashchange=()=>run(show)
+// A table that can be sorted, one line per row. columns: name, what it is sorted on, text; the first ones, up to "texts", are words. Nothing known: last, both ways.
+function grid(name,columns,rows,order,texts,ties,off,draw){
+ const key=columns[order.by][1],table=$(name+'Rows'),head=table.tHead.rows[0],body=table.tBodies[0],pick=$(name+'sSort');head.replaceChildren();body.replaceChildren()
+ rows.sort((a,b)=>{const x=key(a),y=key(b);return (x==null)-(y==null)||(x==null?0:order.way*(typeof x==='string'?x.localeCompare(y,lang,{sensitivity:'base',numeric:true}):x-y))||ties(a,b)})
+ const sortOn=i=>{order.way=order.by===i?-order.way:i<texts?1:-1;order.by=i;pages.first(name+'s');draw()}
+ columns.forEach(([k],i)=>{
+  const th=node(head,'th',''),on=order.by===i;th.className=i<texts?'':'num';if(on)th.setAttribute('aria-sort',order.way===1?'ascending':'descending')
+  const b=node(th,'button',t(k)+(on?order.way===1?' ↑':' ↓':''));b.type='button';b.onclick=()=>{sortOn(i);head.cells[i].firstChild.focus()}
+ })
+ // On a phone the lines are cards without a header.
+ pick.replaceChildren(...columns.map(([k],i)=>new Option(t(k),i)));pick.value=order.by;pick.onchange=()=>sortOn(+pick.value)
+ for(const r of pages.show($(name+'sPages'),name+'s',rows,draw)){const tr=node(body,'tr','');tr.className=off(r)?'off':'';columns.forEach(([k,,write],i)=>{const td=node(tr,'td',write(r));td.className=i<texts?'':'num';td.dataset.label=t(k)})}
+}
 // Use of each screen and function by the players, the most used first. Those nobody uses stay in the list: that is what it is for.
-let used=null,usedOrder={by:2,way:-1}
+let used=null
+const usedOrder={by:2,way:-1}
 async function showFunctions(){used=await api('admin-functions');drawFunctions()}
 function drawFunctions(){
  $('functionsNone').hidden=!!used.spans;$('functionsBody').hidden=!used.spans;if(!used.spans)return
@@ -137,20 +152,22 @@ function drawFunctions(){
  const compared=used.since&&Date.parse(used.since)<=Date.parse(used.today)-(2*span-1)*dayMs
  $('functionsSince').textContent=(used.since?t('Mesuré depuis le')+' '+new Date(used.since).toLocaleDateString(localeOf(lang),{timeZone:'UTC'})+' · EVE Time':t('Aucune mesure pour le moment.'))+' · '+t('Joueurs actifs')+' : '+number(active)
  const none={players:0,computer:0,phone:0,before:0},rows=Object.entries(functions).map(([key,name],i)=>{const x=list[key]||none,all=x.computer+x.phone;return {...x,name:t(name),kind:t(i<functionScreens?'Écran':'Action'),all,part:active?x.players/active:null,trend:compared&&x.before?all/x.before-1:null}})
- // Name, what it is sorted on, text. Nothing known: last, both ways. Ties: the most used first, then by name.
+ // Ties: the most used first, then by name.
  const columns=[['Fonction',r=>r.name,r=>r.name],['Type',r=>r.kind,r=>r.kind],['Utilisations',r=>r.all,r=>number(r.all)],['Joueurs',r=>r.players,r=>number(r.players)],['Part des joueurs actifs',r=>r.part,r=>r.part==null?'—':percent(r.part)],['Ordinateur',r=>r.computer,r=>number(r.computer)],['Smartphone',r=>r.phone,r=>number(r.phone)],['Tendance',r=>r.trend,r=>r.trend==null?'—':(r.trend>=0?'+':'−')+percent(Math.abs(r.trend))]]
- const key=columns[usedOrder.by][1],head=$('functionRows').tHead.rows[0],body=$('functionRows').tBodies[0],pick=$('functionsSort');head.replaceChildren();body.replaceChildren()
- rows.sort((a,b)=>{const x=key(a),y=key(b);return (x==null)-(y==null)||(x==null?0:usedOrder.way*(typeof x==='string'?x.localeCompare(y,lang,{sensitivity:'base',numeric:true}):x-y))||b.all-a.all||b.players-a.players||a.name.localeCompare(b.name,lang)})
- const sortOn=i=>{usedOrder={by:i,way:usedOrder.by===i?-usedOrder.way:i<2?1:-1};pages.first('functions');drawFunctions()}
- columns.forEach(([k],i)=>{
-  const th=node(head,'th',''),on=usedOrder.by===i;th.className=i>1?'num':'';if(on)th.setAttribute('aria-sort',usedOrder.way===1?'ascending':'descending')
-  const b=node(th,'button',t(k)+(on?usedOrder.way===1?' ↑':' ↓':''));b.type='button';b.onclick=()=>{sortOn(i);head.cells[i].firstChild.focus()}
- })
- // On a phone the lines are cards without a header.
- pick.replaceChildren(...columns.map(([k],i)=>new Option(t(k),i)));pick.value=usedOrder.by;pick.onchange=()=>sortOn(+pick.value)
- for(const r of pages.show($('functionsPages'),'functions',rows,drawFunctions)){const tr=node(body,'tr','');tr.className=r.all?'':'off';columns.forEach(([k,,write],i)=>{const td=node(tr,'td',write(r));td.className=i>1?'num':'';td.dataset.label=t(k)})}
+ grid('function',columns,rows,usedOrder,2,(a,b)=>b.all-a.all||b.players-a.players||a.name.localeCompare(b.name,lang),r=>!r.all,drawFunctions)
 }
 $('functionsSpan').onchange=()=>drawFunctions()
+// Languages chosen by the players, the most used first. A language nobody uses stays in the list.
+let spoken=null
+const spokenOrder={by:1,way:-1}
+async function showLanguages(){spoken=(await api('admin-languages')).list;drawLanguages()}
+function drawLanguages(){
+ const number=v=>v.toLocaleString(localeOf(lang)),percent=v=>v==null?'—':v.toLocaleString(localeOf(lang),{style:'percent',maximumFractionDigits:1})
+ const all=Object.values(spoken).reduce((n,x)=>n+x[0],0),active=Object.values(spoken).reduce((n,x)=>n+x[1],0),rows=Object.entries(spoken).map(([code,[n,m]])=>({name:labels[code],n,m,part:all?n/all:null,share:active?m/active:null}))
+ $('languagesCount').textContent=t('Joueurs')+' : '+number(all)+' · '+t('Joueurs actifs')+' : '+number(active)
+ const columns=[['Langue',r=>r.name,r=>r.name],['Joueurs',r=>r.n,r=>number(r.n)],['Part des joueurs',r=>r.part,r=>percent(r.part)],['Joueurs actifs',r=>r.m,r=>number(r.m)],['Part des joueurs actifs',r=>r.share,r=>percent(r.share)]]
+ grid('language',columns,rows,spokenOrder,1,(a,b)=>b.n-a.n||b.m-a.m||a.name.localeCompare(b.name,lang),r=>!r.n,drawLanguages)
+}
 async function showSystem(){
  const s=await api('admin-status'),number=v=>(v??0).toLocaleString(localeOf(lang))
  $('totals').replaceChildren()

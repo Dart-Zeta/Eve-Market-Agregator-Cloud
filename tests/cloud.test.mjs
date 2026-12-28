@@ -852,6 +852,20 @@ test('use of the functions: totals without names, administrators not counted',as
  boss.token=(await login()).token
  await dispatch('delete',{confirm:true},di.token);x=await read();assert.equal(of(x,7,'map').players,m.players-1);assert.equal(of(x,7,'map').phone,m.phone)
 })
+test('languages of the players: totals only, administrators left out',async()=>{
+ fresh();const boss=await login(),read=async()=>(await dispatch('admin-languages',{},boss.token)).list,start=await read(),cy=await login('c'),di=await login('d')
+ await assert.rejects(dispatch('admin-languages',{},cy.token),{status:403});assert.equal(Object.keys(start).length,13)
+ const more=async()=>{const x=await read();return Object.fromEntries(Object.keys(x).filter(k=>x[k][0]!==start[k][0]||x[k][1]!==start[k][1]).map(k=>[k,[x[k][0]-start[k][0],x[k][1]-start[k][1]]]))}
+ // The language of the sign-in page.
+ assert.deepEqual(await more(),{fr:[2,2]})
+ // The administrator's own choice moves nothing. Japanese is kept apart in the profile, with English beside it.
+ await dispatch('language',{lang:'de'},boss.token);await dispatch('language',{lang:'ja'},cy.token);await dispatch('language',{lang:'it'},di.token);assert.deepEqual(await more(),{ja:[1,1],it:[1,1]})
+ // Not back for 31 days: still counted, no longer active.
+ await store.update(open('session',cy.token).uid,d=>{d.seen=Date.now()-31*DAY});assert.deepEqual(await more(),{ja:[1,0],it:[1,1]})
+ // As many players as in the list of accounts, and nothing that names one.
+ let n=0,cursor=null;do{const x=await dispatch('admin-players',{cursor},boss.token);n+=x.players.length;cursor=x.next}while(cursor)
+ const list=await read();assert.equal(Object.values(list).reduce((v,x)=>v+x[0],0),n);assert(!/Ana|Cy|Di|9000000|uid|ref/.test(JSON.stringify(list)))
+})
 test('news: nothing for a new player, the previous sign-in for the others, then what was read',async()=>{
  fresh();const a=await login();let p=await dispatch('profile',{},a.token);assert.equal(p.news,release)
  // A player from before this release has no mark: the list starts at the sign-in before this one.

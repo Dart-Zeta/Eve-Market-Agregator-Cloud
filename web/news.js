@@ -2,6 +2,9 @@
 // Add an entry at each release, with the same number as "release" in lib/config.js, and its texts in every language.
 // "list" holds what EMA can do, "look" what only changes the interface and its ease of use.
 const releases=[
+ {id:37,at:'2026-12-28T15:00:00Z',list:[
+  'Dans « Ordres en cours », chaque vente indique son prix minimum pour ne pas perdre d’argent, frais et taxe compris. Le point d’information explique le calcul.'],look:[
+  'Dans « Ordres en cours » et « Historique », le trait en trop sous les quantités a disparu, et les titres « Restant / Initial » et « Exécuté / Initial » prennent une majuscule.']},
  {id:36,at:'2026-12-28T14:00:00Z',look:[
   'Avec un filtre de catégorie, « Par rangement » n’affiche plus que les vaisseaux et conteneurs qui contiennent les objets choisis. Sans ce filtre, tous sont affichés, même vides.']},
  {id:35,at:'2026-12-28T13:00:00Z',list:[

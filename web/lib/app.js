@@ -11,7 +11,7 @@ import {plan,shown,readAuto,saveAuto,maxDays,again} from './auto.js'
 const session=28800000,pageSize=12000,feePage=10000,clientPage=20000
 const label=x=>{requireOk(typeof x==='string'&&x.trim()&&x.trim().length<=40);return x.trim()}
 // The last four came with batch 5. They are kept in "tongue", so that an earlier version of the page still finds a language it knows.
-const recent=['is','nl','ko','ja','pl'],language=x=>{requireOk(['en','fr','it','de','es','ru','pt','zh-CN',...recent].includes(x));return x}
+const recent=['is','nl','ko','ja','pl'],tongues=['en','fr','it','de','es','ru','pt','zh-CN',...recent],language=x=>{requireOk(tongues.includes(x));return x}
 const speak=(d,x)=>{delete d.tongue;d.lang=x;if(recent.includes(x)){d.lang='en';d.tongue=x};return d}
 // A name of the IANA list. None means EVE Time.
 const zoneKnown=x=>{if(typeof x!=='string'||!/^[A-Za-z0-9_+/-]{1,64}$/.test(x))return false;try{new Intl.DateTimeFormat('en',{timeZone:x});return true}catch{return false}}
@@ -418,6 +418,16 @@ export async function dispatch(action,p,token){
    return {now:Date.now(),...await store.usage()}
   }
   if(action==='admin-functions')return store.functions?store.functions():{since:null,spans:null}
+  if(action==='admin-languages'){
+   // Totals only: players per language, all of them and those seen within 30 days. The profiles of the administrators are left out.
+   const list=Object.fromEntries(tongues.map(x=>[x,[0,0]])),from=Date.now()-30*86400000;let cursor=null
+   do{
+    const page=await store.players(cursor)
+    for(const {d} of page.items)if(!chars(d).some(c=>admins.has(c.cid))){const n=list[d.tongue||d.lang]||list.en;n[0]++;if(d.seen>from)n[1]++}
+    cursor=page.next
+   }while(cursor)
+   return {list}
+  }
   if(action==='admin-auto'){
    requireOk(store.setting&&typeof p.on==='boolean'&&Number.isInteger(p.days)&&p.days>=1&&p.days<=maxDays)
    await saveAuto({on:p.on,days:p.days})

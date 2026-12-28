@@ -597,7 +597,7 @@ function renderBook(){
  }
  let rows=select(source,screen).filter(r=>!every||!picked.state||picked.state.has(states.findIndex(([x])=>x===r.state)))
  if(!every){
-  for(const r of rows){r.rivalry=gapOf(r);r.gap=r.rivalry.part??null}
+  for(const r of rows){r.rivalry=gapOf(r);r.gap=r.rivalry.part??null;r.least=least.of(r)}
   const behind=rows.filter(r=>r.gap<0),times=rows.map(r=>r.rivalry.at).filter(Boolean),unread=rows.filter(r=>r.rivalry.unread).length,b=$('behind')
   b.textContent=t('Dépassés seulement')+' : '+count(behind.length);b.setAttribute('aria-checked',String(behindOnly));b.disabled=!behindOnly&&!behind.length
   $('rivalRead').textContent=comparing?t('Lecture des prix du marché en cours…'):[times.length&&!demo&&t('Prix des concurrents lus')+' : '+moment(Math.max(...times)),unread&&t('Ordres de vente sans prix lu')+' : '+count(unread)].filter(Boolean).join(' · ')
@@ -621,7 +621,7 @@ function renderBook(){
  const own=source.filter(r=>people.has(r.character))
  renderCounters(rows,own.length)
  const columns=[['date','Date de l’ordre'],['last','Dernière exécution'],['buy','Sens'],['item','Nom'],['person','Personnage'],['place','Lieu'],
-  ...(every?[['stateName','État']]:[]),['quantity',every?'Exécuté / initial':'Restant / initial'],['price','Prix unitaire'],...(screen==='open'?[['gap','Prix concurrent']]:[]),['value',screen==='open'?'Valeur restante':'Montant'],...(screen==='open'?[['end','Temps restant']]:[]),['client','Client']]
+  ...(every?[['stateName','État']]:[]),['quantity',every?'Exécuté / Initial':'Restant / Initial'],['price','Prix unitaire'],...(screen==='open'?[['gap','Prix concurrent']]:[]),['value',screen==='open'?'Valeur restante':'Montant'],...(screen==='open'?[['end','Temps restant']]:[]),['client','Client']]
  if(every)for(const r of rows)r.stateName=t(stateNames[r.state])
  const sorted=sorting[every?'all':'open']
  $('columns').replaceChildren()
@@ -632,7 +632,7 @@ function renderBook(){
   const b=node(th,'button',t(label)+(['price','value'].includes(key)?' · ISK':'')+(key===sorted.by?(sorted.way===1?' ↑':' ↓'):''),()=>{
    sorted.way=sorted.by===key?-sorted.way:key==='last'?-1:1;sorted.by=key;page=0;renderBook()
   })
-  b.className='';if(key==='gap')th.append(info.point('behind'))
+  b.className='';if(key==='gap')th.append(info.point('behind'));if(key==='price'&&!every)th.append(info.point('least'))
  }
  // Orders without an execution stay last, both ways, the most recent first.
  const by=sorted.by
@@ -657,9 +657,13 @@ function renderBook(){
   cell(r.person,r.account)
   cell(r.place).title=placeTitle(r.location)
   if(every){const td=cell(r.stateName);if(r.state==='unknown')td.title=t('CCP n’a pas encore donné le résultat de cet ordre.')}
-  cell(count(r.quantity)+' / '+count(r.total),'','num parts')
-  cell(priceOf(r.price),'','num').title=exact(r.price)
-  if(!every)cell(r.gap==null?r.rivalry.alone?t('Aucun concurrent'):'—':priceOf(r.rivalry.rival),r.gap==null?'':signedPart(r.gap),'num gap'+(r.gap<0?' behind':r.rivalry.alone?' alone':'')).title=gapTitle(r.rivalry)
+  cell(count(r.quantity)+' / '+count(r.total),'','num amounts')
+  const price=cell(priceOf(r.price),'','num'+(r.least?.low?' low':''));price.title=exact(r.price)
+  if(!every&&r.least){
+   price.title+='\n\n'+least.title(r.least);node(price,'span',t('Min.')+' '+least.text(r.least)).className='floor';if(least.seen(r.least))node(price,'span',least.seen(r.least)).className='least'
+   if(r.least.low)node(price,'span',t('Sous le minimum')).className='least'
+  }
+  if(!every){const td=cell(r.gap==null?r.rivalry.alone?t('Aucun concurrent'):'—':priceOf(r.rivalry.rival),r.gap==null?'':signedPart(r.gap),'num gap'+(r.gap<0?' behind':r.rivalry.alone?' alone':''));td.title=gapTitle(r.rivalry);const where=r.gap<0&&least.against(r.least,r.rivalry.rival);if(where)node(td,'span',where).className='least'+(r.rivalry.rival<r.least.min?'':' fine')}
   cell(amount(r.value),'','num').title=exact(r.value)+(every&&r.quantity?'\n'+t(r.real?'Somme des transactions réelles':'Calculé au prix de l’ordre'):'')
   if(screen==='open')cell(r.end?remaining(r.end):'—','','num').title=r.end?moment(r.end):''
   clientCell(cell('','','client'),r)
