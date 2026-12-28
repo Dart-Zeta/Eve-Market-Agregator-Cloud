@@ -2,6 +2,11 @@
 // Add an entry at each release, with the same number as "release" in lib/config.js, and its texts in every language.
 // "list" holds what EMA can do, "look" what only changes the interface and its ease of use.
 const releases=[
+ {id:35,at:'2026-12-28T13:00:00Z',list:[
+  'Dans l’« Analyse du stock », cliquez sur un objet de la liste : les blocs au-dessus montrent quels personnages le détiennent et dans quels lieux.',
+  'Dans « Par rangement », l’interrupteur « Structures de joueurs » ne garde que ces lieux, et vous pouvez leur donner un nom directement dans la liste.',
+  'Dans « Historique », le filtre « État » accepte plusieurs choix.'],look:[
+  '« Par rangement » ne montre plus les vaisseaux et conteneurs qui n’ont rien à afficher avec vos filtres. Leur valeur reste comptée, et une ligne indique leur nombre.']},
  {id:34,at:'2026-12-28T12:30:00Z',list:[
   'Dans le menu, « Feedback » indique le nombre de messages que vous n’avez pas encore lus. Si vous n’avez jamais ouvert cet écran, tous les messages sont comptés.',
   'Dans « Par rangement », les modules montés sur les vaisseaux sont masqués au départ. L’interrupteur « Modules montés » les affiche. La valeur des vaisseaux les comprend toujours.'],look:[

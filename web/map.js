@@ -76,10 +76,9 @@ const stockMap=(()=>{
  }
  // Name of a place above its items. A player structure can be renamed.
  function heading(box,id,name,shown){
-  if(!isStructure(id)||catalogue.stations[id]||known[id]){if(shown)node(box,'p',name);return}
+  if(!canRename(id)){if(shown)node(box,'p',name);return}
   const line=node(box,'div','');line.className='named';if(shown)node(line,'p',name)
-  const act=(text,go)=>{const b=node(line,'button',t(text),go);b.type='button';b.className='secondary rename';b.setAttribute('aria-label',t(text)+' · '+name)}
-  act('Renommer',()=>renamePlace(id));if(ownName(id))act('Nom d’origine',()=>run(()=>api('places',{places:{[id]:null}})))
+  renameTools(line,id,name)
  }
  // rows: stock lines of the chosen characters, as in the list.
  function show(rows,item=null,some=false){

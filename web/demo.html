@@ -67,10 +67,7 @@
    <option value="day" data-i="Aujourd’hui"></option><option value="" data-i="Tout l’historique" selected></option><option value="week" data-i="Semaine en cours"></option>
    <option value="month" data-i="Mois en cours"></option><option value="year" data-i="Année en cours"></option>
   </select></label>
-  <label id="stateFilter"><span data-i="État"></span><select id="state">
-   <option value="" data-i="Tous les états"></option><option value="open" data-i="En cours"></option><option value="done" data-i="Entièrement exécuté"></option>
-   <option value="cancelled" data-i="Annulé"></option><option value="expired" data-i="Expiré"></option>
-  </select></label>
+  <div class="field" id="stateFilter"><span data-i="État" id="stateName"></span><button type="button" class="choice" id="state" aria-expanded="false" aria-labelledby="stateName state"></button><div class="panel" id="statePanel" role="group" aria-labelledby="stateName" hidden></div></div>
   <div class="field"><span data-i="Catégorie" id="categoryName"></span><button type="button" class="choice" id="category" aria-expanded="false" aria-labelledby="categoryName category"></button><div class="panel" id="categoryPanel" role="group" aria-labelledby="categoryName" hidden></div></div>
   <div class="field" id="metaField"><span data-i="Méta-groupe" id="metaName"></span><button type="button" class="choice" id="meta" aria-expanded="false" aria-labelledby="metaName meta"></button><div class="panel" id="metaPanel" role="group" aria-labelledby="metaName" hidden></div></div>
   <div class="field" id="itemTypeField"><span data-i="Nom de l’objet" id="itemTypeName"></span><button type="button" class="choice" id="itemType" aria-expanded="false" aria-labelledby="itemTypeName itemType"></button><div class="panel" id="itemTypePanel" role="group" aria-labelledby="itemTypeName" hidden></div></div>
@@ -148,6 +145,7 @@
   <label><span data-i="Nom de l’objet"></span><input id="boxFind" type="search" autocomplete="off" spellcheck="false"></label>
   <label><span data-i="Nom du rangement"></span><input id="boxName" type="search" autocomplete="off" spellcheck="false"></label>
   <div class="field"><span data-i="Hub" id="boxPlaceName"></span><button type="button" class="choice" id="boxPlace" aria-expanded="false" aria-labelledby="boxPlaceName boxPlace"></button><div class="panel" id="boxPlacePanel" role="group" aria-labelledby="boxPlaceName" hidden></div></div>
+  <div class="field" id="boxOwnField"><span data-i="Lieux"></span><button type="button" class="switch" id="boxOwn" role="switch" aria-checked="false" data-i="Structures de joueurs"></button></div>
   <div class="field" id="boxFittedField"><span data-i="Affichage"></span><button type="button" class="switch" id="boxFitted" role="switch" aria-checked="false" data-i="Modules montés"></button></div>
  </div>
  <div id="boxHidden" class="unseen" hidden></div>
@@ -158,11 +156,11 @@
 </div>
 
 <div id="review" hidden>
- <div id="reviewNote" class="say" role="status"></div><div id="reviewCards" class="cards"></div>
+ <div id="reviewNote" class="say" role="status"></div><div id="reviewItem" class="unseen" role="status" hidden></div><div id="reviewCards" class="cards"></div>
  <div id="reviewBody" hidden><div class="part"><div class="row title"><h3 data-i="Comparer les personnages"></h3><p data-i="Cliquez sur un nom pour ne garder que lui, puis sur d’autres pour les ajouter ou les retirer."></p><div class="whole"><button type="button" class="secondary" id="reviewAll" data-i="Tous"></button><button type="button" class="secondary" id="reviewNone" data-i="Aucun"></button></div></div><div id="reviewWho" class="gridWrap" tabindex="0"></div></div>
   <p id="reviewEmpty" class="none" role="status" data-i="Aucun personnage sélectionné" hidden></p><div id="reviewDetail">
   <div class="two"><div class="part"><div class="row title"><h3 data-i="Par catégorie"></h3></div><div id="reviewCats"></div></div><div class="part"><div class="row title"><h3 data-i="Par lieu"></h3></div><div id="reviewPlaces"></div></div></div>
-  <div class="part"><div class="row title"><h3 id="reviewOne"></h3></div><div id="reviewItems" class="gridWrap" tabindex="0"></div><div id="reviewItemsMore" hidden></div></div></div>
+  <div class="part"><div class="row title"><h3 id="reviewOne"></h3><p data-i="Cliquez sur un objet pour voir qui le détient et où."></p></div><div id="reviewItems" class="gridWrap" tabindex="0"></div><div id="reviewItemsMore" hidden></div></div></div>
   <div id="reviewEnd" class="say"></div></div>
 </div>
 

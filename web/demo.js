@@ -120,7 +120,7 @@ window.emaDemo=(()=>{
    const take=(type,n)=>{lines.find(l=>l[0]===type&&l[2]===at)[1]-=n}
    const box=(type,name,up)=>{const x=1050000000000+id*100+boxes.length;boxes.push([x,type,up,at,0,name]);take(type,1);return x}
    const home=box(orca?28606:626,['Orca Transport','','Vexor PvP',''][id-1],0),small=box(id%2?3467:17366,(fr?['Munitions et drones','À vendre','Réserve transport','Minerais']:['Ammo and drones','To sell','Hauling reserve','Minerals'])[id-1],orca?home:0)
-   const put=[[home,1,2048,1],[home,1,519,orca?4:2],[home,0,35,60000],[home,0,2456,24],[small,0,2456,120],[small,0,2048,3],[small,0,34,250000]].map(([x,fitted,type,n])=>{take(type,n);return [type,n,x,fitted,0]})
+   const put=[[home,1,2048,1],[home,1,519,orca?4:2],[id===4?small:home,0,35,60000],[id===4?small:home,0,2456,24],[small,0,2456,120],[small,0,2048,3],[small,0,34,250000]].map(([x,fitted,type,n])=>{take(type,n);return [type,n,x,fitted,0]})
    return [id,boxes,[...lines.flatMap(([type,n,place,copies])=>[[type,n,place,0,0],[type,copies,place,0,1]]).filter(l=>l[1]),...put]]
   })
  }

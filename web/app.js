@@ -60,11 +60,11 @@ function savePrefs(change){
  Object.assign(prefs,change);clearTimeout(saving)
  saving=setTimeout(async()=>{saving=0;try{await api('prefs',prefs)}catch(e){$('status').className='error';$('status').textContent=t(e.message)}},300)
 }
-const filters=['side','period','state','find','assetFind','worthFind','boxFind','boxName'],typedIn=['find','assetFind','worthFind','boxFind','boxName']
+const filters=['side','period','find','assetFind','worthFind','boxFind','boxName'],typedIn=['find','assetFind','worthFind','boxFind','boxName']
 // Open orders: only those a competitor undercuts.
 let behindOnly=false
 // Ticked categories and items. Null means all, including what a later import brings.
-const picked={characters:null,category:null,itemType:null,meta:null,place:null,assetCategory:null,assetGroup:null,assetMeta:null,assetPlace:null,mapCategory:null,mapItem:null,worthCategory:null,worthGroup:null,worthMeta:null,worthPlace:null,boxCategory:null,boxKind:null,boxPlace:null,...Object.fromEntries(display.map(id=>[id,new Set(usual[id])]))}
+const picked={characters:null,state:null,category:null,itemType:null,meta:null,place:null,assetCategory:null,assetGroup:null,assetMeta:null,assetPlace:null,mapCategory:null,mapItem:null,worthCategory:null,worthGroup:null,worthMeta:null,worthPlace:null,boxCategory:null,boxKind:null,boxPlace:null,...Object.fromEntries(display.map(id=>[id,new Set(usual[id])]))}
 // CCP average prices, asked when the Stocks screen opens.
 let prices=null,pricesAt=0,asking=false,assetPage=0,assetSort='value',assetDirection=-1
 // Latest executions of the summary.
@@ -80,7 +80,7 @@ function resetFilters(){
  otherChoice=firstChoice(!isBrief(screen));ownPeriod=false
  // The choices of blocks and hubs are display choices, not filters.
  for(const id in picked){if(!display.includes(id))picked[id]=null;if(words[id])closePanel(id)}
- behindOnly=false;shelves.show(false);for(const id in twins)closePanel(id);firstPages();ranking.clear()
+ behindOnly=false;shelves.reset();for(const id in twins)closePanel(id);firstPages();ranking.clear()
 }
 // Back to the first page of every list.
 function firstPages(){page=assetPage=tradesPage=forecastPage=0;ranking.first();pages.first()}
@@ -88,7 +88,7 @@ function firstPages(){page=assetPage=tradesPage=forecastPage=0;ranking.first();p
 const shownFilters={summary:['side','period','find','category','itemType','place'],open:['side','period','find','category','itemType','place'],all:['side','period','state','find','category','itemType','place'],analysis:['side','period','category','meta','place'],ranking:['period','find','category','itemType','place'],stock:['assetFind','assetCategory','assetGroup','assetMeta','assetPlace'],map:['mapCategory','mapItem'],containers:['boxCategory','boxKind','boxFind','boxName','boxPlace'],valuation:['worthFind','worthCategory','worthGroup','worthMeta','worthPlace']}
 function renderResets(){
  const first=firstChoice(isBrief(screen));if(isBrief(screen)&&profile&&book&&!soldToday(chosenPeople()))first.period=''
- const changed=['accounts','characters',...(shownFilters[screen]||[])].some(id=>Object.hasOwn(picked,id)?picked[id]:$(id).value!==(first[id]||''))||screen==='ranking'&&!!ranking.chosen()||screen==='open'&&behindOnly||screen==='containers'&&shelves.shown()
+ const changed=['accounts','characters',...(shownFilters[screen]||[])].some(id=>Object.hasOwn(picked,id)?picked[id]:$(id).value!==(first[id]||''))||screen==='ranking'&&!!ranking.chosen()||screen==='open'&&behindOnly||screen==='containers'&&shelves.changed()
  for(const id of resets)$(id).disabled=!changed
  $('when').hidden=!isBrief(screen)&&screen!=='ranking';$('when').title=t('Période')+' · '+zone.label;$('periodZone').textContent=zone.label
  $('whenDay').setAttribute('aria-pressed',String($('period').value==='day'));$('whenAll').setAttribute('aria-pressed',String(!$('period').value))
@@ -134,6 +134,12 @@ function structureName(x){
  return (where?where+' · ':'')+(ownName(x)||t('Structure de joueur')+' …'+String(x).slice(-4))
 }
 const ownName=x=>profile?.places?.[x]||''
+const canRename=x=>isStructure(x)&&!catalogue.stations[x]&&!known[x]
+// Buttons that give a player structure the name its player wants, on every screen.
+function renameTools(line,id,name){
+ const act=(text,go)=>{const b=node(line,'button',t(text),go);b.type='button';b.className='secondary rename';b.setAttribute('aria-label',t(text)+' · '+name)}
+ act('Renommer',()=>renamePlace(id));if(ownName(id))act('Nom d’origine',()=>run(()=>api('places',{places:{[id]:null}})))
+}
 async function renamePlace(x){const name=await ask(t('Votre nom pour cette structure. Vous seul le voyez.'),{value:ownName(x),max:60});if(name)await run(()=>api('places',{places:{[x]:name}}))}
 const placeTitle=x=>'#'+x+(isStructure(x)&&!catalogue.stations[x]?'\n'+t(book?.areas?.get(x)?.[1]?'CCP ne donne pas le nom des structures de joueurs sans autorisation supplémentaire.':'Système inconnu : CCP ne donne ni le nom ni le système des structures de joueurs sans autorisation supplémentaire.'):'')
 async function nameEverything(data){
@@ -378,12 +384,14 @@ const placeWords=['Tous les lieux','Lieux','Aucun lieu sélectionné']
 const itemWords=['Tous les objets','Objets','Aucun objet sélectionné'],categoryWords=['Toutes les catégories','Catégories','Aucune catégorie sélectionnée']
 const metaWords=['Tous les méta-groupes','Méta-groupes','Aucun méta-groupe sélectionné']
 const peopleWords=['Tous les personnages','Personnages','Aucun personnage sélectionné'],groupWords=['Tous les types','Types','Aucun type sélectionné']
-const words={characters:peopleWords,phoneWho:peopleWords,category:categoryWords,itemType:itemWords,assetCategory:categoryWords,assetGroup:groupWords,assetMeta:metaWords,meta:metaWords,place:placeWords,assetPlace:placeWords,mapCategory:categoryWords,mapItem:itemWords,worthCategory:categoryWords,worthGroup:groupWords,worthMeta:metaWords,worthPlace:placeWords,boxCategory:categoryWords,boxPlace:placeWords,blocks:['Toutes les catégories','Catégories affichées','Aucune catégorie affichée'],hubs:['Tous les lieux','Hubs affichés','Aucun hub affiché'],worthShown:['Toutes les catégories','Catégories affichées','Aucune catégorie affichée'],worthSpots:['Lieux affichés','Lieux affichés','Aucun lieu affiché']}
+const words={characters:peopleWords,state:['Tous les états','États','Aucun état sélectionné'],phoneWho:peopleWords,category:categoryWords,itemType:itemWords,assetCategory:categoryWords,assetGroup:groupWords,assetMeta:metaWords,meta:metaWords,place:placeWords,assetPlace:placeWords,mapCategory:categoryWords,mapItem:itemWords,worthCategory:categoryWords,worthGroup:groupWords,worthMeta:metaWords,worthPlace:placeWords,boxCategory:categoryWords,boxPlace:placeWords,blocks:['Toutes les catégories','Catégories affichées','Aucune catégorie affichée'],hubs:['Tous les lieux','Hubs affichés','Aucun hub affiché'],worthShown:['Toutes les catégories','Catégories affichées','Aucune catégorie affichée'],worthSpots:['Lieux affichés','Lieux affichés','Aucun lieu affiché']}
 const lists=Object.fromEntries(Object.keys(words).map(id=>[id,[]])),everything={...lists},most=500
 // Lists where only one line can be chosen.
 const single=new Set(['mapItem'])
 // The characters have two lists, one for each view, and one choice.
 const twins={phoneWho:'characters'},sameAs=id=>twins[id]||id
+// States of an order in the filter. An order closed with a result CCP has not given is in none of them: it shows when they are all chosen.
+const states=[['open','En cours'],['done','Entièrement exécuté'],['cancelled','Annulé'],['expired','Expiré']]
 function choices(id,all,visible){
  everything[id]=all.map(i=>i.id)
  lists[id]=visible.map(i=>({...i,on:!picked[sameAs(id)]||picked[sameAs(id)].has(i.id)}))
@@ -553,7 +561,7 @@ function renderBook(){
  placeChoices('place',book.spots??=new Set(book.rows.filter(r=>r.mode!=='stock').map(r=>r.location)))
  // Item name, search and state are not on the analysis screen: they are ignored there.
  const wanted=new Set(charts?allTypes.filter(i=>(!picked.category||picked.category.has(i.cat))&&(!picked.meta||picked.meta.has(i.meta))).map(i=>i.id):lists.itemType.filter(i=>i.on).map(i=>i.id))
- const start=startOf($('period').value),side=$('side').value,search=charts?'':plain($('find').value.trim()),state=$('state').value
+ const start=startOf($('period').value),side=$('side').value,search=charts?'':plain($('find').value.trim())
  function select(list,mode,way=side){
   const out=[]
   for(const r of list){
@@ -587,7 +595,7 @@ function renderBook(){
   analysis.show({trades,fees:partial?[]:chosenFees(people,start),partial,side,start,late:partial?0:late,categories:cats,own:book.trades.some(r=>people.has(r.character))})
   return
  }
- let rows=select(source,screen).filter(r=>!every||!state||r.state===state)
+ let rows=select(source,screen).filter(r=>!every||!picked.state||picked.state.has(states.findIndex(([x])=>x===r.state)))
  if(!every){
   for(const r of rows){r.rivalry=gapOf(r);r.gap=r.rivalry.part??null}
   const behind=rows.filter(r=>r.gap<0),times=rows.map(r=>r.rivalry.at).filter(Boolean),unread=rows.filter(r=>r.rivalry.unread).length,b=$('behind')
@@ -595,7 +603,7 @@ function renderBook(){
   $('rivalRead').textContent=comparing?t('Lecture des prix du marché en cours…'):[times.length&&!demo&&t('Prix des concurrents lus')+' : '+moment(Math.max(...times)),unread&&t('Ordres de vente sans prix lu')+' : '+count(unread)].filter(Boolean).join(' · ')
   if(behindOnly)rows=behind
  }else $('rivalRead').textContent=''
- $('stateFilter').hidden=!every
+ $('stateFilter').hidden=!every;const kinds=states.map(([,name],id)=>({id,name:t(name)}));choices('state',kinds,kinds)
  // The date follows the column: CCP moves it when the price of an order changes.
  const oldest=every&&rows.length?rows.reduce((v,r)=>r.date<v?r.date:v,rows[0].date):null
  $('oldest').hidden=!oldest;$('oldest').textContent=oldest?t('Ordre le plus ancien')+' : '+moment(oldest):''
@@ -781,8 +789,8 @@ function assetNotes(people,basis,date,warning){
 // From the analysis of the stock. who: one character, null for the chosen ones. place: the station to look at, null for the view of all their places.
 // The former choice of characters comes back on return.
 let visit=null
-function visitMap(who,place){
- visit={characters:picked.characters,account:$('accounts').value,top:scrollY};if(who!=null)picked.characters=new Set([who]);picked.mapCategory=picked.mapItem=null
+function visitMap(who,place,item=null){
+ visit={characters:picked.characters,account:$('accounts').value,top:scrollY};if(who!=null)picked.characters=new Set([who]);picked.mapCategory=null;picked.mapItem=item==null?null:new Set([item])
  stockMap.aim(place);location.hash='map'
 }
 // The map is in view on arrival, with the top of the details on a phone. The way back returns to the line that was clicked.
@@ -959,7 +967,7 @@ function renderAssets(){
 $('assetPrev').onclick=()=>{assetPage--;renderAssets()}
 $('assetNext').onclick=()=>{assetPage++;renderAssets()}
 for(const [name,[id]] of Object.entries(screens))$(id).onclick=()=>{location.hash=name}
-window.onhashchange=()=>{const before=screen,top=visit?.top;readAddress();if(before!==screen){finance.entered();phone.entered();feedback.entered();firstPages();for(const id in words)closePanel(id);if(before==='map')leaveMap()}draw();if(before!==screen)arrive(before==='map'&&screen==='review'?top:null)}
+window.onhashchange=()=>{const before=screen,top=visit?.top;readAddress();if(before!==screen){finance.entered();phone.entered();feedback.entered();firstPages();for(const id in words)closePanel(id);if(before==='map')leaveMap();if(!['review','map'].includes(screen))review.all()}draw();if(before!==screen)arrive(before==='map'&&screen==='review'?top:null)}
 $('retry').onclick=()=>location.reload()
 function closeFees(){
  if(!feesOpen)return

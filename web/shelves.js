@@ -19,8 +19,10 @@ const shelves=(()=>{
  const blockOf=x=>{while(x.up.kind!=='place')x=x.up;return x.nature||4}
  const inKind=x=>!picked.boxKind||picked.boxKind.has(blockOf(x))
  // Fitted modules are hidden at first. They always count in the value of their ship.
- let fittings=false
- const show=on=>{fittings=on}
+ let fittings=false,owned=false
+ const show=on=>{fittings=on},own=on=>{owned=on},reset=()=>{fittings=owned=false}
+ // Player structures only: a filter of the places, before all the others.
+ const chosenPlaces=list=>owned?list.filter(x=>canRename(x.id)):list,anyOwned=list=>list.some(x=>canRename(x.id))
  const drawn=['','M8 1.5 10.5 8.5 14 13 8 11 2 13 5.5 8.5Z','M1.5 4h13v8h-13zM5 4v8M8 4v8M11 4v8','M2 14V6l6-4 6 4v8zM5.5 14V9h5v5']
  function icon(nature){
   const make=name=>document.createElementNS('http://www.w3.org/2000/svg',name),svg=make('svg'),line=make('path')
@@ -40,9 +42,10 @@ const shelves=(()=>{
  }
  const addKind='Cliquez pour n’afficher que ce type de rangement, puis sur d’autres blocs pour les ajouter ou les retirer.'
  // How many fitted modules are out of sight, and the way to see them.
- function hiddenLine(box,n){
-  box.hidden=!n;if(!n)return
-  node(box,'span',t('Modules montés masqués')+' : '+count(n));const b=node(box,'button',t('Afficher'),()=>{show(true);renderBook()});b.type='button';b.className='secondary'
+ // gone: ships and containers that show nothing without them.
+ function hiddenLine(box,n,gone=[]){
+  box.hidden=!n&&!gone.length;if(box.hidden)return
+  node(box,'span',gone.length?t('Rangements masqués, qui ne contiennent que des modules montés')+' : '+count(gone.length)+' · '+amount(gone.reduce((v,x)=>v+(x.value||0),0))+' ISK':t('Modules montés masqués')+' : '+count(n));const b=node(box,'button',t('Afficher'),()=>{show(true);renderBook()});b.type='button';b.className='secondary'
  }
  // Everything the chosen characters keep. A place or a box holds "kids", and each one knows what holds it (up).
  function tree(people){
@@ -68,15 +71,17 @@ const shelves=(()=>{
   for(const k of kids)k.up=out
   return out
  }
- // Without the fitted modules, once the values are known. What was kept for them alone goes too.
+ // Without the fitted modules, once the values are known. What shows nothing any more goes too, unless its own category is asked for.
+ // gone: list that receives the ships and containers left out. null: they stay, for a search by their name or one looked at alone.
  const fittedIn=list=>all(list).filter(x=>x.fitted)
- function prune(x){
+ function prune(x,gone){
   if(fittings)return x
-  const kids=x.kids.filter(k=>!k.fitted).map(prune).filter(Boolean);if(!kids.length&&x.kids.length&&!x.self)return null
+  const known=gone?.length
+  const kids=x.kids.filter(k=>!k.fitted).map(k=>prune(k,gone)).filter(Boolean);if(!kids.length&&x.kids.length&&!(x.self&&(!gone||picked.boxCategory))){if(x.self&&gone){gone.length=known;gone.push(x)}return null}
   const out={...x,kids,bare:x.kids.filter(k=>k.fitted).length};for(const k of kids)k.up=out
   return out
  }
- const pruned=list=>list.map(prune).filter(Boolean)
+ const pruned=(list,gone)=>list.map(x=>prune(x,gone)).filter(Boolean)
  const order=list=>list.sort((a,b)=>{const x=a[sort.by],y=b[sort.by];return (x==null)-(y==null)||(x==null?0:sort.way*(typeof x==='string'?textSort(x,y):x-y))||textSort(a.name,b.name)})
  // Under a place: ships and containers, then what lies loose in the hangar. In a ship: fitted modules, then its holds.
  function under(x){
@@ -105,13 +110,13 @@ const shelves=(()=>{
  function render(people){
   loadPrices();const why=waiting(),note=$('boxNote');note.replaceChildren();$('boxBody').hidden=!!why
   if(why){finance.kit.say(note,[t(why)]);return}
-  const places=tree(people),every=all(places).filter(x=>x.kind!=='place'),cats=[...new Map(every.map(x=>[x.cat,{id:x.cat,name:x.category}])).values()].sort((a,b)=>textSort(a.name,b.name))
-  choices('boxCategory',cats,cats);placeChoices('boxPlace',new Set(places.map(x=>x.id)))
+  const whole=tree(people),places=chosenPlaces(whole),every=all(whole).filter(x=>x.kind!=='place'),cats=[...new Map(every.map(x=>[x.cat,{id:x.cat,name:x.category}])).values()].sort((a,b)=>textSort(a.name,b.name))
+  choices('boxCategory',cats,cats);placeChoices('boxPlace',new Set(whole.map(x=>x.id)))
   assetNotes(people,'boxBasis','boxDate','boxWarning');const late=missing(people);if(late)finance.kit.say(note,[t('Contenu pas encore lu, au prochain import')+' : '+late])
   $('boxBasis').textContent=t(prices?'Valeur estimée au prix moyen de CCP, sans les objets en vente. La valeur d’un vaisseau ou d’un conteneur comprend son contenu.':asking?'En cours…':'Prix CCP indisponibles pour le moment.')
   const item=typed('boxFind'),box=typed('boxName'),ofCategory=x=>!picked.boxCategory||picked.boxCategory.has(x.cat)
   const list=places.filter(x=>!picked.boxPlace||picked.boxPlace.has(x.id)).map(x=>keep(x,ofCategory)).filter(Boolean),flat=item.length||box.length,sum=a=>a.reduce((v,x)=>v+(x.value||0),0)
-  const chosen=list.map(x=>keep(x,x=>ofCategory(x)&&inKind(x))).filter(Boolean),visible=pruned(chosen);let rows,root=null,hidden=0,counted=list.flatMap(x=>x.kids)
+  const chosen=list.map(x=>keep(x,x=>ofCategory(x)&&inKind(x))).filter(Boolean),gone=[],visible=pruned(chosen,gone);let rows,root=null,hidden=0,counted=list.flatMap(x=>x.kids)
   if(flat){
    const within=x=>!!x.up&&(boxFits(x.up,box)||within(x.up))
    // Both names typed: the items kept in the ships and containers found.
@@ -121,12 +126,12 @@ const shelves=(()=>{
    counted=item.length?rows:rows.filter(x=>{for(let up=x.up;up;up=up.up)if(boxFits(up,box))return false;return true});rows=rows.filter(inKind)
   }else{
    if(picked.boxCategory&&!fittings)hidden=fittedIn(chosen).length
-   root=inside&&all(visible).find(x=>x.key===inside);if(!root)inside=null
+   root=inside&&(all(visible).find(x=>x.key===inside)||all(pruned(chosen)).find(x=>x.key===inside));if(!root)inside=null
    if(root)hidden=root.bare||0
    rows=root?[root]:visible
   }
   const seen=counted.filter(inKind);blocks($('boxKinds'),places,counted,()=>renderBook());$('boxKinds').classList.add('natures')
-  $('boxHidden').replaceChildren();hiddenLine($('boxHidden'),hidden);$('boxFitted').setAttribute('aria-checked',String(fittings))
+  $('boxHidden').replaceChildren();hiddenLine($('boxHidden'),hidden,flat||root?[]:gone);$('boxOwn').setAttribute('aria-checked',String(owned));$('boxOwn').disabled=!owned&&!anyOwned(whole);$('boxFitted').setAttribute('aria-checked',String(fittings))
   if(!fittings&&prices&&!item.length&&every.some(x=>x.fitted))$('boxBasis').textContent+=' '+t('Les modules montés sont masqués, mais comptés dans la valeur des vaisseaux.')
   finance.kit.cards($('boxCards'),flat?[['Total des lignes trouvées',amount(sum(seen)),'','',sum(seen)],item.length?['Quantité',count(rows.reduce((v,x)=>v+x.quantity,0)),'']:['Rangements trouvés',count(rows.length),''],['Lieux',count(new Set(rows.map(x=>x.trail.split(' › ')[0])).size),'']]
    :[['Valeur du stock rangé',amount(sum(chosen)),'','',sum(chosen),'shelf'],['Lieux',count(visible.length),'']])
@@ -162,6 +167,7 @@ const shelves=(()=>{
     if(x.type)name.append(copyButton(x.kind==='box'?x.label||x.item:x.item))
     tag(name,x)
     if(holds)node(name,'small','· '+things(x.kids.length))
+    if(x.kind==='place'&&canRename(x.id))renameTools(name,x.id,x.name)
     if(x.copy)node(name,'small',t('Copie de plan'))
     cell(tr,x.category||'','Catégorie')
     // The character is written once: what is inside a ship belongs to the same one.
@@ -179,6 +185,6 @@ const shelves=(()=>{
  function unfold(x,once){if(!x.kids.length)return;opened.add(x.key);for(const k of under(x))if(!once||k.kind==='part')unfold(k,once)}
  // A ship or container alone on the screen, already open with its parts.
  function enter(key){inside=key;for(const k of ['','/f','/c'])opened.add(key+k)}
- document.addEventListener('DOMContentLoaded',()=>{$('boxBack').onclick=()=>{inside=null;render(chosenPeople())};$('boxFitted').onclick=()=>{show(!fittings);firstPages();renderBook()}})
- return {render,inKind,blocks,hiddenLine,show,shown:()=>fittings,pruned,tag,natureName:x=>x.nature?t(natures[x.nature]):'',tree,keep,under,all,trail,waiting,missing,things,fits,boxFits,sorted:order,at:()=>inside,go(key){inside=key},clear(){inside=null;fittings=false;opened.clear();limits.clear();sort={by:'value',way:-1};for(const id of ['boxCards','boxKinds','boxHidden','boxNote','boxRows','boxPages','boxBasis','boxDate','boxWarning'])$(id).replaceChildren()}}
+ document.addEventListener('DOMContentLoaded',()=>{$('boxBack').onclick=()=>{inside=null;render(chosenPeople())};$('boxOwn').onclick=()=>{own(!owned);firstPages();renderBook()};$('boxFitted').onclick=()=>{show(!fittings);firstPages();renderBook()}})
+ return {render,inKind,blocks,hiddenLine,show,shown:()=>fittings,own,owned:()=>owned,anyOwned,chosenPlaces,changed:()=>fittings||owned,reset,pruned,tag,natureName:x=>x.nature?t(natures[x.nature]):'',tree,keep,under,all,trail,waiting,missing,things,fits,boxFits,sorted:order,at:()=>inside,go(key){inside=key},clear(){inside=null;reset();opened.clear();limits.clear();sort={by:'value',way:-1};for(const id of ['boxCards','boxKinds','boxHidden','boxNote','boxRows','boxPages','boxBasis','boxDate','boxWarning'])$(id).replaceChildren()}}
 })()

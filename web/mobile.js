@@ -140,7 +140,7 @@ const phone=(()=>{
  // Stock by ship and container: a tap goes inside, the button on top goes back.
  function boxes(box,people){
   loadPrices();const why=shelves.waiting();if(why){node(box,'p',t(why)).className='none';return}
-  const tree=shelves.tree(people),chosen=tree.map(x=>shelves.keep(x,shelves.inKind)).filter(Boolean),places=shelves.pruned(chosen),all=shelves.all(places),words=plain($('phoneFind').value).split(/\s+/).filter(Boolean),here=!words.length&&all.find(x=>x.key===shelves.at()),worth=x=>x.value==null?'—':short(x.value)
+  const held=shelves.tree(people),tree=shelves.chosenPlaces(held),chosen=tree.map(x=>shelves.keep(x,shelves.inKind)).filter(Boolean),gone=[],places=shelves.pruned(chosen,gone),all=shelves.all(places),full=shelves.all(shelves.pruned(chosen)),words=plain($('phoneFind').value).split(/\s+/).filter(Boolean),here=!words.length&&(all.find(x=>x.key===shelves.at())||full.find(x=>x.key===shelves.at())),worth=x=>x.value==null?'—':short(x.value)
   if(!here)shelves.go(null)
   const enter=x=>()=>{shelves.go(x.key);$('phoneFind').value='';pages.first();renderBook();scrollTo(0,0)}
   const spot=(el,x)=>{const i=document.createElement('i');i.className='dot c'+x.cat;el.a.querySelector('b').prepend(i)},owner=(el,x)=>{const s=node(el.a,'small',x.person+' · '+x.account);s.className='who'}
@@ -155,16 +155,18 @@ const phone=(()=>{
   const tools=found=>{
    const row=node(box,'div','');row.className='stockBlocks natures';row.setAttribute('role','group');row.setAttribute('aria-label',t('Type de rangement'))
    shelves.blocks(row,tree,found,()=>{const id=document.activeElement?.dataset.cat;slid=row.scrollLeft;renderBook();if(id)$('phoneBody').querySelector('.natures [data-cat="'+id+'"]')?.focus({preventScroll:true})});row.scrollLeft=slid
-   if(!shelves.all(tree).some(x=>x.fitted))return
-   const line=node(box,'div','');line.className='phoneBehind';const b=node(line,'button',t('Modules montés'),()=>{slid=row.scrollLeft;shelves.show(!shelves.shown());pages.first();renderBook()});b.type='button';b.className='switch';b.id='phoneFitted';b.setAttribute('role','switch');b.setAttribute('aria-checked',String(shelves.shown()))
+   const line=node(box,'div',''),flip=(id,name,on,go)=>{const b=node(line,'button',t(name),()=>{slid=row.scrollLeft;go(!on);pages.first();renderBook()});b.type='button';b.className='switch';b.id=id;b.setAttribute('role','switch');b.setAttribute('aria-checked',String(on))};line.className='phoneBehind'
+   if(shelves.owned()||shelves.anyOwned(held))flip('phoneOwn','Structures de joueurs',shelves.owned(),shelves.own)
+   if(!shelves.all(held).some(x=>x.fitted))return
+   flip('phoneFitted','Modules montés',shelves.shown(),shelves.show)
    if(!shelves.shown()&&!words.length)node(box,'p',t('Les modules montés sont masqués, mais comptés dans la valeur des vaisseaux.')).className='phoneTotal'
   }
-  const unseen=n=>{if(n){const el=node(box,'div','');el.className='unseen';shelves.hiddenLine(el,n)}}
+  const unseen=(n,gone=[])=>{if(n||gone.length){const el=node(box,'div','');el.className='unseen';shelves.hiddenLine(el,n,gone)}}
   if(words.length){
    const every=shelves.all(shelves.pruned(tree.map(x=>shelves.keep(x,()=>true)).filter(Boolean))),search=list=>[list.filter(x=>shelves.boxFits(x,words)),list.filter(x=>x.kind==='item'&&shelves.fits(x.item,words))]
    // What is inside a container found is already in its value.
    const alone=([a,b])=>[...a,...b].filter(x=>{for(let up=x.up;up;up=up.up)if(a.includes(up))return false;return true})
-   const [boxFound,items]=search(all).map(shelves.sorted),once=alone([boxFound,items]),hidden=shelves.shown()?0:shelves.all(chosen).filter(x=>x.fitted&&shelves.fits(x.item,words)).length;card(t('Total des lignes trouvées')+' : '+count(boxFound.length+items.length),sum(once));tools(alone(search(every)));unseen(hidden)
+   const [boxFound,items]=search(full).map(shelves.sorted),once=alone([boxFound,items]),hidden=shelves.shown()?0:shelves.all(chosen).filter(x=>x.fitted&&shelves.fits(x.item,words)).length;card(t('Total des lignes trouvées')+' : '+count(boxFound.length+items.length),sum(once));tools(alone(search(every)));unseen(hidden)
    if(boxFound.length){node(box,'h3',t('Rangements trouvés')+' : '+count(boxFound.length));many(box,boxFound,(lines,x)=>lineOf(lines,x,true),'','phoneBoxes')}
    if(items.length){node(box,'h3',t('Objets trouvés')+' : '+count(items.length));many(box,items,(lines,x)=>lineOf(lines,x,true),'','phone')}
    if(!boxFound.length&&!items.length&&!hidden)node(box,'p',t('Aucun résultat avec ces filtres')).className='none'
@@ -173,6 +175,7 @@ const phone=(()=>{
   if(here){
    const up=here.up,back=node(box,'button','‹ '+(up?up.short||up.name:t('Tous les lieux')),()=>{shelves.go(up?.key||null);pages.first();renderBook();scrollTo(0,0)});back.type='button';back.className='link phoneUp'
    const top=node(box,'div','');top.className='phoneCard';node(top,'p',here.kind==='place'?t('Lieu'):[here.label&&here.item,shelves.natureName(here),here.person,here.account].filter(Boolean).join(' · '));const b=node(top,'b',here.short||here.name);if(here.kind==='box')b.append(copyButton(here.label||here.item));if(here.short&&here.short!==here.name)node(top,'p',here.name);node(top,'p',prices?worth(here)+' ISK · '+shelves.things(here.kids.length):'—')
+   if(here.kind==='place'&&canRename(here.id)){const line=node(top,'div','');line.className='named';renameTools(line,here.id,here.name)}
    const kids=shelves.under(here),parts=kids.filter(x=>x.kind==='part'),own=kids.filter(x=>x.kind!=='part')
    if(own.length)many(box,own,(lines,x)=>lineOf(lines,x),'','phoneOwn')
    // The holds before the fitted modules: they are what one comes for.
@@ -180,8 +183,8 @@ const phone=(()=>{
    unseen(here.bare)
    return
   }
-  card(t('Valeur du stock rangé'),sum(places),'shelf');tools(tree.map(x=>shelves.keep(x,()=>true)).filter(Boolean).flatMap(x=>x.kids));const late=shelves.missing(people);if(late)node(box,'p',t('Contenu pas encore lu, au prochain import')+' : '+late).className='phoneTotal'
-  many(box,shelves.sorted(places),(lines,x)=>{line(lines,x.short,(x.short===x.name?'':x.name+' · ')+shelves.things(x.kids.length),worth(x)+' ›','','',enter(x),null)},picked.boxKind?'Aucun résultat avec ces filtres':'Aucun stock enregistré');warn(box,people)
+  card(t('Valeur du stock rangé'),sum(places),'shelf');tools(tree.map(x=>shelves.keep(x,()=>true)).filter(Boolean).flatMap(x=>x.kids));unseen(0,gone);const late=shelves.missing(people);if(late)node(box,'p',t('Contenu pas encore lu, au prochain import')+' : '+late).className='phoneTotal'
+  many(box,shelves.sorted(places),(lines,x)=>{line(lines,x.short,(x.short===x.name?'':x.name+' · ')+shelves.things(x.kids.length),worth(x)+' ›','','',enter(x),null)},picked.boxKind||shelves.owned()||gone.length?'Aucun résultat avec ces filtres':'Aucun stock enregistré');warn(box,people)
  }
  // Same totals as the full view, one block at a time, on the whole history.
  function ranks(box,people){
