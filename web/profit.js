@@ -15,22 +15,24 @@ const profit=(()=>{
  // Each fee goes to the place of the sale or order made at the same moment by the same character. CCP gives no other link.
  function study(){
   if(book.study)return book.study
-  const trades=book.rows.filter(r=>r.mode==='trades'&&r.type!==plex).map(r=>({r,at:Date.parse(r.date)})).sort((x,y)=>x.at-y.at||y.r.buy-x.r.buy),held=new Map(),sales=[],moments=new Map()
+  const trades=book.rows.filter(r=>r.mode==='trades').map(r=>({r,at:Date.parse(r.date)})).sort((x,y)=>x.at-y.at||y.r.buy-x.r.buy),held=new Map(),sales=[],moments=new Map()
   const mark=(kind,r,at,entry)=>{const k=kind+r.character+'|'+Math.floor(at/1000);if(!moments.has(k))moments.set(k,[]);moments.get(k).push(entry)}
   for(const {r,at} of trades){
+   // PLEX is not trade. It is known only to tell its fees from those of the other items.
+   if(r.type===plex){if(!r.buy)mark('s',r,at,{type:plex,place:null,value:r.total*r.price});continue}
    const h=held.get(r.type)||{n:0,v:0};held.set(r.type,h)
    if(r.buy){h.n+=r.total;h.v+=r.total*r.price;continue}
-   const n=Math.min(h.n,r.total),cost=h.n?h.v*n/h.n:0,sale={id:r.character,at,place:r.location,value:r.total*r.price,known:n/r.total,cost}
+   const n=Math.min(h.n,r.total),cost=h.n?h.v*n/h.n:0,sale={id:r.character,at,type:r.type,quantity:r.total,place:r.location,value:r.total*r.price,known:n/r.total,cost}
    h.n-=n;h.v=h.n?h.v-cost:0
    sales.push(sale);mark('s',r,at,sale)
   }
-  for(const r of book.rows)if(['open','closed'].includes(r.mode)&&r.type!==plex)mark('o',r,Date.parse(r.date),{place:r.location,value:r.total*r.price})
+  for(const r of book.rows)if(['open','closed'].includes(r.mode))mark('o',r,Date.parse(r.date),{type:r.type,place:r.type===plex?null:r.location,value:r.total*r.price})
   const fees=[]
   for(const f of book.fees)if(f.amount<0){
    const at=Date.parse(f.date),find=kind=>{for(const shift of [0,1,-1,2,-2]){const x=moments.get(kind+f.character+'|'+(Math.floor(at/1000)+shift));if(x)return x}}
    const match=f.kind==='brokers_fee'?find('o'):find('s')||(f.kind==='transaction_tax'?null:find('o')),all=match?.reduce((v,x)=>v+x.value,0)
    if(!all)fees.push({id:f.character,at,place:null,amount:f.amount})
-   else for(const x of match)fees.push({id:f.character,at,place:x.place,known:x.known,amount:f.amount*x.value/all})
+   else for(const x of match)fees.push({id:f.character,at,type:x.type,place:x.place,known:x.known,amount:f.amount*x.value/all})
   }
   return book.study={sales,fees,held}
  }
@@ -377,6 +379,8 @@ const profit=(()=>{
   },
   // Average purchase price of what is left, per item: {n: quantity, v: cost}.
   costs:()=>study().held,
+  // Sales with their cost, and fees with the item and the place they go to. Shared with gains.js.
+  study,
   // For the checks: what is drawn.
   state:()=>state
  }

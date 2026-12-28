@@ -42,14 +42,13 @@ const least=(()=>{
   return {min,cost,fee,paid,tax:min*tax,move,rates:{tax,move:move/min},source,known:Math.min(1,h.n/Math.max(held.get(r.type)||0,r.left)),low:r.price<min}
  }
  const partly=x=>x.known<.995,share=v=>new Intl.NumberFormat(localeOf(lang),{style:'percent',maximumFractionDigits:1}).format(v)
- // Short texts: the sign ≈, and the known share beside it, when a part of the purchases was not seen.
+ // The sign ≈ when a part of the purchases was not seen.
  const text=x=>x.min==null?'—':(partly(x)?'≈\u00a0':'')+priceOf(x.min)
- const seen=x=>x.min!=null&&partly(x)?t('Achat connu')+' : '+share(x.known):''
  // Every line of the calculation, for the title on a computer and the opened order on a phone.
  const lines=x=>x.min==null?[[t('Prix de vente minimum'),t(x.why)]]:[[t('Prix de vente minimum'),(partly(x)?'≈ ':'')+exact(x.min)+' ISK'],[t('Prix d’achat moyen'),exact(x.cost)+' ISK'],[t('Frais de l’achat'),'+ '+exact(x.fee)+' ISK'],[t('Frais déjà payés'),'+ '+exact(x.paid)+' ISK'],
   [t('Taxe de vente')+' ('+share(x.rates.tax)+')','+ '+exact(x.tax)+' ISK'],[t('Un changement de prix')+' ('+share(x.rates.move)+')','+ '+exact(x.move)+' ISK'],
-  [t('Origine des taux'),t(['Frais réels de ce personnage sur 90 jours','Frais réels de tous vos personnages sur 90 jours','Taux de base du jeu, faute de frais connus'][x.source])],...partly(x)?[[t('Part du stock dont l’achat est connu'),share(x.known)]]:[]]
+  [t('Origine des taux'),t(['Frais réels de ce personnage sur 90 jours','Frais réels de tous vos personnages sur 90 jours','Taux de base du jeu, faute de frais connus'][x.source])]]
  // Where the competitor stands, for an undercut order.
  const against=(x,rival)=>x?.min==null?'':t(rival<x.min?'Sous le minimum':'Au-dessus du minimum')
- return {of,text,seen,lines,against,title:x=>lines(x).map(l=>l.join(' : ')).join('\n')}
+ return {of,text,lines,against,title:x=>lines(x).map(l=>l.join(' : ')).join('\n')}
 })()

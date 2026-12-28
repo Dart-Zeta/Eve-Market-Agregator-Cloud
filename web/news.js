@@ -2,6 +2,11 @@
 // Add an entry at each release, with the same number as "release" in lib/config.js, and its texts in every language.
 // "list" holds what EMA can do, "look" what only changes the interface and its ease of use.
 const releases=[
+ {id:38,at:'2026-12-28T17:00:00Z',list:[
+  'Nouvel écran « Bénéfice par objet » (Beta) dans les Finances : ce que chaque objet vendu vous a vraiment rapporté, après son coût d’achat et ses frais. Les points d’information expliquent le calcul.',
+  'Un canal de discussion réunit les joueurs dans EVE Online : « EMA cloud ». Son nom est en bas de page et dans « À propos ».',
+  'L’heure du jeu (EVE Time) est affichée en haut de la page.'],look:[
+  'Dans « Ordres en cours », le titre de la colonne annonce aussi le prix minimum, et le pourcentage d’achat connu n’est plus affiché.']},
  {id:37,at:'2026-12-28T15:00:00Z',list:[
   'Dans « Ordres en cours », chaque vente indique son prix minimum pour ne pas perdre d’argent, frais et taxe compris. Le point d’information explique le calcul.'],look:[
   'Dans « Ordres en cours » et « Historique », le trait en trop sous les quantités a disparu, et les titres « Restant / Initial » et « Exécuté / Initial » prennent une majuscule.']},

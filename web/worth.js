@@ -29,7 +29,7 @@ const worth=(()=>{
     gain:known&&price!=null?known*x.quantity*(price*keep-h.v/h.n):null,exact:!!x.exact?.[mode],spread,weak:spread!=null&&Math.min(x.orders[0],x.orders[other])<3,gap:spread==null?null:(far-jita)*x.quantity,sellers:x.orders?.[other]??null,sells:x.orders?.[mode]??null,odd:x.orders?.[mode]>0&&x.market[mode]==null}
   })
  }
- const sorted=(list,[by,way])=>list.sort((a,b)=>{const x=a[by],y=b[by];return (x==null)-(y==null)||(x==null?0:way*(typeof x==='string'?textSort(x,y):x-y))||textSort(a.name,b.name)})
+ const sorted=(list,[by,way],last=()=>false)=>list.sort((a,b)=>{const x=a[by],y=b[by];return last(a)-last(b)||(x==null)-(y==null)||(x==null?0:way*(typeof x==='string'?textSort(x,y):x-y))||textSort(a.name,b.name)})
  function pair(id,list,now,pick){
   const box=$(id);box.replaceChildren()
   for(const [value,name] of list){const b=node(box,'button',t(name),()=>{pick(value);renderBook()});b.type='button';b.className='';b.setAttribute('aria-pressed',String(value===now))}
@@ -73,10 +73,10 @@ const worth=(()=>{
   svg.onpointerleave=hide
  }
  // A table on a computer, short lines on a phone. Shared with the analysis of the stock.
- // columns: [[key, title, x => text or [text, class, title, more to do in the cell], information point]]. how: {again, open, copy, on, hint, total, small, tone, dot}. tone and dot: x => class that gives the colour of the line, of the dot before the name.
+ // columns: [[key, title, x => text or [text, class, title, more to do in the cell], information point]]. how: {again, open, copy, on, hint, rest, total, small, tone, dot, under, last}. rest and total: lines under the list. under: x => small text below the name. last: x => true for what stays at the end. tone and dot: x => class that gives the colour of the line, of the dot before the name.
  function table(id,view,columns,list,how){
   const wrap=$(id),more=$(id+'More'),names=['name','where'],{order}=view,spot=(box,x)=>{const i=document.createElement('i');i.className='dot '+how.dot(x);box.prepend(i)};wrap.replaceChildren()
-  sorted(list,order)
+  sorted(list,order,how.last)
   const turn=(k,way)=>{view.order=[k,way];pages.first(id);how.again()},shown=how.whole?list:pages.show(more,id,list,how.again)
   if(phone.on()){
    const row=node(wrap,'label',t('Trier par')),pick=node(row,'select','');row.className='worthSort';for(const [k,name] of columns)pick.add(new Option(t(name),k));pick.value=order[0];pick.onchange=()=>turn(pick.value,names.includes(pick.value)?1:-1)
@@ -92,13 +92,13 @@ const worth=(()=>{
     const th=node(head,'th',''),on=order[0]===k;th.scope='col';if(k==='where')th.className='where';if(on)th.setAttribute('aria-sort',order[1]===1?'ascending':'descending')
     const b=node(th,'button',t(name)+(on?order[1]===1?' ↑':' ↓':''),()=>{turn(k,on?-order[1]:names.includes(k)?1:-1);$(id).querySelector('[aria-sort] button')?.focus()});b.type='button';b.className='';if(about)th.append(info.point(about))
    }
-   for(const x of [...shown,...how.total?[how.total]:[]]){
-    const tr=node(body,'tr','');if(x===how.total)tr.className='sum';else tr.className=[how.on?.(x)&&'chosen',how.tone?.(x)].filter(Boolean).join(' ')
+   for(const x of [...shown,...[how.rest,how.total].filter(Boolean)]){
+    const tr=node(body,'tr',''),end=x===how.total||x===how.rest;if(end)tr.className=x===how.total?'sum':'rest';else tr.className=[how.on?.(x)&&'chosen',how.tone?.(x)].filter(Boolean).join(' ')
     columns.forEach(([k,,write],i)=>{
      if(!i){
-      const th=node(tr,'th','');th.scope='row';if(!how.open||x===how.total)node(th,'b',x.name);else{const b=node(th,'button',x.name,()=>how.open(x));b.type='button';b.className='link';if(how.hint)b.title=how.hint;if(how.on)b.setAttribute('aria-pressed',String(how.on(x)))}
-      if(how.dot&&x!==how.total)spot(th,x)
-      if(how.copy)th.append(copyButton(x.name));return
+      const th=node(tr,'th','');th.scope='row';if(!how.open||end)node(th,'b',x.name);else{const b=node(th,'button',x.name,()=>how.open(x));b.type='button';b.className='link';if(how.hint)b.title=how.hint;if(how.on)b.setAttribute('aria-pressed',String(how.on(x)))}
+      if(how.dot&&!end)spot(th,x)
+      if(how.copy&&!end)th.append(copyButton(x.name));const under=how.under?.(x);if(under)node(th,'small',under);return
      }
      const [text,colour,title,extra]=[].concat(write(x)),td=node(tr,'td',text);td.className=colour||'';if(title)td.title=title;extra?.(td)
     })

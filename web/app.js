@@ -28,10 +28,12 @@ const sorting={open:{by:'last',way:-1},all:{by:'date',way:-1}}
 let book=null,page=0,feesPage=0,feesPushed=false
 // Name of the administrator's character in the game, public at their request.
 const administrator='Dart Ofrez'
+// Chat channel of the players, in the game. Its name is never translated.
+const channel='EMA cloud'
 // One address per screen, so the browser's back button and the administration return to it.
-const screens={summary:['goSummary','Synthèse'],open:['goOpen','Ordres en cours'],all:['goAll','Historique'],analysis:['goAnalysis','Analyse'],ranking:['goRanking','Palmarès'],stock:['goStock','Mes stocks'],containers:['goContainers','Par rangement'],review:['goReview','Analyse du stock'],valuation:['goValuation','Valorisation'],map:['goMap','Carte'],balance:['goBalance','Bilan'],treasury:['goTreasury','Trésorerie'],centres:['goCentres','Centres de profit'],forecast:['goForecast','Prévision'],accounts:['goAccounts','Comptes EVE'],about:['goAbout','À propos'],news:['goNews','Nouveautés'],feedback:['goFeedback','Feedback'],more:['goMore','Plus']}
+const screens={summary:['goSummary','Synthèse'],open:['goOpen','Ordres en cours'],all:['goAll','Historique'],analysis:['goAnalysis','Analyse'],ranking:['goRanking','Palmarès'],stock:['goStock','Mes stocks'],containers:['goContainers','Par rangement'],review:['goReview','Analyse du stock'],valuation:['goValuation','Valorisation'],map:['goMap','Carte'],balance:['goBalance','Bilan'],treasury:['goTreasury','Trésorerie'],centres:['goCentres','Centres de profit'],gains:['goGains','Bénéfice par objet'],forecast:['goForecast','Prévision'],accounts:['goAccounts','Comptes EVE'],about:['goAbout','À propos'],news:['goNews','Nouveautés'],feedback:['goFeedback','Feedback'],more:['goMore','Plus']}
 let screen='summary',feesOpen=false
-const isBrief=name=>name==='summary',onBook=['summary','open','all','analysis','ranking'],onFinance=['balance','treasury','centres','forecast']
+const isBrief=name=>name==='summary',onBook=['summary','open','all','analysis','ranking'],onFinance=['balance','treasury','centres','gains','forecast'],beta=['containers','gains']
 // Today's sales first on the summary, everything elsewhere: each keeps its own choice of side and period.
 const firstChoice=brief=>brief?{side:'sell',period:'day'}:{side:'',period:''}
 let otherChoice=firstChoice(false)
@@ -60,11 +62,11 @@ function savePrefs(change){
  Object.assign(prefs,change);clearTimeout(saving)
  saving=setTimeout(async()=>{saving=0;try{await api('prefs',prefs)}catch(e){$('status').className='error';$('status').textContent=t(e.message)}},300)
 }
-const filters=['side','period','find','assetFind','worthFind','boxFind','boxName'],typedIn=['find','assetFind','worthFind','boxFind','boxName']
+const filters=['side','period','find','assetFind','worthFind','boxFind','boxName','gainFind'],typedIn=['find','assetFind','worthFind','boxFind','boxName','gainFind']
 // Open orders: only those a competitor undercuts.
 let behindOnly=false
 // Ticked categories and items. Null means all, including what a later import brings.
-const picked={characters:null,state:null,category:null,itemType:null,meta:null,place:null,assetCategory:null,assetGroup:null,assetMeta:null,assetPlace:null,mapCategory:null,mapItem:null,worthCategory:null,worthGroup:null,worthMeta:null,worthPlace:null,boxCategory:null,boxKind:null,boxPlace:null,...Object.fromEntries(display.map(id=>[id,new Set(usual[id])]))}
+const picked={characters:null,state:null,category:null,itemType:null,meta:null,place:null,assetCategory:null,assetGroup:null,assetMeta:null,assetPlace:null,mapCategory:null,mapItem:null,worthCategory:null,worthGroup:null,worthMeta:null,worthPlace:null,boxCategory:null,boxKind:null,boxPlace:null,gainCategory:null,...Object.fromEntries(display.map(id=>[id,new Set(usual[id])]))}
 // CCP average prices, asked when the Stocks screen opens.
 let prices=null,pricesAt=0,asking=false,assetPage=0,assetSort='value',assetDirection=-1
 // Latest executions of the summary.
@@ -85,7 +87,7 @@ function resetFilters(){
 // Back to the first page of every list.
 function firstPages(){page=assetPage=tradesPage=forecastPage=0;ranking.first();pages.first()}
 // A reset button is grey when the screen already shows its first choices.
-const shownFilters={summary:['side','period','find','category','itemType','place'],open:['side','period','find','category','itemType','place'],all:['side','period','state','find','category','itemType','place'],analysis:['side','period','category','meta','place'],ranking:['period','find','category','itemType','place'],stock:['assetFind','assetCategory','assetGroup','assetMeta','assetPlace'],map:['mapCategory','mapItem'],containers:['boxCategory','boxKind','boxFind','boxName','boxPlace'],valuation:['worthFind','worthCategory','worthGroup','worthMeta','worthPlace']}
+const shownFilters={summary:['side','period','find','category','itemType','place'],open:['side','period','find','category','itemType','place'],all:['side','period','state','find','category','itemType','place'],analysis:['side','period','category','meta','place'],ranking:['period','find','category','itemType','place'],stock:['assetFind','assetCategory','assetGroup','assetMeta','assetPlace'],map:['mapCategory','mapItem'],gains:['gainCategory','gainFind'],containers:['boxCategory','boxKind','boxFind','boxName','boxPlace'],valuation:['worthFind','worthCategory','worthGroup','worthMeta','worthPlace']}
 function renderResets(){
  const first=firstChoice(isBrief(screen));if(isBrief(screen)&&profile&&book&&!soldToday(chosenPeople()))first.period=''
  const changed=['accounts','characters',...(shownFilters[screen]||[])].some(id=>Object.hasOwn(picked,id)?picked[id]:$(id).value!==(first[id]||''))||screen==='ranking'&&!!ranking.chosen()||screen==='open'&&behindOnly||screen==='containers'&&shelves.changed()
@@ -99,10 +101,10 @@ function switchScreen(){
  document.body.classList.toggle('manage',manage)
  document.body.classList.toggle('connected',!!profile||loading||failed)
  $('book').hidden=!book||!onBook.includes(screen);$('summary').hidden=!isBrief(screen);$('ordersPart').hidden=!['open','all'].includes(screen);$('ranking').hidden=screen!=='ranking';$('side').parentNode.hidden=screen==='ranking';$('analysis').hidden=$('metaField').hidden=screen!=='analysis';$('totals').hidden=screen==='ranking';$('counters').hidden=['analysis','ranking'].includes(screen);$('itemTypeField').hidden=$('findField').hidden=screen==='analysis';$('blocksField').hidden=!book||screen!=='stock';$('worthShownField').hidden=$('worthSpotsField').hidden=!book||screen!=='valuation';$('assets').hidden=!book||screen!=='stock';$('mapView').hidden=!book||screen!=='map';$('valuation').hidden=!book||screen!=='valuation';$('review').hidden=!book||screen!=='review';$('containers').hidden=!book||screen!=='containers';$('behindField').hidden=screen!=='open'
- $('finance').hidden=!book||!onFinance.includes(screen);$('financeZone').hidden=zone===eveTime;for(const id of ['balanceMonth','cashStep','centreBy','horizon'])if($('finance').hidden)$(id).hidden=true
+ $('finance').hidden=!book||!onFinance.includes(screen);$('financeZone').hidden=zone===eveTime;for(const id of ['balanceMonth','cashStep','centreBy','horizon','gainPeriod'])if($('finance').hidden)$(id).hidden=true
  for(const el of document.querySelectorAll('.mapField'))el.hidden=$('mapView').hidden
  $('management').hidden=!manage;$('aboutScreen').hidden=screen!=='about';$('newsScreen').hidden=screen!=='news';$('feedbackScreen').hidden=screen!=='feedback';for(const id of ['accounts','charactersField'])$(id).hidden=['about','news','feedback'].includes(screen)
- $('screenTitle').textContent=t(screens[screen][1]);if(screen==='containers')node($('screenTitle'),'small',' (Beta)')
+ $('screenTitle').textContent=t(screens[screen][1]);if(beta.includes(screen))node($('screenTitle'),'small',' (Beta)')
  if(profile)sessionStorage.screen=screen
  uses.screen(screen)
  $('menu').setAttribute('aria-label',t('Menu'))
@@ -327,6 +329,16 @@ function chosenPeople(every=false){
 }
 // CCP does not link a fee to an item or a place: fees only follow the character and period filters.
 function chosenFees(people,start){return book.fees.filter(f=>f.amount<0&&people.has(f.character)&&Date.parse(f.date)>=start)}
+// The CCP journal starts later than the transactions: say so, the net gain is then too high.
+// [[text, time of the first fees, or 0 when there are none]].
+function feeGaps(trades,people){
+ const first=(rows)=>{const m=new Map();for(const r of rows)if(people.has(r.character)&&!(m.get(r.character)<=r.date))m.set(r.character,r.date);return m}
+ const known=first(book.fees),used=first(trades),sold=new Set(trades.filter(r=>!r.buy&&people.has(r.character)).map(r=>r.character))
+ const late=[...used].filter(([c,d])=>known.has(c)&&Date.parse(known.get(c))-Date.parse(d)>86400000).map(([c])=>c)
+ // A sale carries a tax, so a seller without any fee is a gap. Immediate purchases carry none.
+ const absent=[...sold].filter(c=>!known.has(c)),names=l=>l.map(c=>people.get(c).name).join(', ')
+ return [absent.length&&[t('Frais absents pour')+' '+names(absent),0],late.length&&[t('Frais disponibles depuis le')+' '+zone.date(late.map(c=>known.get(c)).sort().at(-1),{dateStyle:'short'})+(late.length<people.size?' · '+names(late):''),Date.parse(late.map(c=>known.get(c)).sort().at(-1))]].filter(Boolean)
+}
 function renderTotals(trades,people,start){
  const box=$('totals');box.replaceChildren()
  const sum=side=>trades.reduce((v,r)=>v+(r.buy===side?r.value:0),0)
@@ -341,22 +353,16 @@ function renderTotals(trades,people,start){
  card('buy','Total des achats','↙',buy,'Achats effectivement réalisés')
  card('sell','Total des ventes','↗',sell,'Ventes effectivement réalisées')
  const el=card('fee','Frais et taxes','−',zero?0:fees,zero?'Non répartis avec ce filtre':partial?'Tous objets et lieux':'Prélèvements réels du journal')
- // The CCP journal starts later than the transactions: say so, the net gain is then too high.
- const first=(rows)=>{const m=new Map();for(const r of rows)if(people.has(r.character)&&!(m.get(r.character)<=r.date))m.set(r.character,r.date);return m}
- const known=first(book.fees),used=first(trades),sold=new Set(trades.filter(r=>!r.buy).map(r=>r.character))
- const late=[...used].filter(([c,d])=>known.has(c)&&Date.parse(known.get(c))-Date.parse(d)>86400000).map(([c])=>c)
- // A sale carries a tax, so a seller without any fee is a gap. Immediate purchases carry none.
- const absent=[...sold].filter(c=>!known.has(c)),names=l=>l.map(c=>people.get(c).name).join(', '),note=x=>{node(el,'span',x).className='note'}
- if(absent.length&&!zero)note(t('Frais absents pour')+' '+names(absent))
- if(late.length&&!zero)note(t('Frais disponibles depuis le')+' '+zone.date(late.map(c=>known.get(c)).sort().at(-1),{dateStyle:'short'})+(late.length<people.size?' · '+names(late):''))
- if(!fees&&!absent.length&&!late.length)note(t('Aucun prélèvement enregistré'))
+ const gaps=feeGaps(trades,people),note=x=>{node(el,'span',x).className='note'}
+ if(!zero)for(const [x] of gaps)note(x)
+ if(!fees&&!gaps.length)note(t('Aucun prélèvement enregistré'))
  const link=node(el,'button',t('Voir les prélèvements')+' →');link.className='link';link.id='showFees'
  link.onclick=()=>{feesPage=0;feesPushed=true;location.hash=screen+'/fees'}
  // Analysis: the net gain is given without the fees, and a message above the charts says so.
  const gain=zero?sell-buy:partial?null:sell-buy-fees,net=card('net','Gain net','±',gain,zero?'Ventes − achats, hors frais':partial?'Non calculable avec ce filtre : les frais ne sont pas liés à un objet.':'Ventes − achats − frais et taxes');net.firstChild.append(info.point('net'))
  if(gain<0)net.classList.add('loss')
  net.title=t('Un stock acheté et pas encore vendu compte comme une dépense.')
- return late.length?Date.parse(late.map(c=>known.get(c)).sort().at(-1)):0
+ return gaps.find(([,late])=>late)?.[1]||0
 }
 // Counters of the orders listed, all pages included.
 function renderCounters(rows,all,brief,both=rows,people){
@@ -384,7 +390,7 @@ const placeWords=['Tous les lieux','Lieux','Aucun lieu sélectionné']
 const itemWords=['Tous les objets','Objets','Aucun objet sélectionné'],categoryWords=['Toutes les catégories','Catégories','Aucune catégorie sélectionnée']
 const metaWords=['Tous les méta-groupes','Méta-groupes','Aucun méta-groupe sélectionné']
 const peopleWords=['Tous les personnages','Personnages','Aucun personnage sélectionné'],groupWords=['Tous les types','Types','Aucun type sélectionné']
-const words={characters:peopleWords,state:['Tous les états','États','Aucun état sélectionné'],phoneWho:peopleWords,category:categoryWords,itemType:itemWords,assetCategory:categoryWords,assetGroup:groupWords,assetMeta:metaWords,meta:metaWords,place:placeWords,assetPlace:placeWords,mapCategory:categoryWords,mapItem:itemWords,worthCategory:categoryWords,worthGroup:groupWords,worthMeta:metaWords,worthPlace:placeWords,boxCategory:categoryWords,boxPlace:placeWords,blocks:['Toutes les catégories','Catégories affichées','Aucune catégorie affichée'],hubs:['Tous les lieux','Hubs affichés','Aucun hub affiché'],worthShown:['Toutes les catégories','Catégories affichées','Aucune catégorie affichée'],worthSpots:['Lieux affichés','Lieux affichés','Aucun lieu affiché']}
+const words={characters:peopleWords,state:['Tous les états','États','Aucun état sélectionné'],phoneWho:peopleWords,category:categoryWords,itemType:itemWords,assetCategory:categoryWords,assetGroup:groupWords,assetMeta:metaWords,meta:metaWords,place:placeWords,assetPlace:placeWords,mapCategory:categoryWords,mapItem:itemWords,worthCategory:categoryWords,worthGroup:groupWords,worthMeta:metaWords,worthPlace:placeWords,boxCategory:categoryWords,boxPlace:placeWords,gainCategory:categoryWords,blocks:['Toutes les catégories','Catégories affichées','Aucune catégorie affichée'],hubs:['Tous les lieux','Hubs affichés','Aucun hub affiché'],worthShown:['Toutes les catégories','Catégories affichées','Aucune catégorie affichée'],worthSpots:['Lieux affichés','Lieux affichés','Aucun lieu affiché']}
 const lists=Object.fromEntries(Object.keys(words).map(id=>[id,[]])),everything={...lists},most=500
 // Lists where only one line can be chosen.
 const single=new Set(['mapItem'])
@@ -632,7 +638,7 @@ function renderBook(){
   const b=node(th,'button',t(label)+(['price','value'].includes(key)?' · ISK':'')+(key===sorted.by?(sorted.way===1?' ↑':' ↓'):''),()=>{
    sorted.way=sorted.by===key?-sorted.way:key==='last'?-1:1;sorted.by=key;page=0;renderBook()
   })
-  b.className='';if(key==='gap')th.append(info.point('behind'));if(key==='price'&&!every)th.append(info.point('least'))
+  b.className='';if(key==='gap')th.append(info.point('behind'));if(key==='price'&&!every){const low=node(th,'span',t('Prix minimum'));low.className='second';low.append(info.point('least'))}
  }
  // Orders without an execution stay last, both ways, the most recent first.
  const by=sorted.by
@@ -660,7 +666,7 @@ function renderBook(){
   cell(count(r.quantity)+' / '+count(r.total),'','num amounts')
   const price=cell(priceOf(r.price),'','num'+(r.least?.low?' low':''));price.title=exact(r.price)
   if(!every&&r.least){
-   price.title+='\n\n'+least.title(r.least);node(price,'span',t('Min.')+' '+least.text(r.least)).className='floor';if(least.seen(r.least))node(price,'span',least.seen(r.least)).className='least'
+   price.title+='\n\n'+least.title(r.least);node(price,'span',t('Min.')+' '+least.text(r.least)).className='floor'
    if(r.least.low)node(price,'span',t('Sous le minimum')).className='least'
   }
   if(!every){const td=cell(r.gap==null?r.rivalry.alone?t('Aucun concurrent'):'—':priceOf(r.rivalry.rival),r.gap==null?'':signedPart(r.gap),'num gap'+(r.gap<0?' behind':r.rivalry.alone?' alone':''));td.title=gapTitle(r.rivalry);const where=r.gap<0&&least.against(r.least,r.rivalry.rival);if(where)node(td,'span',where).className='least'+(r.rivalry.rival<r.least.min?'':' fine')}
@@ -986,7 +992,7 @@ $('feesNext').onclick=()=>{feesPage++;renderFees()}
 $('prev').onclick=()=>{page--;renderBook()}
 $('next').onclick=()=>{page++;renderBook()}
 function resetAll(){resetFilters();draw()}
-const resets=['reset','tradesReset','assetReset','analysisReset','rankingReset','mapReset','worthReset','boxReset']
+const resets=['reset','tradesReset','assetReset','analysisReset','rankingReset','mapReset','worthReset','boxReset','gainReset']
 for(const id of resets)$(id).onclick=resetAll
 $('behind').onclick=()=>{behindOnly=!behindOnly;firstPages();renderBook()}
 for(const [id,period] of [['whenDay','day'],['whenAll','']])$(id).onclick=()=>{$('period').value=period;if(isBrief(screen))ownPeriod=true;tradesPage=0;renderBook()}
@@ -1020,13 +1026,29 @@ function drawAccess(){
  for(const c of lost.slice(0,3)){const b=node(row,'button',t('Renouveler')+' : '+c.name);b.disabled=importing;b.onclick=()=>start({account:c.account})}
  if(lost.length>3){const b=node(row,'button','+ '+count(lost.length-3)+' · '+t('Comptes EVE'));b.className='secondary';b.onclick=()=>$('goAccounts').click()}
 }
+// A name of the game inside a sentence, with its copy button.
+function mention(id,text,name){
+ const [before,after='']=t(text).split('{nom}');$(id).replaceChildren(before);node($(id),'b',name).append(copyButton(name));$(id).append(after)
+}
+// The time of the game, whatever the zone chosen. The clock of the device can be wrong: the answers of EMA correct it.
+const clock=(()=>{
+ let shift=0,next=0
+ function draw(){
+  clearTimeout(next);const now=Date.now()+shift
+  for(const id of ['eveClock','phoneClock']){$(id).textContent=new Date(now).toISOString().slice(11,16)+' EVE Time';$(id).title=new Intl.DateTimeFormat(localeOf(lang),{dateStyle:'full',timeZone:'UTC'}).format(now)}
+  if(!document.hidden)next=setTimeout(draw,60050-now%60000)
+ }
+ document.addEventListener('visibilitychange',draw)
+ return {draw,set(date){const at=Date.parse(date);if(!at)return;const now=at+500-Date.now();if(Math.abs(now-shift)>1500){shift=now;draw()}}}
+})()
 function draw(){
  document.documentElement.lang=lang
  $('lang').value=lang;sessionStorage.lang=lang;try{localStorage.emaLang=lang}catch{}
  document.querySelectorAll('[data-i]').forEach(n=>n.textContent=t(n.dataset.i));info.scan()
- const [before,after='']=t('Pour contacter l’administrateur, écrivez à {nom} dans EVE Online.').split('{nom}');$('contact').replaceChildren(before);node($('contact'),'b',administrator).append(copyButton(administrator));$('contact').append(after)
+ mention('contact','Pour contacter l’administrateur, écrivez à {nom} dans EVE Online.',administrator);mention('channel','Canal de discussion dans EVE Online : {nom}',channel)
  $('assetFind').placeholder=$('boxFind').placeholder=t('Nom anglais, même incomplet');$('boxName').placeholder=t('Vaisseau ou conteneur')
- const [first,last='']=t('Pour une question ou une erreur, écrivez à {nom} dans EVE Online.').split('{nom}');$('aboutContact').replaceChildren(first);node($('aboutContact'),'b',administrator).append(copyButton(administrator));$('aboutContact').append(last)
+ mention('aboutContact','Pour une question ou une erreur, écrivez à {nom} dans EVE Online.',administrator)
+ mention('aboutChannel','Vous pouvez aussi rejoindre le canal de discussion {nom} dans EVE Online : cherchez ce nom dans les canaux de discussion du jeu.',channel);clock.draw()
  placeAbout()
  $('zoneField').hidden=!profile;if(profile&&document.activeElement!==$('zone'))fillZones($('zone'))
  if(profile&&screen==='news')news.show()
@@ -1107,7 +1129,7 @@ function clearSession(){
  book=null;jobs=null;clearTimeout(saving);saving=0;readPrefs();stockMap.clear();analysis.clear();finance.clear();worth.clear();review.clear();shelves.clear();feedback.clear();phone.clear();uses.clear();feesSize=10;$('jobs').hidden=true;resetFilters();delete sessionStorage.screen
  history.replaceState(null,'','/');readAddress()
  for(const key of ['lines','itemType','category','itemTypePanel','categoryPanel','counters','tradesDate','tradesEmpty','bars','cash','worth','nextRead','assetBlocks','assetDate','oldest','lastImport','columns','basis','mapBasis','mapDate','mapWarning','assetWarning','placePanel','assetPlacePanel','blocksPanel','hubsPanel','worthShownPanel','worthSpotsPanel','worthShown','worthSpots','hubs','place','assetPlace','blocks','remaining','orderWarning','rivalRead','behind'])$(key).replaceChildren()
- for(const id of ['characters','phoneWho','assetCategory','assetGroup','assetMeta','meta','mapCategory','mapItem','worthCategory','worthGroup','worthMeta','worthPlace','boxCategory','boxPlace'])for(const x of [id,id+'Panel'])$(x).replaceChildren()
+ for(const id of ['characters','phoneWho','assetCategory','assetGroup','assetMeta','meta','mapCategory','mapItem','worthCategory','worthGroup','worthMeta','worthPlace','boxCategory','boxPlace','gainCategory'])for(const x of [id,id+'Panel'])$(x).replaceChildren()
  $('assetRows').tFoot.rows[0].replaceChildren()
  for(const id of ['assetRows','trades','people']){$(id).tHead.rows[0].replaceChildren();$(id).tBodies[0].replaceChildren()}
  news.clear();for(const id of ['fees','erase'])if($(id).open)$(id).close()
@@ -1136,6 +1158,7 @@ function attemptKey(state){return 'emaSSO.'+state}
 async function api(action,params={}){
  if(demo)return received(await demo(action,params),action)
  let r;try{r=await fetch('/api/ema?action='+action,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(params)})}catch{throw Object.assign(Error('Connexion impossible'),{reason:action+'_network'})}
+ clock.set(r.headers.get('Date'))
  if(r.status===403){const had=!!profile;clearSession();throw Object.assign(Error('Session expirée'),{expected:had||action==='profile'})}
  if(r.status===429)throw Object.assign(Error('Trop de demandes. Patientez une minute.'),{expected:true})
  if(!r.ok)throw Object.assign(Error(r.status===400?'Vérifiez les champs':'Connexion impossible'),{reason:action+'_HTTP_'+r.status})

@@ -14,6 +14,7 @@ const functions={
  balance:'Bilan',
  treasury:'Trésorerie',
  centres:'Centres de profit',
+ gains:'Bénéfice par objet',
  forecast:'Prévision',
  accounts:'Comptes EVE',
  about:'À propos',
@@ -59,4 +60,4 @@ const functions={
  sheet:'Export pour tableur',
  vote:'Pouce haut ou bas dans Feedback'
 }
-const functionScreens=18
+const functionScreens=19

@@ -419,6 +419,17 @@ Ces règles l’emportent sur celles des lots précédents.
 - **Par rangement, « Modules montés »** : interrupteur désactivé au départ, non enregistré, remis à zéro par « Réinitialiser les filtres ». Il change seulement l’affichage : la valeur d’un vaisseau, les blocs et le total comprennent toujours les modules montés, et l’écran le dit. Avec une recherche par objet ou un filtre de catégorie, le nombre de modules masqués est affiché avec un bouton « Afficher » ; le total d’une recherche est celui des lignes montrées.
 - **Par rangement, quatre blocs** (remplacent le filtre « Type de rangement » du lot 32) : Vaisseau, Conteneur de transport, Conteneur de station, Hangar hors conteneur, toujours visibles, avec les mêmes clics que les catégories. Chaque objet compte dans un seul bloc, celui du rangement posé dans la station : un conteneur placé dans un vaisseau compte avec ce vaisseau. La somme des quatre blocs est donc égale au total. Un contenant d’une autre nature compte avec le hangar. Les blocs suivent les autres filtres. Le chiffre « Dans des vaisseaux et conteneurs » disparaît.
 
+### Lot 37 du 28 décembre 2026 (demandes 171 et 173 à 176)
+
+- **Bénéfice par objet (Beta)** (`web/gains.js`, Finances, ordinateur et smartphone) : bénéfice réalisé seulement, jamais une prévision. Ventes − coût d’achat − frais et taxes, pour les objets vendus pendant la période (30 jours au départ). Les ordres en cours, le stock et le PLEX ne comptent pas.
+- **Coût d’achat** : prix moyen de tout le profil au moment de chaque vente, avec tous les achats antérieurs, même avant la période. C’est le même calcul que les Centres de profit (`study` dans `web/profit.js`).
+- **Achat inconnu** : ces ventes sont hors du bénéfice et additionnées dans un chiffre à part ; l’objet reste à la fin de la liste quel que soit le tri. Achat connu en partie : seule cette partie compte, avec « ≈ » et sans pourcentage.
+- **Frais** : montants réels du journal, le jour du paiement. La taxe va à l’objet vendu, les frais d’un ordre à son objet, d’après la même seconde. Les autres (changements de prix) sont partagés entre les objets vendus par le personnage, selon le montant des ventes : c’est une estimation. Les frais d’objets non vendus et du PLEX sont sur la ligne « Autres frais ». La part des frais liée aux ventes sans achat connu n’est pas comptée.
+- **Contrôle** : pour une même période et les mêmes personnages, le total est égal au résultat des Centres de profit (vérifié par les tests).
+- **Ordres en cours** : « Prix minimum » est écrit sous « Prix unitaire », avec le point d’information. La part de l’achat connu n’est plus affichée nulle part ; « ≈ » reste. Cette règle remplace celle du lot 36. Le calcul ne change pas.
+- **Heure du jeu** : « 14:32 EVE Time » à gauche de la langue, aussi avant la connexion ; toujours en UTC, quel que soit le fuseau choisi, avec la date au survol. À côté du titre sur smartphone. L’horloge de l’appareil est corrigée avec la date des réponses du serveur.
+- **Canal de discussion « EMA cloud »** : nom jamais traduit, avec un bouton pour le copier, en bas de page et dans « À propos ». EMA ne peut pas vérifier l’existence du canal.
+
 ### Lot 36 du 28 décembre 2026 (demandes 167 à 170)
 
 - **Titres « Restant / Initial » et « Exécuté / Initial »** : majuscule dans toutes les langues qui en ont. Ce sont de nouveaux textes : ceux de l’application Windows ne changent pas. La case de la quantité est de nouveau une vraie case du tableau : son trait ne remonte plus au milieu de la ligne.

@@ -213,10 +213,10 @@ const finance=(()=>{
  function render(chosen){
   people=chosen
   const waiting=$('financeWait'),ready=!!book.ledger;waiting.hidden=ready
-  for(const id of ['balance','treasury','centres','forecast'])$(id).hidden=!ready||screen!==id
-  $('balanceMonth').hidden=!['balance','centres'].includes(screen);$('centreBy').hidden=screen!=='centres';$('horizon').hidden=screen!=='forecast';$('cashStep').hidden=screen!=='treasury'
+  for(const id of ['balance','treasury','centres','gains','forecast'])$(id).hidden=!ready||screen!==id
+  $('balanceMonth').hidden=!['balance','centres'].includes(screen);$('centreBy').hidden=screen!=='centres';$('horizon').hidden=screen!=='forecast';$('gainPeriod').hidden=screen!=='gains';$('cashStep').hidden=screen!=='treasury'
   if(!ready){$('balanceMonth').hidden=true;waiting.textContent=t(book.ledgerFailed?'Connexion impossible':'En cours…');return}
-  gather();if(screen==='balance')renderBalance();else if(screen==='treasury')renderCash();else profit.show(people)
+  gather();if(screen==='balance')renderBalance();else if(screen==='treasury')renderCash();else if(screen==='gains')gains.show(people);else profit.show(people)
  }
  async function load(){
   if(book.ledger||book.ledgerAsked)return
@@ -234,7 +234,7 @@ const finance=(()=>{
  })
  return {
   show(chosen){load();render(chosen)},entered(){opened=true;zoom=null},load,
-  clear(){people=own=drawn=zoom=area=drag=null;rows=[];profit.clear();for(const id of ['balanceCards','balanceNote','balanceEnd','balanceMonth','cashCards','cashNote','cashChart','cashSpan'])$(id).replaceChildren();for(const id of ['assetSide','sourceSide','resultRows','cashRows']){$(id).tHead.rows[0].replaceChildren();$(id).tBodies[0].replaceChildren()}},
+  clear(){people=own=drawn=zoom=area=drag=null;rows=[];profit.clear();gains.clear();for(const id of ['balanceCards','balanceNote','balanceEnd','balanceMonth','cashCards','cashNote','cashChart','cashSpan'])$(id).replaceChildren();for(const id of ['assetSide','sourceSide','resultRows','cashRows']){$(id).tHead.rows[0].replaceChildren();$(id).tBodies[0].replaceChildren()}},
   // For the checks: what is drawn.
   state:()=>drawn,plot:()=>area&&{left:area.left,w:area.w},
   // Shared with the screens of profit.js. total: all the chosen wallets at the start of a day, null when one is unknown.
