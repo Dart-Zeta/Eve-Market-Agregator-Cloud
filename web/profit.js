@@ -13,17 +13,26 @@ const profit=(()=>{
  }
  // What each sale cost, at the moving average price paid by the whole profile. known: part of the sale whose purchase was seen.
  // Each fee goes to the place of the sale or order made at the same moment by the same character. CCP gives no other link.
+ const trail=list=>list.map(r=>({r,at:Date.parse(r.date)})).sort((x,y)=>x.at-y.at||y.r.buy-x.r.buy)
+ // One trade on what is held of an item (h: units, value): the units of a sale whose purchase was seen, and their cost.
+ function move(h,r){
+  if(r.buy){h.n+=r.total;h.v+=r.total*r.price;return null}
+  const n=Math.min(h.n,r.total),cost=h.n?h.v*n/h.n:0;h.n-=n;h.v=h.n?h.v-cost:0;return {n,cost}
+ }
+ // The story of one item: each purchase and sale, with what was held before (was) and after (now).
+ function story(type){
+  const h={n:0,v:0};return trail(book.rows.filter(r=>r.mode==='trades'&&r.type===type)).map(({r,at})=>{const was={...h},seen=move(h,r);return {r,at,was,now:{...h},...seen}})
+ }
  function study(){
   if(book.study)return book.study
-  const trades=book.rows.filter(r=>r.mode==='trades').map(r=>({r,at:Date.parse(r.date)})).sort((x,y)=>x.at-y.at||y.r.buy-x.r.buy),held=new Map(),sales=[],moments=new Map()
+  const trades=trail(book.rows.filter(r=>r.mode==='trades')),held=new Map(),sales=[],moments=new Map()
   const mark=(kind,r,at,entry)=>{const k=kind+r.character+'|'+Math.floor(at/1000);if(!moments.has(k))moments.set(k,[]);moments.get(k).push(entry)}
   for(const {r,at} of trades){
    // PLEX is not trade. It is known only to tell its fees from those of the other items.
    if(r.type===plex){if(!r.buy)mark('s',r,at,{type:plex,place:null,value:r.total*r.price});continue}
    const h=held.get(r.type)||{n:0,v:0};held.set(r.type,h)
-   if(r.buy){h.n+=r.total;h.v+=r.total*r.price;continue}
-   const n=Math.min(h.n,r.total),cost=h.n?h.v*n/h.n:0,sale={id:r.character,at,type:r.type,quantity:r.total,place:r.location,value:r.total*r.price,known:n/r.total,cost}
-   h.n-=n;h.v=h.n?h.v-cost:0
+   const seen=move(h,r);if(!seen)continue
+   const {n,cost}=seen,sale={id:r.character,at,type:r.type,quantity:r.total,place:r.location,value:r.total*r.price,known:n/r.total,cost}
    sales.push(sale);mark('s',r,at,sale)
   }
   for(const r of book.rows)if(['open','closed'].includes(r.mode))mark('o',r,Date.parse(r.date),{type:r.type,place:r.type===plex?null:r.location,value:r.total*r.price})
@@ -31,8 +40,8 @@ const profit=(()=>{
   for(const f of book.fees)if(f.amount<0){
    const at=Date.parse(f.date),find=kind=>{for(const shift of [0,1,-1,2,-2]){const x=moments.get(kind+f.character+'|'+(Math.floor(at/1000)+shift));if(x)return x}}
    const match=f.kind==='brokers_fee'?find('o'):find('s')||(f.kind==='transaction_tax'?null:find('o')),all=match?.reduce((v,x)=>v+x.value,0)
-   if(!all)fees.push({id:f.character,at,place:null,amount:f.amount})
-   else for(const x of match)fees.push({id:f.character,at,type:x.type,place:x.place,known:x.known,amount:f.amount*x.value/all})
+   if(!all)fees.push({id:f.character,at,kind:f.kind,place:null,amount:f.amount})
+   else for(const x of match)fees.push({id:f.character,at,kind:f.kind,type:x.type,place:x.place,known:x.known,amount:f.amount*x.value/all})
   }
   return book.study={sales,fees,held}
  }
@@ -380,7 +389,7 @@ const profit=(()=>{
   // Average purchase price of what is left, per item: {n: quantity, v: cost}.
   costs:()=>study().held,
   // Sales with their cost, and fees with the item and the place they go to. Shared with gains.js.
-  study,
+  study,story,
   // For the checks: what is drawn.
   state:()=>state
  }

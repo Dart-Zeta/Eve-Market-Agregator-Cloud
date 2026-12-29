@@ -36,6 +36,7 @@ const functions={
  mapfilter:'Filtres de la carte',
  place:'Nom donné à une structure',
  reviewpick:'Choix d’un personnage dans l’analyse du stock',
+ gaindetail:'Détail du calcul d’un bénéfice',
  worth:'Réglages de la valorisation',
  curve:'Historique des prix d’un objet',
  fees:'Détail des prélèvements',

@@ -36,7 +36,7 @@ window.emaDemo=(()=>{
   }
   // Ten months of executions for the analysis. Most sales of an item happen in the same place.
   for(let i=0;i<210;i++){
-   const n=(i*7+Math.floor(i/7))%6,[type,p,total]=items[n],buy=i%5<2,usual=!buy&&i%4>0,amount=Math.max(1,Math.round(total*(3+i*11%9)*(buy?1.7:1)/10)),price=Math.round(p*(buy?98:109+i%6))/100
+   const n=(i*7+Math.floor(i/7))%6,[type,p,total]=items[n],buy=i%5<2,usual=!buy&&i%4>0,amount=Math.max(1,Math.round(total*(3+i*11%9)*(buy?1.7:1)/10)),price=Math.round(p*(buy?96+i%5:109+i%6))/100
    const row={character:(usual?n:i*3)%4+1,mode:'trades',ref:String(20000+i),date:new Date(Date.now()-(10+i*1.38+i*i%7/6)*86400000).toISOString(),buy,type,location:usual?places[n%4]:[...places,60005686,1035466617946][i*5%11%6],total:amount,left:0,price,...(i%23===5?{}:{client:Math.floor(12*(i*79%97/97)**1.9)})}
    rows.push(row);charge(row,1000+i)
    // The orders behind these sales, and a few that found no buyer.

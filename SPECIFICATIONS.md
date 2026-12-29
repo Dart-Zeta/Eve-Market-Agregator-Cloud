@@ -419,6 +419,17 @@ Ces règles l’emportent sur celles des lots précédents.
 - **Par rangement, « Modules montés »** : interrupteur désactivé au départ, non enregistré, remis à zéro par « Réinitialiser les filtres ». Il change seulement l’affichage : la valeur d’un vaisseau, les blocs et le total comprennent toujours les modules montés, et l’écran le dit. Avec une recherche par objet ou un filtre de catégorie, le nombre de modules masqués est affiché avec un bouton « Afficher » ; le total d’une recherche est celui des lignes montrées.
 - **Par rangement, quatre blocs** (remplacent le filtre « Type de rangement » du lot 32) : Vaisseau, Conteneur de transport, Conteneur de station, Hangar hors conteneur, toujours visibles, avec les mêmes clics que les catégories. Chaque objet compte dans un seul bloc, celui du rangement posé dans la station : un conteneur placé dans un vaisseau compte avec ce vaisseau. La somme des quatre blocs est donc égale au total. Un contenant d’une autre nature compte avec le hangar. Les blocs suivent les autres filtres. Le chiffre « Dans des vaisseaux et conteneurs » disparaît.
 
+### Lot 41 du 29 décembre 2026 (demandes 183 à 185)
+
+- **Bénéfice par objet, pourcentage** : « Gain sur l’achat » = bénéfice ÷ coût d’achat des unités vendues, frais payés. Il remplace la marge sur les ventes de cet écran. « Centres de profit » garde sa marge sur les ventes.
+- **En haut** : le bénéfice, son pourcentage et une phrase avec les ventes, le coût et les frais. Les blocs « Meilleur objet », « Vendus à perte » et « Ventes sans achat connu » n’apparaissent que s’ils ont quelque chose à dire.
+- **Détail d’un objet** (`#gainBox`, ordinateur et smartphone) : le calcul pour une unité, puis le pourcentage. Vendu, acheté et frais ouvrent chacun leur explication, avec « Retour ». Sur ordinateur, les ventes, le coût et les frais du tableau ouvrent directement l’explication.
+- **Prix d’achat moyen** : d’abord le calcul (coût des unités vendues ÷ unités vendues, les ventes qui se suivent à la même moyenne sur une ligne), puis chaque achat et chaque vente de tous les personnages, avec la moyenne et la quantité restante. Les achats d’avant la période sont montrés, car ils comptent. `profit.story` rejoue un seul objet, avec la même règle que `study` (`move`).
+- **Prix de vente moyen** : le calcul, puis les ventes de la période et des personnages choisis, avec lieu, personnage et gain avant les frais. **Frais** : taxes de vente, placement des ordres, part des changements de prix.
+- **« Frais sans vente »** (avant : « Autres frais ») : une ligne de la liste, aussi sur smartphone, avec le détail par objet.
+- **Smartphone, barre du bas** : cinq boutons, Synthèse, Ordres, Stock, Rangements (écran « Par rangement ») et Plus. « Par rangement » n’est donc plus dans la liste de « Plus ».
+- Les listes du détail montrent les 10 dernières lignes, dans l’ordre du temps, puis 50 ou 100.
+
 ### Lot 40 du 29 décembre 2026 (demande 182)
 
 - **Carte, recherche libre** (ordinateur seulement) : champ de texte à côté de la liste « Nom de l’objet », qui reste. Tous les mots doivent être dans le nom. Les filtres se combinent : personnages, catégorie, liste et texte. Le champ n’existe pas sur smartphone.

@@ -28,7 +28,7 @@ const phone=(()=>{
   $('phoneTitle').textContent=t(screens[screen][1]);if(beta.includes(screen))node($('phoneTitle'),'small',' (Beta)')
   const last=Math.max(0,...all().map(c=>lastImport(c)||0));$('phoneSince').textContent=demo?t('Données fictives'):last?t('Dernier import')+' : '+since(last):t('Aucun import')
   $('phoneNav').setAttribute('aria-label',t('Menu'))
-  for(const b of $('phoneNav').querySelectorAll('button'))if(b.dataset.to===(short&&screen==='containers'?'stock':short&&screen!=='ranking'?screen:'more'))b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')
+  for(const b of $('phoneNav').querySelectorAll('button'))if(b.dataset.to===(short&&screen!=='ranking'?screen:'more'))b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')
  }
  // copy: name of the item to copy, nothing for a client or a category.
  function line(box,name,detail,value,under,cls,open,copy=name){
@@ -227,7 +227,7 @@ const phone=(()=>{
   const first=list();if(!demo)go(first,'accounts');go(first,'all');go(first,'ranking');go(first,'about');go(first,'news');if(feedback.allowed()){go(first,'feedback');first.lastChild.dataset.unread='';feedback.badge()}
   const row=node(first,'label',t('Langue'));row.className='phoneGo';const pick=node(row,'select','');pick.dataset.use='lang';for(const [k,v] of Object.entries(labels))pick.add(new Option(v,k));pick.value=lang;pick.disabled=importing;pick.onchange=()=>{$('lang').value=pick.value;$('lang').onchange({target:$('lang')})}
   const where=node(first,'label',t('Fuseau horaire'));where.className='phoneGo';const clock=node(where,'select','');clock.dataset.use='zone';fillZones(clock);clock.disabled=importing;clock.onchange=()=>pickZone(clock.value)
-  node(box,'h3',t('Écrans détaillés'));const second=list();for(const x of ['analysis','containers','review','valuation','map','balance','treasury','centres','gains','forecast'])go(second,x)
+  node(box,'h3',t('Écrans détaillés'));const second=list();for(const x of ['analysis','review','valuation','map','balance','treasury','centres','gains','forecast'])go(second,x)
   if(profile.admin){const a=node(second,'a',t('Administration'));a.href='/admin.html';a.className='phoneGo'}
   node(box,'button',t('Passer à la vue complète'),()=>choose(true)).className='secondary wide'
   if(!demo){const out=node(box,'button',t('Se déconnecter'),()=>$('logout').click());out.className='secondary wide';out.disabled=importing}
@@ -251,7 +251,7 @@ const phone=(()=>{
   $('phoneSheet').onclick=e=>{if(e.target===$('phoneSheet'))$('phoneSheet').close()}
   let typing;$('phoneFind').oninput=()=>{clearTimeout(typing);typing=setTimeout(()=>{pages.first('phone');renderBook()},180)}
  })
- return {on,device,frame,render,people,detail,shortScreen:()=>on()&&simple.includes(screen),
+ return {hubName,on,device,frame,render,people,detail,shortScreen:()=>on()&&simple.includes(screen),
   entered(){$('phoneFind').value='';shelves.go(null);if($('phoneSheet').open)$('phoneSheet').close();if(on())scrollTo(0,0)},
   clear(){block='who';allDays=null;side='sell';behind=false;$('phoneFind').value='';$('phoneBody').replaceChildren();$('phoneFacts').replaceChildren();$('phoneName').replaceChildren();$('phoneCopy').replaceChildren();$('phoneSpots').replaceChildren();if($('phoneSheet').open)$('phoneSheet').close()}}
 })()

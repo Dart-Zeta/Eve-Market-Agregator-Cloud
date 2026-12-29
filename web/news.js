@@ -2,6 +2,10 @@
 // Add an entry at each release, with the same number as "release" in lib/config.js, and its texts in every language.
 // "list" holds what EMA can do, "look" what only changes the interface and its ease of use.
 const releases=[
+ {id:42,at:'2026-12-29T13:45:00Z',list:[
+  'Dans « Bénéfice par objet », ouvrez un objet pour voir le calcul du bénéfice pour une unité. Chaque chiffre en bleu explique d’où il vient : vos achats et l’évolution de leur prix moyen, vos ventes une par une, et vos frais.'],look:[
+  'Dans « Bénéfice par objet », le pourcentage est maintenant calculé sur votre prix d’achat moyen : +8 % sur l’achat veut dire que 100 ISK d’achat vous ont rapporté 8 ISK, une fois les frais payés.',
+  'Sur smartphone, « Par rangement » a maintenant son bouton dans la barre du bas, à côté de « Stock ».']},
  {id:41,at:'2026-12-29T09:30:00Z',list:[
   'Sur ordinateur, la « Carte » a une recherche libre par nom d’objet. De 1 à 4 objets trouvés, leurs images apparaissent sur les côtés et des lignes de couleur les relient à tous leurs lieux de stockage. Cliquez sur une image pour ne garder que cet objet.']},
  {id:40,at:'2026-12-29T09:00:00Z',list:[
