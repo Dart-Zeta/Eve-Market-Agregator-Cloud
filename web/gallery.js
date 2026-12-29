@@ -138,5 +138,5 @@ const gallery=(()=>{
   }
   if(focus)[...box.querySelectorAll('[data-key]')].find(e=>e.dataset.key===focus)?.focus()
  }
- return {on:()=>on,set,trail:trailOf,picked:()=>item,pick(x){item=x||null},show,places,hold,results,facts,where,close(){item=null},clear(){item=null;limits.clear()}}
+ return {picture,on:()=>on,set,trail:trailOf,picked:()=>item,pick(x){item=x||null},show,places,hold,results,facts,where,close(){item=null},clear(){item=null;limits.clear()}}
 })()

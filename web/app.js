@@ -62,7 +62,7 @@ function savePrefs(change){
  Object.assign(prefs,change);clearTimeout(saving)
  saving=setTimeout(async()=>{saving=0;try{await api('prefs',prefs)}catch(e){$('status').className='error';$('status').textContent=t(e.message)}},300)
 }
-const filters=['side','period','find','assetFind','worthFind','boxFind','boxName','gainFind'],typedIn=['find','assetFind','worthFind','boxFind','boxName','gainFind']
+const filters=['side','period','find','assetFind','worthFind','boxFind','boxName','gainFind','mapFind'],typedIn=['find','assetFind','worthFind','boxFind','boxName','gainFind','mapFind']
 // Open orders: only those a competitor undercuts.
 let behindOnly=false
 // Ticked categories and items. Null means all, including what a later import brings.
@@ -87,7 +87,7 @@ function resetFilters(){
 // Back to the first page of every list.
 function firstPages(){page=assetPage=tradesPage=forecastPage=0;ranking.first();pages.first()}
 // A reset button is grey when the screen already shows its first choices.
-const shownFilters={summary:['side','period','find','category','itemType','place'],open:['side','period','find','category','itemType','place'],all:['side','period','state','find','category','itemType','place'],analysis:['side','period','category','meta','place'],ranking:['period','find','category','itemType','place'],stock:['assetFind','assetCategory','assetGroup','assetMeta','assetPlace'],map:['mapCategory','mapItem'],gains:['gainCategory','gainFind'],containers:['boxCategory','boxKind','boxFind','boxName','boxPlace'],valuation:['worthFind','worthCategory','worthGroup','worthMeta','worthPlace']}
+const shownFilters={summary:['side','period','find','category','itemType','place'],open:['side','period','find','category','itemType','place'],all:['side','period','state','find','category','itemType','place'],analysis:['side','period','category','meta','place'],ranking:['period','find','category','itemType','place'],stock:['assetFind','assetCategory','assetGroup','assetMeta','assetPlace'],map:['mapCategory','mapItem','mapFind'],gains:['gainCategory','gainFind'],containers:['boxCategory','boxKind','boxFind','boxName','boxPlace'],valuation:['worthFind','worthCategory','worthGroup','worthMeta','worthPlace']}
 function renderResets(){
  const first=firstChoice(isBrief(screen));if(isBrief(screen)&&profile&&book&&!soldToday(chosenPeople()))first.period=''
  const changed=['accounts','characters',...(shownFilters[screen]||[])].some(id=>Object.hasOwn(picked,id)?picked[id]:$(id).value!==(first[id]||''))||screen==='ranking'&&!!ranking.chosen()||screen==='open'&&behindOnly||screen==='containers'&&shelves.changed()
@@ -102,7 +102,7 @@ function switchScreen(){
  document.body.classList.toggle('connected',!!profile||loading||failed)
  $('book').hidden=!book||!onBook.includes(screen);$('summary').hidden=!isBrief(screen);$('ordersPart').hidden=!['open','all'].includes(screen);$('ranking').hidden=screen!=='ranking';$('side').parentNode.hidden=screen==='ranking';$('analysis').hidden=$('metaField').hidden=screen!=='analysis';$('totals').hidden=screen==='ranking';$('counters').hidden=['analysis','ranking'].includes(screen);$('itemTypeField').hidden=$('findField').hidden=screen==='analysis';$('blocksField').hidden=!book||screen!=='stock';$('worthShownField').hidden=$('worthSpotsField').hidden=!book||screen!=='valuation';$('assets').hidden=!book||screen!=='stock';$('mapView').hidden=!book||screen!=='map';$('valuation').hidden=!book||screen!=='valuation';$('review').hidden=!book||screen!=='review';$('containers').hidden=!book||screen!=='containers';$('behindField').hidden=screen!=='open'
  $('finance').hidden=!book||!onFinance.includes(screen);$('financeZone').hidden=zone===eveTime;for(const id of ['balanceMonth','cashStep','centreBy','horizon','gainPeriod'])if($('finance').hidden)$(id).hidden=true
- for(const el of document.querySelectorAll('.mapField'))el.hidden=$('mapView').hidden
+ for(const el of document.querySelectorAll('.mapField'))el.hidden=$('mapView').hidden||el.id==='mapFindField'&&phone.device
  $('management').hidden=!manage;$('aboutScreen').hidden=screen!=='about';$('newsScreen').hidden=screen!=='news';$('feedbackScreen').hidden=screen!=='feedback';for(const id of ['accounts','charactersField'])$(id).hidden=['about','news','feedback'].includes(screen)
  $('screenTitle').textContent=t(screens[screen][1]);if(beta.includes(screen))node($('screenTitle'),'small',' (Beta)')
  if(profile)sessionStorage.screen=screen
@@ -800,7 +800,7 @@ function assetNotes(people,basis,date,warning){
 // The former choice of characters comes back on return.
 let visit=null
 function visitMap(who,place,item=null){
- visit={characters:picked.characters,account:$('accounts').value,top:scrollY};if(who!=null)picked.characters=new Set([who]);picked.mapCategory=null;picked.mapItem=item==null?null:new Set([item])
+ visit={characters:picked.characters,account:$('accounts').value,top:scrollY};if(who!=null)picked.characters=new Set([who]);picked.mapCategory=null;$('mapFind').value='';picked.mapItem=item==null?null:new Set([item])
  stockMap.aim(place);location.hash='map'
 }
 // The map is in view on arrival, with the top of the details on a phone. The way back returns to the line that was clicked.
@@ -823,7 +823,11 @@ function renderMap(){
  if(picked.mapItem&&!items.some(i=>picked.mapItem.has(i.id)))picked.mapItem=null
  choices('mapCategory',cats,cats);choices('mapItem',items,items)
  const one=picked.mapItem&&[...picked.mapItem][0]
- stockMap.show(book.rows.filter(r=>r.mode==='stock'&&people.has(r.character)&&(one?r.type===one:!picked.mapCategory||picked.mapCategory.has(types.get(r.type).cat))).map(r=>assetLine(r,types,people)),one?types.get(one).name:null,!!picked.mapCategory||!!one)
+ // A free search, on a computer: every item whose name holds the words. Up to four, they are linked to their places on the map.
+ const words=phone.device?[]:plain($('mapFind').value).split(/\s+/).filter(Boolean),hit=new Map(),fits=id=>{if(!hit.has(id))hit.set(id,words.every(w=>plain(types.get(id).name).includes(w)));return hit.get(id)}
+ const rows=book.rows.filter(r=>r.mode==='stock'&&people.has(r.character)&&(one?r.type===one:!picked.mapCategory||picked.mapCategory.has(types.get(r.type).cat))&&(!words.length||fits(r.type)))
+ const found=words.length?sorted([...new Set(rows.map(r=>r.type))].map(id=>types.get(id))):[]
+ stockMap.show(rows.map(r=>assetLine(r,types,people)),one?types.get(one).name:null,!!picked.mapCategory||!!one||words.length>0,found.length&&found.length<5?found:null,found.length>4?t('Objets trouvés')+' : '+count(found.length)+'. '+t('Précisez le nom : à partir de 4 objets ou moins, leurs images sont reliées à leurs lieux.'):'')
  renderResets()
 }
 // Blocks of the stock: a quick way to the category filter, which they share. The first click keeps one category, the next ones add or remove.
@@ -1046,7 +1050,7 @@ function draw(){
  $('lang').value=lang;sessionStorage.lang=lang;try{localStorage.emaLang=lang}catch{}
  document.querySelectorAll('[data-i]').forEach(n=>n.textContent=t(n.dataset.i));info.scan()
  mention('contact','Pour contacter l’administrateur, écrivez à {nom} dans EVE Online.',administrator);mention('channel','Canal de discussion dans EVE Online : {nom}',channel)
- $('assetFind').placeholder=$('boxFind').placeholder=t('Nom anglais, même incomplet');$('boxName').placeholder=t('Vaisseau ou conteneur')
+ $('assetFind').placeholder=$('boxFind').placeholder=$('mapFind').title=t('Nom anglais, même incomplet');$('mapFind').placeholder=t('Recherche libre');$('boxName').placeholder=t('Vaisseau ou conteneur')
  mention('aboutContact','Pour une question ou une erreur, écrivez à {nom} dans EVE Online.',administrator)
  mention('aboutChannel','Vous pouvez aussi rejoindre le canal de discussion {nom} dans EVE Online : cherchez ce nom dans les canaux de discussion du jeu.',channel);clock.draw()
  placeAbout()
@@ -1295,7 +1299,7 @@ $('privacy').onclick=()=>ask(['EMA enregistre le nom, l’identifiant et l’aut
  'Pour chaque transaction, EMA conserve aussi le nom public et la corporation du client ou du vendeur, chiffrés. Vous seul les voyez dans EMA.',
  'Pour les finances, EMA conserve aussi la date, la nature et le montant de vos autres mouvements d’ISK, ainsi que la valeur de vos avoirs à chaque import. Les textes et les noms du journal ne sont pas conservés.',
  'Pour la valorisation, EMA conserve chaque jour les quantités de vos objets et leur prix sur le marché public. Pour lire ces prix, seuls un type d’objet et une région sont demandés à CCP.',
- 'Dans « Par rangement », la vue en images charge les images depuis le serveur de CCP. CCP reçoit alors l’adresse internet de votre appareil et le type des objets affichés, jamais votre nom ni vos quantités.',
+ 'La vue en images de « Par rangement » et la recherche libre de la « Carte » chargent les images depuis le serveur de CCP. CCP reçoit alors l’adresse internet de votre appareil et le type des objets affichés, jamais votre nom ni vos quantités.',
  'Ces données servent uniquement à afficher votre suivi commercial. Elles ne sont ni vendues, ni montrées aux autres joueurs.',
  'L’administrateur du site voit le nom des comptes et des personnages, leur corporation, les connexions et la date des mises à jour. Il peut effacer un historique. Ses écrans n’affichent ni ordres, ni prix, ni soldes.',
  'Dans Feedback, tous les joueurs connectés voient vos messages et votre pseudonyme, jamais le nom de vos personnages. Vos messages sont effacés avec votre profil.',

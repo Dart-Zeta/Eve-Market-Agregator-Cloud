@@ -419,6 +419,15 @@ Ces règles l’emportent sur celles des lots précédents.
 - **Par rangement, « Modules montés »** : interrupteur désactivé au départ, non enregistré, remis à zéro par « Réinitialiser les filtres ». Il change seulement l’affichage : la valeur d’un vaisseau, les blocs et le total comprennent toujours les modules montés, et l’écran le dit. Avec une recherche par objet ou un filtre de catégorie, le nombre de modules masqués est affiché avec un bouton « Afficher » ; le total d’une recherche est celui des lignes montrées.
 - **Par rangement, quatre blocs** (remplacent le filtre « Type de rangement » du lot 32) : Vaisseau, Conteneur de transport, Conteneur de station, Hangar hors conteneur, toujours visibles, avec les mêmes clics que les catégories. Chaque objet compte dans un seul bloc, celui du rangement posé dans la station : un conteneur placé dans un vaisseau compte avec ce vaisseau. La somme des quatre blocs est donc égale au total. Un contenant d’une autre nature compte avec le hangar. Les blocs suivent les autres filtres. Le chiffre « Dans des vaisseaux et conteneurs » disparaît.
 
+### Lot 40 du 29 décembre 2026 (demande 182)
+
+- **Carte, recherche libre** (ordinateur seulement) : champ de texte à côté de la liste « Nom de l’objet », qui reste. Tous les mots doivent être dans le nom. Les filtres se combinent : personnages, catégorie, liste et texte. Le champ n’existe pas sur smartphone.
+- **De 1 à 4 objets trouvés** : la carte zoome pour montrer tous leurs lieux. Chaque objet a une image du jeu à gauche ou à droite, avec son nom, sa quantité, sa valeur et son nombre de lieux, et des lignes de sa couleur vers chaque système qui le contient. Les objets rangés le plus à l’ouest sont à gauche. Un objet sans position connue est indiqué sur son image. Original et copie d’un plan comptent comme un seul objet.
+- **Interaction** : survoler une image fait ressortir ses lignes ; un clic ne garde que cet objet, un second clic remet les autres. Dans la liste de droite, une pastille de couleur dit quels objets sont dans chaque lieu.
+- **5 objets ou plus** : la carte montre tous les lieux de ces objets, sans images ni lignes, avec le nombre d’objets trouvés et une phrase qui invite à préciser le nom. Il en est de même si la carte fait moins de 700 pixels de large.
+- **Dessin** (`gather` et `weave` dans `web/map.js`) : les lignes sont sur leur propre calque, sous les étoiles et les noms. Seul ce calque est redessiné pour l’animation, et seulement quand la carte est visible. Pas d’animation si l’appareil demande moins de mouvement, ni de lumière mobile au-delà de 60 lignes.
+- **Images** : même serveur de CCP que « Par rangement » ; le texte de confidentialité cite les deux écrans.
+
 ### Lot 39 du 29 décembre 2026 (demandes 180 et 181)
 
 - **Par rangement, retour en arrière** (vue en images, ordinateur et smartphone) : une barre toujours visible en haut porte « Retour » et le chemin. « Retour » ramène à la vue précédente, quelle qu’elle soit : autre niveau, autre endroit, recherche ou détail d’un objet (ordinateur), à la même hauteur de page. Le chemin permet de remonter directement à un niveau.

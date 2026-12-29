@@ -251,7 +251,7 @@ const phone=(()=>{
   $('phoneSheet').onclick=e=>{if(e.target===$('phoneSheet'))$('phoneSheet').close()}
   let typing;$('phoneFind').oninput=()=>{clearTimeout(typing);typing=setTimeout(()=>{pages.first('phone');renderBook()},180)}
  })
- return {on,frame,render,people,detail,shortScreen:()=>on()&&simple.includes(screen),
+ return {on,device,frame,render,people,detail,shortScreen:()=>on()&&simple.includes(screen),
   entered(){$('phoneFind').value='';shelves.go(null);if($('phoneSheet').open)$('phoneSheet').close();if(on())scrollTo(0,0)},
   clear(){block='who';allDays=null;side='sell';behind=false;$('phoneFind').value='';$('phoneBody').replaceChildren();$('phoneFacts').replaceChildren();$('phoneName').replaceChildren();$('phoneCopy').replaceChildren();$('phoneSpots').replaceChildren();if($('phoneSheet').open)$('phoneSheet').close()}}
 })()

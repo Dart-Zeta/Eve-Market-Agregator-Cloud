@@ -2,6 +2,8 @@
 // Add an entry at each release, with the same number as "release" in lib/config.js, and its texts in every language.
 // "list" holds what EMA can do, "look" what only changes the interface and its ease of use.
 const releases=[
+ {id:41,at:'2026-12-29T09:30:00Z',list:[
+  'Sur ordinateur, la « Carte » a une recherche libre par nom d’objet. De 1 à 4 objets trouvés, leurs images apparaissent sur les côtés et des lignes de couleur les relient à tous leurs lieux de stockage. Cliquez sur une image pour ne garder que cet objet.']},
  {id:40,at:'2026-12-29T09:00:00Z',list:[
   'Dans « Par rangement », la vue en images a un bouton « Retour » toujours visible : il ramène à ce que vous regardiez juste avant, comme le bouton de retour du navigateur ou du téléphone.'],look:[
   '« Par rangement » s’ouvre maintenant en images. La liste reste disponible avec « Liste », et votre choix est gardé dans ce navigateur.']},

@@ -8,6 +8,9 @@ const stockMap=(()=>{
  let places=[],lost=[],open=null,shown=[],one=null,filtered=false,framed=null
  // aimed: place to open when the map is ready. fitted: the view shows every place of the character, not the whole map.
  let aimed=null,fitted=false,station=null
+ // threads: one to four items found by their name, each with its colour, card and quantity by place. solo: the only one kept, after a click on its card. lit: the one under the pointer.
+ let threads=[],solo=null,lit=null,last=null,hint='',born=0,turning=0
+ const web=el('mapThreads'),brush=web.getContext('2d'),colours=['47,168,216','201,133,0','213,81,129','143,111,224']
  let width=0,height=0,scale=1,x=0,y=0,fit=1,asked=0,flight=0
  // Security colours, from null to high.
  const stops=[[-1,[176,48,72]],[0,[214,88,56]],[.4,[226,180,76]],[.6,[88,199,143]],[1,[74,163,232]]]
@@ -81,10 +84,17 @@ const stockMap=(()=>{
   renameTools(line,id,name)
  }
  // rows: stock lines of the chosen characters, as in the list.
- function show(rows,item=null,some=false){
+ // few: the one to four items found by a free search. They get their picture beside the map and lines to every place that holds them.
+ function show(rows,item=null,some=false,few=null,note=''){
+  last=[rows,item,some,few,note]
+  if(few&&frame.clientWidth<700)few=null
+  if(!few?.some(i=>i.id===solo))solo=null
+  const kept=few?.length===1?few[0].id:solo
+  if(kept!=null){rows=rows.filter(r=>r.type===kept);item=few.find(i=>i.id===kept).name}
+  const aim=few?few.map(i=>i.id).join()+'/'+solo:item;hint=note
   load()
   if(!map){el('mapSide').replaceChildren();node(el('mapSide'),'p',t(loading?'Chargement de la carte…':'La carte n’a pas pu être chargée. Rechargez la page.'));return}
-  one=item;filtered=some;if(one!==framed)open=null
+  one=item;filtered=some;if(aim!==framed)open=null
   const found=new Map()
   for(const r of rows){
    const system=map.systems[map.stations[r.location]]||byId.get(r.location)||byId.get(book.areas?.get(r.location)?.[1]),key=system?'s'+system.id:'l'+r.location
@@ -97,22 +107,70 @@ const stockMap=(()=>{
   station=aimed?aimed.place:station
   if(aimed)open=[...found.values()].find(p=>p.rows.some(r=>r.location===aimed.place))?.key||null
   const spot=aimed&&places.find(p=>p.key===open)
-  side();size();if(one!==framed||aimed){framed=one;aimed=null;if(spot)approach(spot);else surround()}else ask()
+  gather(few,last[0]);side();size();if(aim!==framed||aimed){framed=aim;born=performance.now();aimed=null;if(spot)approach(spot);else surround()}else ask()
  }
  const weight=p=>one?p.quantity:p.value,said=p=>one?t('Quantité')+' : '+count(p.quantity):money(p.value)+' ISK'
  // One system, close.
  const approach=p=>fly(p.system.x,p.system.y,fit*7)
  // The places found fill the view, with room for their names. Places close together may be seen from closer than one alone.
  function surround(){
-  if(!one&&!fitted||!places.length){home();return}
+  if(!one&&!fitted&&!threads.length||!places.length){home();return}
   const xs=places.map(p=>p.system.x),ys=places.map(p=>p.system.y),a=Math.min(...xs),b=Math.max(...xs),c=Math.min(...ys),d=Math.max(...ys)
-  fly((a+b)/2,(c+d)/2,Math.max(fit,Math.min(fit*(places.length>1?20:7),(width-(width<560?90:160))/(b-a||1),(height-(width<560?80:100))/(d-c||1))))
+  // The pictures of the items keep their room on each side.
+  const left=threads.some(i=>i.side<0)?196:0,right=threads.some(i=>i.side>0)?196:0
+  const near=Math.max(threads.length?fit*.6:fit,Math.min(fit*(places.length>1?20:7),(width-left-right-(threads.length?64:width<560?90:160))/(b-a||1),(height-(width<560?80:100))/(d-c||1)))
+  fly((a+b)/2-(left-right)/2/near,(c+d)/2,near)
+ }
+ // Cards of the items found: those kept furthest west on the left, so that the lines cross as little as possible.
+ function gather(few,rows){
+  const boxes=[el('mapLeft'),el('mapRight')],before=document.activeElement?.closest?.('.mapThing')?.dataset.type;for(const b of boxes)b.replaceChildren()
+  frame.classList.toggle('threaded',!!few);lit=null
+  if(!few){threads=[];weave();return}
+  const where=r=>map.systems[map.stations[r.location]]||byId.get(r.location)||byId.get(book.areas?.get(r.location)?.[1])
+  threads=few.map((i,n)=>{
+   const own=rows.filter(r=>r.type===i.id),spots=new Map(),priced=own.filter(r=>r.value!=null);let away=0
+   for(const r of own){const s=where(r);if(s)spots.set(s,(spots.get(s)||0)+r.quantity);else away+=r.quantity}
+   const mean=k=>spots.size?[...spots.keys()].reduce((v,s)=>v+s[k],0)/spots.size:0
+   return {type:i.id,cat:i.cat,name:i.name,ink:colours[n],spots,away,at:mean('x'),down:mean('y'),quantity:own.reduce((v,r)=>v+r.quantity,0),value:priced.length?priced.reduce((v,r)=>v+r.value,0):null}
+  })
+  const row=[...threads].sort((a,b)=>a.at-b.at),half=Math.ceil(row.length/2);row.forEach((i,n)=>{i.side=n<half?-1:1})
+  for(const i of [...threads].sort((a,b)=>a.down-b.down)){
+   const card=node(boxes[i.side<0?0:1],'div',''),b=node(card,'button','',()=>{solo=solo===i.type?null:i.type;pages.first('mapPlaces');show(...last)});card.className='mapThing'+(solo!=null&&solo!==i.type?' faded':'');card.dataset.type=i.type;card.style.setProperty('--ink','rgb('+i.ink+')')
+   b.type='button';b.className='cover';b.disabled=threads.length===1;b.setAttribute('aria-label',i.name);b.setAttribute('aria-pressed',String(solo===i.type));b.title=threads.length===1?'':t(solo===i.type?'Tous les objets':'Ne garder que cet objet')
+   gallery.picture(card,{type:i.type,cat:i.cat,nature:i.cat===6?1:0},256,i.cat===6);node(card,'b',i.name).append(copyButton(i.name))
+   node(card,'span','× '+count(i.quantity)+(prices&&i.value!=null?' · '+short(i.value)+' ISK':''));node(card,'span',t('Lieux')+' : '+count(i.spots.size));if(i.away)node(card,'span',t('Non situés sur la carte')+' : × '+count(i.away))
+   card.onpointerenter=()=>{lit=i.type;weave()};card.onpointerleave=()=>{lit=null;weave()};b.onfocus=()=>{lit=i.type;weave()};b.onblur=()=>{lit=null;weave()}
+   i.card=card
+  }
+  // Only once every card is there: the focus draws the lines again.
+  if(before)frame.querySelector(`.mapThing[data-type="${before}"] .cover`)?.focus()
+  if(!turning&&!still)turning=requestAnimationFrame(turn)
+ }
+ // The light runs along the lines while the map is in view. Only the lines are drawn again, under the stars and the names.
+ function turn(){turning=0;if(!threads.length||!frame.clientWidth)return;weave();turning=requestAnimationFrame(turn)}
+ function weave(){
+  brush.clearRect(0,0,width,height);if(!threads.length||!width||!map)return
+  const now=performance.now(),base=frame.getBoundingClientRect(),many=threads.reduce((v,i)=>v+i.spots.size,0)
+  threads.forEach((i,n)=>{
+   if(solo!=null&&solo!==i.type)return
+   const r=i.card.getBoundingClientRect(),ax=(i.side<0?r.right:r.left)-base.left,ay=r.top+r.height/2-base.top,faint=lit!=null&&lit!==i.type
+   ;[...i.spots.keys()].forEach((s,k)=>{
+    const bx=s.x*scale+x,by=s.y*scale+y,d=Math.max(70,Math.abs(bx-ax))*.45,p=[[ax,ay],[ax-i.side*d,ay],[bx+i.side*d*.7,by+(n-1.5)*14],[bx,by]]
+    let u=still?1:Math.min(1,Math.max(0,(now-born-250-n*140-Math.min(k,20)*35)/800));u=1-(1-u)**3;if(!u)return
+    const mid=(a,b,v)=>[a[0]+(b[0]-a[0])*v,a[1]+(b[1]-a[1])*v],along=v=>{const a=mid(p[0],p[1],v),b=mid(p[1],p[2],v),c=mid(p[2],p[3],v),e=mid(a,b,v),f=mid(b,c,v);return [a,e,mid(e,f,v)]}
+    const [c1,c2,end]=along(u),force=faint?.12:many>60?.55:.9
+    brush.lineCap='round';brush.beginPath();brush.moveTo(ax,ay);brush.bezierCurveTo(...c1,...c2,...end)
+    brush.strokeStyle=`rgba(${i.ink},${force*.18})`;brush.lineWidth=many>60?4:7;brush.stroke();brush.strokeStyle=`rgba(${i.ink},${force})`;brush.lineWidth=lit===i.type?2.8:many>60?1.1:1.9;brush.stroke()
+    if(u===1){brush.fillStyle=`rgba(${i.ink},${force})`;brush.beginPath();brush.arc(bx,by,4.5,0,7);brush.fill()}
+    if(u===1&&!still&&!faint&&many<=60){const g=along((now/3200+k*.37+n*.21)%1)[2];brush.fillStyle=`rgba(${i.ink},.35)`;brush.beginPath();brush.arc(...g,5,0,7);brush.fill();brush.fillStyle='rgba(255,255,255,.95)';brush.beginPath();brush.arc(...g,1.8,0,7);brush.fill()}
+   })
+  })
  }
  const money=v=>prices?amount(v):'—'
  function side(){
   const box=el('mapSide'),p=[...places,...lost].find(p=>p.key===open);box.replaceChildren()
   if(p){
-   node(box,'button','← '+t('Tous les lieux'),()=>{open=null;side();if(fitted)surround();else home()}).id='mapBack'
+   node(box,'button','← '+t('Tous les lieux'),()=>{open=null;side();if(fitted||threads.length)surround();else home()}).id='mapBack'
    const title=node(box,'h3',p.name+' ')
    if(p.system)node(title,'b',security(p.system.sec)).style.color=colour(p.system.sec)
    node(box,'p',p.system?p.system.region:t('Position non fournie par CCP ou hors de la carte.'))
@@ -138,6 +196,7 @@ const stockMap=(()=>{
    box.append(turn);box.scrollTop=0
    return
   }
+  if(hint)node(box,'p',hint).className='mapHint'
   const total=places.concat(lost).reduce((v,p)=>v+p.value,0),most=Math.max(1,...places.map(weight)),found=places.length+lost.length
   if(one){
    node(box,'h3',one).append(copyButton(one))
@@ -146,7 +205,8 @@ const stockMap=(()=>{
   node(box,'strong',money(total)+' ISK')
   const line=(parent,p)=>{
    const b=node(parent,'button','',()=>choose(p.key));b.className='mapPlace';b.dataset.key=p.key
-   node(b,'b',p.name);node(b,'em',one?count(p.quantity):money(p.value))
+   const title=node(b,'b',p.name);if(p.system)for(const i of threads)if(i.spots.has(p.system)&&(solo==null||solo===i.type)){const dot=node(title,'i','');dot.className='mapDot';dot.title=i.name;dot.style.setProperty('--ink','rgb('+i.ink+')')}
+   node(b,'em',one?count(p.quantity):money(p.value))
    if(p.system){
     const s=node(b,'span','');node(s,'b',security(p.system.sec)).style.color=colour(p.system.sec);s.append(' · '+p.system.region+(one?' · '+money(p.value)+' ISK':''))
     const bar=node(b,'progress','');bar.max=most;bar.value=weight(p);bar.setAttribute('aria-hidden','true')
@@ -168,6 +228,7 @@ const stockMap=(()=>{
   const w=frame.clientWidth,h=frame.clientHeight;if(!w||!h||!map||w===width&&h===height)return
   const dense=Math.min(2,devicePixelRatio||1),first=!width,cx=(width/2-x)/scale,cy=(height/2-y)/scale,zoomed=scale/fit
   width=w;height=h;canvas.width=w*dense;canvas.height=h*dense;pen.setTransform(dense,0,0,dense,0,0)
+  web.width=w*dense;web.height=h*dense;brush.setTransform(dense,0,0,dense,0,0)
   fit=Math.min((w-50)/10000,(h-50)/map.span);scale=first?fit:fit*zoomed
   x=w/2-(first?5000:cx)*scale;y=h/2-(first?map.span/2:cy)*scale
   ask()
@@ -193,8 +254,9 @@ const stockMap=(()=>{
  const seen=s=>{const a=s.x*scale+x,b=s.y*scale+y;return a>-40&&b>-40&&a<width+40&&b<height+40}
  function draw(){
   if(!width||!map)return
+  if(threads.length)weave()
   const near=scale/fit;pen.clearRect(0,0,width,height)
-  pen.globalAlpha=Math.max(.4,1-near/12);pen.imageSmoothingQuality='high'
+  const calm=threads.length?.6:1;pen.globalAlpha=Math.max(.4,1-near/12)*calm;pen.imageSmoothingQuality='high'
   pen.drawImage(haze,x-500*scale,y-500*scale,11000*scale,haze.height*50*scale);pen.globalAlpha=1
   el('mapKey').hidden=near>2.2
   // Stargates: inside a constellation, between constellations, between regions.
@@ -208,11 +270,13 @@ const stockMap=(()=>{
    pen.strokeStyle=`rgba(${ink},${strength*(kind===2?.75:1)})`;pen.lineWidth=Math.min(1.4,.55+near*.05);pen.stroke()
   }
   const dot=Math.min(6,(width<500?.7:1.05)+near*.25)
+  pen.globalAlpha=calm
   for(const [ink,list] of byColour){
    pen.fillStyle=ink;pen.beginPath()
    for(const s of list)if(seen(s)){const a=s.x*scale+x,b=s.y*scale+y;pen.moveTo(a+dot,b);pen.arc(a,b,dot,0,7)}
    pen.fill()
   }
+  pen.globalAlpha=1
   const most=Math.max(1,...places.map(p=>p.quantity))
   shown=places.map(p=>({p,a:p.system.x*scale+x,b:p.system.y*scale+y,r:(7+(one?14*Math.sqrt(p.quantity/most):Math.min(24,Math.sqrt(p.value/1e9)*9)))*(width<500?.6:1)})).filter(q=>seen(q.p.system))
   pen.globalCompositeOperation='lighter'
@@ -227,7 +291,7 @@ const stockMap=(()=>{
    pen.strokeStyle=p.key===open?'#fff':'rgba(255,227,160,.8)';pen.lineWidth=p.key===open?2.2:1.1;pen.beginPath();pen.arc(a,b,r,0,7);pen.stroke()
   }
   // A name is written only where it covers nothing already written.
-  const used=shown.map(({a,b,r})=>[a-r*.7,b-r*.7,a+r*.7,b+r*.7])
+  const used=shown.map(({a,b,r})=>[a-r*.7,b-r*.7,a+r*.7,b+r*.7]);if(threads.length){const f=frame.getBoundingClientRect();for(const {card} of threads){const c=card.getBoundingClientRect();used.push([c.left-f.left,c.top-f.top,c.right-f.left,c.bottom-f.top])}}
   pen.textBaseline='middle';pen.lineJoin='round'
   const write=(text,left,mid,type,ink)=>{
    pen.font=type+' '+font;const w=pen.measureText(text).width,l=left(w),box=[l-4,mid-9,l+w+4,mid+9]
@@ -261,10 +325,10 @@ const stockMap=(()=>{
   if(e.type==='pointerup'&&moved<6){const p=under(spot(e));if(p)choose(p.key)}
  }
  canvas.addEventListener('wheel',e=>{if(!map)return;e.preventDefault();cancelAnimationFrame(flight);zoom(Math.exp(-e.deltaY*.0016),...spot(e))},{passive:false})
- el('mapIn').onclick=()=>zoom(1.7);el('mapOut').onclick=()=>zoom(1/1.7);el('mapAll').onclick=()=>{open=null;fitted=false;side();home()}
- new ResizeObserver(size).observe(frame)
+ el('mapIn').onclick=()=>zoom(1.7);el('mapOut').onclick=()=>zoom(1/1.7);el('mapAll').onclick=()=>{open=null;fitted=false;side();if(threads.length)surround();else home()}
+ new ResizeObserver(()=>{const wide=frame.clientWidth>=700;size();if(last?.[3]&&frame.clientWidth&&wide!==!!threads.length)show(...last)}).observe(frame)
  return {jumps:(from,to)=>route(from,byId.get(to)),show,
   // Opened from another screen, on a place or on none. Nothing given: back to the usual map.
   aim(place){if(fitted&&place===undefined&&map)home();fitted=place!==undefined;aimed=fitted?{place}:null;if(!fitted)open=station=null;framed=fitted?framed:null},
-  clear(){aimed=station=null;fitted=false;places=lost=shown=[];open=one=framed=null;el('mapSide').replaceChildren();canvas.title='';ask()},state:()=>({places:places.map(p=>p.key),lost:lost.map(p=>p.key),open,one,near:scale/fit,spots:shown.map(q=>[q.p.key,q.a,q.b])})}
+  clear(){gather(null,[]);solo=last=null;aimed=station=null;fitted=false;places=lost=shown=[];open=one=framed=null;el('mapSide').replaceChildren();canvas.title='';ask()},state:()=>({places:places.map(p=>p.key),lost:lost.map(p=>p.key),open,one,solo,threads:threads.map(i=>({type:i.type,name:i.name,ink:i.ink,side:i.side,quantity:i.quantity,places:i.spots.size,away:i.away})),drawn:brush.getImageData(0,0,web.width,web.height).data.some(v=>v),near:scale/fit,spots:shown.map(q=>[q.p.key,q.a,q.b])})}
 })()
