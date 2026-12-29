@@ -216,9 +216,35 @@ const shelves=(()=>{
   if(top||flat){blocks($('boxKinds'),places,counted,again);$('boxKinds').classList.add('natures')}else $('boxKinds').replaceChildren()
   const found=flat?alone(rows):[];finance.kit.cards($('boxCards'),flat?[['Total des lignes trouvées',amount(sum(found)),'','',sum(found)],['Rangements trouvés',count(rows[0].length),''],['Objets trouvés',count(rows[1].length),'']]:[['Valeur du stock rangé',amount(sum(lines)),'','',sum(lines),'shelf'],['Lieux',count(lines.length),'']])
   gallery.show(box,{places:lines,here:root,found:flat?rows:null,every,none:(flat?rows[0].length+rows[1].length:root||lines.length)?'':t(hidden?onlyFitted:every.length?'Aucun résultat avec ces filtres':'Aucun stock enregistré')},{again,path:down,
-   full:root&&all(chosen).find(x=>x.key===root.key),go(key){gallery.close();visitThing(key);again();toTop()},reach(x){reach(x,chosen);again();toTop()},
+   full:root&&all(chosen).find(x=>x.key===root.key),go(key){step(key);gallery.close();visitThing(key);again();toTop()},reach(x){step(x.up.key,{item:gallery.picked()});reach(x,chosen);again();toTop()},...ways,
    blocks:row=>{const all=places.filter(x=>x.key===root.key);blocks(row,all,counted.filter(x=>x.up.key===root.key),again)}})
  }
+ // Pictures: each view opened is a step of the browser's history, so its back button, the gesture of a phone and « Retour » all lead to the view seen before.
+ // A step holds what was open (key), the words searched (find), the item looked at, the height of the page (y) and its rank (n). over: opened only to look at an item.
+ const field=()=>$(phone.on()?'phoneFind':'boxFind'),now=()=>history.state?.shelf||{n:0}
+ function mark(){history.replaceState({shelf:{...now(),key:inside,find:field().value,item:gallery.picked(),y:scrollY}},'')}
+ function step(key,{find='',item=null,over=false}={}){
+  key||=null;if(!over&&key===inside&&!field().value)return
+  mark();history.pushState({shelf:{key,find,item,over,n:now().n+1}},'')
+ }
+ // Shows the view of a step again.
+ function recall(){
+  const s=history.state?.shelf;if(!s||!gallery.on())return false
+  inside=s.key||null;field().value=s.find||'';gallery.pick(s.item);pages.first();return true
+ }
+ const ways={
+  canBack:()=>now().n>0,
+  back(){
+   const typed=field().value
+   if(typed&&typed!==now().find||!now().n&&typed)field().value=''
+   else if(now().n){history.back();return}
+   else inside=down(all(tree(chosenPeople())).find(x=>x.key===inside)||{}).at(-2)?.key||null
+   pages.first();renderBook();toTop()
+  },
+  look(item){if(gallery.picked())return;step(inside,{find:field().value,item,over:true})},
+  shut(){if(now().over)history.back();else{gallery.close();mark();renderBook()}}
+ }
+ addEventListener('popstate',()=>{if(screen!=='containers'||location.hash!=='#containers'||!book||!recall())return;if($('phoneSheet').open)$('phoneSheet').close();renderBook();scrollTo(0,now().y||0)})
  function toTop(){if($('boxGallery').getBoundingClientRect().top<0)$('boxGallery').scrollIntoView()}
  // Goes inside a place, a ship or a container, or back to every place without a key.
  function visitThing(key){$('boxFind').value='';inside=key||null;for(const k of ['ships','crates','things','fitted'])pages.first(k)}
@@ -232,5 +258,5 @@ const shelves=(()=>{
  // A ship or container alone on the screen, already open with its parts.
  function enter(key){inside=key;for(const k of ['','/f','/c'])opened.add(key+k)}
  document.addEventListener('DOMContentLoaded',()=>{$('boxBack').onclick=()=>{inside=null;render(chosenPeople())};for(const [id,on] of [['boxList',false],['boxPictures',true]])$(id).onclick=()=>{gallery.set(on);if(!on&&inside)enter(inside);pages.first();renderBook()};$('boxOwn').onclick=()=>{own(!owned);firstPages();renderBook()};$('boxFitted').onclick=()=>{show(!fittings);firstPages();renderBook()}})
- return {icon,search,alone,reach,render,inKind,blocks,hides,onlyFitted,show,shown:()=>fittings,own,owned:()=>owned,anyOwned,chosenPlaces,changed:()=>fittings||owned,reset,pruned,tag,natureName:x=>x.nature?t(natures[x.nature]):'',tree,keep,under,all,trail,waiting,missing,things,fits,boxFits,sorted:order,at:()=>inside,go(key){inside=key},clear(){gallery.clear();$('boxGallery').replaceChildren();inside=null;reset();opened.clear();limits.clear();sort={by:'value',way:-1};for(const id of ['boxCards','boxKinds','boxNote','boxRows','boxPages','boxBasis','boxDate','boxWarning'])$(id).replaceChildren()}}
+ return {icon,search,alone,reach,step,recall,ways,down,render,inKind,blocks,hides,onlyFitted,show,shown:()=>fittings,own,owned:()=>owned,anyOwned,chosenPlaces,changed:()=>fittings||owned,reset,pruned,tag,natureName:x=>x.nature?t(natures[x.nature]):'',tree,keep,under,all,trail,waiting,missing,things,fits,boxFits,sorted:order,at:()=>inside,go(key){inside=key},clear(){gallery.clear();$('boxGallery').replaceChildren();inside=null;reset();opened.clear();limits.clear();sort={by:'value',way:-1};for(const id of ['boxCards','boxKinds','boxNote','boxRows','boxPages','boxBasis','boxDate','boxWarning'])$(id).replaceChildren()}}
 })()

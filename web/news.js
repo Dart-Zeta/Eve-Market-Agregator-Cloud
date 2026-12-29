@@ -2,6 +2,9 @@
 // Add an entry at each release, with the same number as "release" in lib/config.js, and its texts in every language.
 // "list" holds what EMA can do, "look" what only changes the interface and its ease of use.
 const releases=[
+ {id:40,at:'2026-12-29T09:00:00Z',list:[
+  'Dans « Par rangement », la vue en images a un bouton « Retour » toujours visible : il ramène à ce que vous regardiez juste avant, comme le bouton de retour du navigateur ou du téléphone.'],look:[
+  '« Par rangement » s’ouvre maintenant en images. La liste reste disponible avec « Liste », et votre choix est gardé dans ce navigateur.']},
  {id:39,at:'2026-12-29T07:30:00Z',list:[
   '« Par rangement » peut s’afficher en images : vos stations, vos vaisseaux, vos conteneurs et leur contenu avec les images du jeu. Choisissez « Images » à côté de « Liste ». Un clic sur un objet montre tous les endroits où il se trouve.'],look:[
   'Dans « Valorisation », le gain latent est plus juste pour les joueurs inscrits récemment : leurs frais étaient sous-estimés.']},

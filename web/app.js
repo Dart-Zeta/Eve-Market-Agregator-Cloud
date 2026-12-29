@@ -977,7 +977,7 @@ function renderAssets(){
 $('assetPrev').onclick=()=>{assetPage--;renderAssets()}
 $('assetNext').onclick=()=>{assetPage++;renderAssets()}
 for(const [name,[id]] of Object.entries(screens))$(id).onclick=()=>{location.hash=name}
-window.onhashchange=()=>{const before=screen,top=visit?.top;readAddress();if(before!==screen){finance.entered();phone.entered();feedback.entered();firstPages();for(const id in words)closePanel(id);if(before==='map')leaveMap();if(!['review','map'].includes(screen))review.all()}draw();if(before!==screen)arrive(before==='map'&&screen==='review'?top:null)}
+window.onhashchange=()=>{const before=screen,top=visit?.top;readAddress();if(before!==screen){finance.entered();phone.entered();if(screen==='containers')shelves.recall();feedback.entered();firstPages();for(const id in words)closePanel(id);if(before==='map')leaveMap();if(!['review','map'].includes(screen))review.all()}draw();if(before!==screen)arrive(before==='map'&&screen==='review'?top:null)}
 $('retry').onclick=()=>location.reload()
 function closeFees(){
  if(!feesOpen)return

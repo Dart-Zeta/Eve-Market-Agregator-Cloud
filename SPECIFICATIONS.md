@@ -419,6 +419,12 @@ Ces règles l’emportent sur celles des lots précédents.
 - **Par rangement, « Modules montés »** : interrupteur désactivé au départ, non enregistré, remis à zéro par « Réinitialiser les filtres ». Il change seulement l’affichage : la valeur d’un vaisseau, les blocs et le total comprennent toujours les modules montés, et l’écran le dit. Avec une recherche par objet ou un filtre de catégorie, le nombre de modules masqués est affiché avec un bouton « Afficher » ; le total d’une recherche est celui des lignes montrées.
 - **Par rangement, quatre blocs** (remplacent le filtre « Type de rangement » du lot 32) : Vaisseau, Conteneur de transport, Conteneur de station, Hangar hors conteneur, toujours visibles, avec les mêmes clics que les catégories. Chaque objet compte dans un seul bloc, celui du rangement posé dans la station : un conteneur placé dans un vaisseau compte avec ce vaisseau. La somme des quatre blocs est donc égale au total. Un contenant d’une autre nature compte avec le hangar. Les blocs suivent les autres filtres. Le chiffre « Dans des vaisseaux et conteneurs » disparaît.
 
+### Lot 39 du 29 décembre 2026 (demandes 180 et 181)
+
+- **Par rangement, retour en arrière** (vue en images, ordinateur et smartphone) : une barre toujours visible en haut porte « Retour » et le chemin. « Retour » ramène à la vue précédente, quelle qu’elle soit : autre niveau, autre endroit, recherche ou détail d’un objet (ordinateur), à la même hauteur de page. Le chemin permet de remonter directement à un niveau.
+- **Retour du navigateur ou du téléphone** : même effet, car chaque vue ouverte est une étape de l’historique du navigateur (`step` et `recall` dans `web/shelves.js`). L’adresse de la page ne change pas et rien n’est envoyé au serveur. Un texte cherché mais non ouvert est simplement effacé par « Retour ».
+- **Vue par défaut** : « Images », placé avant « Liste ». Le choix de la liste est gardé dans le navigateur. Cette règle remplace celle du lot 38 : les images sont donc demandées à CCP dès l’ouverture de l’écran, sauf si la liste a été choisie.
+
 ### Lot 38 du 29 décembre 2026 (demandes 177 à 179)
 
 - **Par rangement, vue en images** (`web/gallery.js`, ordinateur et smartphone) : choix « Liste » ou « Images », liste au départ, gardé dans le navigateur. Quatre niveaux : les lieux, un lieu, un vaisseau ou un conteneur, un objet. Mêmes lignes, filtres et totaux que la liste ; tri par valeur, 10, 50 ou 100 éléments par partie.

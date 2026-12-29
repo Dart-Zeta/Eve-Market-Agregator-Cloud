@@ -3,9 +3,9 @@
 // The pictures come straight from CCP's image server and are never copied here (img-src in vercel.json).
 const gallery=(()=>{
  const server='https://images.evetech.net/types/',limits=new Map()
- let on=false,item=null
- try{on=localStorage.emaShelf==='pictures'}catch{}
- const set=now=>{on=now;item=null;try{if(on)localStorage.emaShelf='pictures';else delete localStorage.emaShelf}catch{}}
+ let on=true,item=null
+ try{on=localStorage.emaShelf!=='list'}catch{}
+ const set=now=>{on=now;item=null;try{if(on)delete localStorage.emaShelf;else localStorage.emaShelf='list'}catch{}}
  const short=v=>v==null?'—':(Math.abs(v)<1e4?amount(v):analysis.tools.short(v))+' ISK',full=v=>v==null?'':exact(v)+' ISK'
  const sum=list=>{const priced=list.filter(x=>x.value!=null);return priced.length?priced.reduce((v,x)=>v+x.value,0):null}
  const best=list=>[...list].sort((a,b)=>(b.value??-1)-(a.value??-1)||textSort(a.name,b.name)),isBox=x=>x.kind==='box',isShip=x=>x.nature===1,isCrate=x=>!isShip(x)&&(isBox(x)||x.nature>1)
@@ -113,26 +113,30 @@ const gallery=(()=>{
    cut(best(p.kids.filter(isBox)),p.key,x=>{const b=way('boxWay',x.name,undefined,()=>o.go(x.key),o.path(here)[1]?.key===x.key,'way/'+x.key);b.prepend(picture(b,x,64,isShip(x)))})
   })
  }
- function trailOf(box,here,o){
-  const nav=el(box,'trail','nav');nav.setAttribute('aria-label',t('Emplacement'))
-  const steps=[[t('Tous les lieux'),null],...here?o.path(here).map(x=>[x.short||x.name,x.key]):[]]
+ // Always in sight: back to the view seen just before, then the way from every place to here. found: a search is on.
+ function trailOf(box,here,o,found){
+  if(!here&&!found&&!o.canBack())return
+  const nav=el(box,'trail','nav');nav.setAttribute('aria-label',t('Emplacement'));if(phone.on())nav.style.setProperty('--top',$('phoneTop').offsetHeight+'px')
+  if(o.canBack()||here||found)button(nav,'secondary goBack','‹ '+t('Retour'),o.back,'back')
+  const steps=[[t('Tous les lieux'),null],...found?[[t('Rechercher'),'']]:here?o.path(here).map(x=>[x.short||x.name,x.key]):[]]
   steps.forEach(([name,key],n)=>{if(n===steps.length-1){node(nav,'span',name).setAttribute('aria-current','page');return}button(nav,'link',name,()=>o.go(key),'step/'+key);el(nav,'','i','›').setAttribute('aria-hidden','true')})
  }
  // The whole view on a computer. s: places, here, boxes and items found, every line.
  function show(box,s,o){
   const focus=box.contains(document.activeElement)?document.activeElement.dataset.key:null;box.replaceChildren()
-  const open=x=>{item=same(x);pages.first('spots');o.again()},all={...o,open},main=document.createElement('div');side(box,s.places,s.here,all);main.className='main';box.append(main)
-  if(s.found)results(main,s.found[0],s.found[1],all);else{if(s.here){trailOf(main,s.here,all);hold(main,s.here,all)}else places(main,s.places,all)}
+  const open=x=>{o.look(same(x));item=same(x);pages.first('spots');o.again()},all={...o,open},main=document.createElement('div');side(box,s.places,s.here,all);main.className='main';box.append(main)
+  trailOf(main,s.here,all,!!s.found)
+  if(s.found)results(main,s.found[0],s.found[1],all);else if(s.here)hold(main,s.here,all);else places(main,s.places,all)
   if(s.none)el(main,'none','p',s.none)
   el(main,'credit','p',t('Images du jeu')+' : © CCP hf.')
   const x=item&&s.every.find(y=>y.type&&same(y)===item);if(!x)item=null
   if(x){
    const card=el(box,'peek');card.setAttribute('role','complementary');card.setAttribute('aria-label',x.item);const head=el(card,'upper');picture(head,x,64);const b=el(head,'name','b',x.item);b.append(copyButton(x.item))
-   const shut=button(head,'secondary shut','×',()=>{item=null;o.again()});shut.setAttribute('aria-label',t('Fermer'))
+   const shut=button(head,'secondary shut','×',o.shut);shut.setAttribute('aria-label',t('Fermer'))
    const dl=node(card,'dl','');for(const [k,v] of facts(s.every,x)){node(dl,'dt',k);node(dl,'dd',v)}
    where(el(card,'spots'),s.every,x,o.reach)
   }
   if(focus)[...box.querySelectorAll('[data-key]')].find(e=>e.dataset.key===focus)?.focus()
  }
- return {on:()=>on,set,show,places,hold,results,facts,where,close(){item=null},clear(){item=null;limits.clear()}}
+ return {on:()=>on,set,trail:trailOf,picked:()=>item,pick(x){item=x||null},show,places,hold,results,facts,where,close(){item=null},clear(){item=null;limits.clear()}}
 })()
