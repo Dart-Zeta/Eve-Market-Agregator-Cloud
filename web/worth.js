@@ -7,17 +7,10 @@ const worth=(()=>{
  const view={order:['value',-1]},started=()=>part.days.filter(d=>d.value[mode]!=null)
  const signed=v=>(v>=.5?'+':'')+finance.kit.minus(v),short=v=>analysis.tools.short(v)
  const cls=v=>v>=.5?'gain':v<=-.5?'loss':'',percent=v=>(v>0?'+':'')+finance.kit.percent(v)
- // Fees and taxes the player usually pays on a sale, over the last 90 days.
- function charges(people){
-  const from=Date.now()-90*day,own=r=>people.has(r.character)&&Date.parse(r.date)>=from,sum=(list,of)=>list.reduce((v,x)=>v+of(x),0),value=r=>r.total*r.price
-  const paid=kind=>sum(book.fees.filter(f=>f.kind===kind&&own(f)),f=>-f.amount),sold=sum(book.rows.filter(r=>r.mode==='trades'&&!r.buy&&own(r)),value),placed=sum(book.rows.filter(r=>['open','closed'].includes(r.mode)&&own(r)),value)
-  const rate=(a,b,most)=>b>0&&a>0?Math.min(most,a/b):0
-  return {tax:rate(paid('transaction_tax'),sold,.15),broker:rate(paid('brokers_fee'),placed,.1)}
- }
  // One line per item and place, with the unrealised gain. The cost is the average purchase price of the whole profile, for the quantity whose purchase was seen,
  // shared among the lines of the item by quantity. The broker's fee of what is on sale is already paid: only the tax is left.
  function items(people){
-  const costs=profit.costs(),all=new Map(),mine=new Map(),sale=new Map(),{tax,broker}=charges(people),other=mode===1?1:2,here=x=>x.type+'|'+x.place
+  const costs=profit.costs(),all=new Map(),mine=new Map(),sale=new Map(),{tax,broker}=least.usual(people),other=mode===1?1:2,here=x=>x.type+'|'+x.place
   for(const r of book.rows)if(r.mode==='stock'&&!r.copy||r.mode==='open'&&!r.buy)all.set(r.type,(all.get(r.type)||0)+(r.mode==='stock'?r.total:r.left))
   for(const r of book.rows)if(r.mode==='open'&&!r.buy&&people.has(r.character)){const k=r.type+'|'+r.location;sale.set(k,(sale.get(k)||0)+r.left)}
   for(const x of data.lines)mine.set(x.type,(mine.get(x.type)||0)+x.quantity)

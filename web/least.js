@@ -20,13 +20,15 @@ const least=(()=>{
    if(r.buy)plus(filled,r.type,r.total-r.left);else if(r.mode==='open')plus(held,r.type,r.left)
   }
   const rate=(x,paid,base,most)=>x&&x[paid]>0&&x[base]>0?Math.min(most,x[paid]/x[base]):null
-  const rates=who=>{
-   const own=sums.get(who),find=(paid,base,most)=>{let v=rate(own,paid,base,most);if(v!=null)return [v,0];v=rate(all,paid,base,most);return v!=null?[v,1]:[basic[paid],2]}
+  const rates=own=>{
+   const find=(paid,base,most)=>{let v=rate(own,paid,base,most);if(v!=null)return [v,0];v=rate(all,paid,base,most);return v!=null?[v,1]:[basic[paid],2]}
    const [tax,a]=find('tax','sold',.15),[broker,b]=find('broker','placed',.1)
    return {tax,broker,source:Math.max(a,b)}
   }
   const known=new Map()
-  return book.least={held,rates:who=>{if(!known.has(who))known.set(who,rates(who));return known.get(who)},
+  // The chosen characters together, for the valuation of the stock.
+  const usual=people=>{const own={tax:0,sold:0,broker:0,placed:0};for(const who of people.keys())for(const k in own)own[k]+=sums.get(who)?.[k]||0;return rates(own)}
+  return book.least={held,usual,rates:who=>{if(!known.has(who))known.set(who,rates(sums.get(who)));return known.get(who)},
    // Only a purchase made by a buy order carried a broker's fee.
    ordered:type=>bought.get(type)?Math.min(1,(filled.get(type)||0)/bought.get(type)):0}
  }
@@ -50,5 +52,5 @@ const least=(()=>{
   [t('Origine des taux'),t(['Frais réels de ce personnage sur 90 jours','Frais réels de tous vos personnages sur 90 jours','Taux de base du jeu, faute de frais connus'][x.source])]]
  // Where the competitor stands, for an undercut order.
  const against=(x,rival)=>x?.min==null?'':t(rival<x.min?'Sous le minimum':'Au-dessus du minimum')
- return {of,text,lines,against,title:x=>lines(x).map(l=>l.join(' : ')).join('\n')}
+ return {of,usual:people=>read().usual(people),text,lines,against,title:x=>lines(x).map(l=>l.join(' : ')).join('\n')}
 })()

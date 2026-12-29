@@ -32,6 +32,7 @@ const functions={
  rankpick:'Choix dans le Palmarès',
  stockfilter:'Filtres du stock',
  shelffilter:'Filtres et dépliage du stock par rangement',
+ shelfview:'Stock par rangement en images',
  mapfilter:'Filtres de la carte',
  place:'Nom donné à une structure',
  reviewpick:'Choix d’un personnage dans l’analyse du stock',

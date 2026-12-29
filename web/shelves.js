@@ -109,6 +109,12 @@ const shelves=(()=>{
   const on=Array(name.length).fill(false);for(const w of words)for(let at=low.indexOf(w);at>=0;at=low.indexOf(w,at+1))on.fill(true,at,at+w.length)
   for(let n=0;n<name.length;){let m=n;while(m<name.length&&on[m]===on[n])m++;if(on[n])node(el,'mark',name.slice(n,m));else el.append(name.slice(n,m));n=m}
  }
+ // Search by name in every line: the ships and containers found, then the items found.
+ const search=(list,words)=>[list.filter(x=>boxFits(x,words)),list.filter(x=>x.kind==='item'&&fits(x.item,words))]
+ // What is inside a container found is already in its value.
+ const alone=([a,b])=>[...a,...b].filter(x=>{for(let up=x.up;up;up=up.up)if(a.includes(up))return false;return true})
+ // From the place down to a thing.
+ const down=x=>x.up?[...down(x.up),x]:[x]
  // Why there is nothing to show, or null.
  function waiting(){load();return book.nestsFailed?'Connexion impossible':!book.nests?'En cours…':!book.nests.length?book.rows.some(r=>r.mode==='stock')?'Cet écran se remplit au prochain import : EMA lit alors le contenu de vos vaisseaux et conteneurs.':'Aucun stock enregistré':null}
  const missing=people=>[...people.values()].filter(p=>p.stocked&&!book.nests.some(([c])=>c===p.id)).map(p=>p.name).join(', ')
@@ -119,10 +125,13 @@ const shelves=(()=>{
   choices('boxCategory',cats,cats);placeChoices('boxPlace',new Set(whole.map(x=>x.id)))
   assetNotes(people,'boxBasis','boxDate','boxWarning');const late=missing(people);if(late)finance.kit.say(note,[t('Contenu pas encore lu, au prochain import')+' : '+late])
   $('boxBasis').textContent=t(prices?'Valeur estimée au prix moyen de CCP, sans les objets en vente. La valeur d’un vaisseau ou d’un conteneur comprend son contenu.':asking?'En cours…':'Prix CCP indisponibles pour le moment.')
+  const pictures=gallery.on();views(pictures);if(pictures)$('boxName').value=''
   const item=typed('boxFind'),box=typed('boxName'),ofCategory=x=>!picked.boxCategory||picked.boxCategory.has(x.cat)
   const list=places.filter(x=>!picked.boxPlace||picked.boxPlace.has(x.id)).map(x=>keep(x,ofCategory)).filter(Boolean),flat=item.length||box.length,sum=a=>a.reduce((v,x)=>v+(x.value||0),0)
   const chosen=list.map(x=>keep(x,x=>ofCategory(x)&&inKind(x))).filter(Boolean),lines=visible(chosen,picked.boxCategory);let rows,root=null,hidden=false,counted=visible(list,picked.boxCategory).flatMap(x=>x.kids)
-  if(flat){
+  if(pictures&&flat){
+   rows=search(all(pruned(chosen)),item);hidden=hides(chosen,x=>fits(x.item,item));counted=alone(search(all(pruned(list)),item))
+  }else if(flat){
    const within=x=>!!x.up&&(boxFits(x.up,box)||within(x.up))
    // Both names typed: the items kept in the ships and containers found.
    rows=all(item.length?list:pruned(list)).filter(x=>x.kind!=='place'&&(item.length?fits(x.item,item)&&(!box.length||within(x)):boxFits(x,box))).map(x=>({...x,trail:trail(x),size:x.kids.length,value:item.length?x.own:x.value}));inside=null
@@ -133,6 +142,7 @@ const shelves=(()=>{
    root=inside&&(all(lines).find(x=>x.key===inside)||all(pruned(chosen)).find(x=>x.key===inside));if(!root)inside=null
    hidden=hides(chosen);rows=root?[root]:lines
   }
+  if(pictures){drawPictures({whole,places,chosen,lines,rows,flat,root,hidden,counted,every,people});return}
   const seen=counted.filter(inKind);blocks($('boxKinds'),places,counted,()=>renderBook());$('boxKinds').classList.add('natures')
   $('boxOwn').setAttribute('aria-checked',String(owned));$('boxOwn').disabled=!owned&&!anyOwned(whole);$('boxFitted').setAttribute('aria-checked',String(fittings))
   if(!fittings&&prices&&!item.length&&every.some(x=>x.fitted))$('boxBasis').textContent+=' '+t('Les modules montés sont masqués, mais comptés dans la valeur des vaisseaux.')
@@ -188,9 +198,39 @@ const shelves=(()=>{
   }
   if(focus)[...wrap.querySelectorAll('[data-key]')].find(e=>e.dataset.key===focus)?.focus()
  }
+ // List or pictures: what each one needs around it.
+ function views(pictures){
+  $('boxGallery').hidden=!pictures;for(const id of ['boxRows','boxNameField','boxOpen','boxClose'])$(id).hidden=pictures
+  if(pictures){$('boxPages').hidden=$('boxBack').hidden=true;$('boxRows').replaceChildren()}else{$('boxGallery').replaceChildren();for(const id of ['boxCards','boxKinds','boxKindsName'])$(id).hidden=false}
+  $('boxFindName').textContent=t(pictures?'Objet, vaisseau ou conteneur':'Nom de l’objet')
+  for(const [id,on] of [['boxList',!pictures],['boxPictures',pictures]])$(id).setAttribute('aria-pressed',String(on))
+ }
+ // The same lines and the same values as the list, drawn by gallery.js.
+ function drawPictures({whole,places,chosen,lines,rows,flat,root,hidden,counted,every,people}){
+  const again=()=>renderBook(),sum=a=>a.reduce((v,x)=>v+(x.value||0),0),top=!flat&&!root,box=$('boxGallery')
+  $('boxOwn').setAttribute('aria-checked',String(owned));$('boxOwn').disabled=!owned&&!anyOwned(whole);$('boxFitted').setAttribute('aria-checked',String(fittings))
+  if(!fittings&&prices&&every.some(x=>x.fitted))$('boxBasis').textContent+=' '+t('Les modules montés sont masqués, mais comptés dans la valeur des vaisseaux.')
+  if(top&&prices&&sum(lines)!==sum(chosen))$('boxBasis').textContent+=' '+t(leftOut)
+  // Inside a place, the blocks are those of the place, drawn with it.
+  for(const id of ['boxCards','boxKinds','boxKindsName'])$(id).hidden=!top&&!flat
+  if(top||flat){blocks($('boxKinds'),places,counted,again);$('boxKinds').classList.add('natures')}else $('boxKinds').replaceChildren()
+  const found=flat?alone(rows):[];finance.kit.cards($('boxCards'),flat?[['Total des lignes trouvées',amount(sum(found)),'','',sum(found)],['Rangements trouvés',count(rows[0].length),''],['Objets trouvés',count(rows[1].length),'']]:[['Valeur du stock rangé',amount(sum(lines)),'','',sum(lines),'shelf'],['Lieux',count(lines.length),'']])
+  gallery.show(box,{places:lines,here:root,found:flat?rows:null,every,none:(flat?rows[0].length+rows[1].length:root||lines.length)?'':t(hidden?onlyFitted:every.length?'Aucun résultat avec ces filtres':'Aucun stock enregistré')},{again,path:down,
+   full:root&&all(chosen).find(x=>x.key===root.key),go(key){gallery.close();visitThing(key);again();toTop()},reach(x){reach(x,chosen);again();toTop()},
+   blocks:row=>{const all=places.filter(x=>x.key===root.key);blocks(row,all,counted.filter(x=>x.up.key===root.key),again)}})
+ }
+ function toTop(){if($('boxGallery').getBoundingClientRect().top<0)$('boxGallery').scrollIntoView()}
+ // Goes inside a place, a ship or a container, or back to every place without a key.
+ function visitThing(key){$('boxFind').value='';inside=key||null;for(const k of ['ships','crates','things','fitted'])pages.first(k)}
+ // Goes where a thing is kept, even when a filter hides it.
+ function reach(x,list){
+  if(!all(list).some(y=>y.key===x.key)){picked.boxCategory=picked.boxKind=picked.boxPlace=null;owned=false}
+  if(x.fitted)fittings=true
+  visitThing(x.up.key)
+ }
  function unfold(x,once){if(!x.kids.length)return;opened.add(x.key);for(const k of under(x))if(!once||k.kind==='part')unfold(k,once)}
  // A ship or container alone on the screen, already open with its parts.
  function enter(key){inside=key;for(const k of ['','/f','/c'])opened.add(key+k)}
- document.addEventListener('DOMContentLoaded',()=>{$('boxBack').onclick=()=>{inside=null;render(chosenPeople())};$('boxOwn').onclick=()=>{own(!owned);firstPages();renderBook()};$('boxFitted').onclick=()=>{show(!fittings);firstPages();renderBook()}})
- return {render,inKind,blocks,hides,onlyFitted,show,shown:()=>fittings,own,owned:()=>owned,anyOwned,chosenPlaces,changed:()=>fittings||owned,reset,pruned,tag,natureName:x=>x.nature?t(natures[x.nature]):'',tree,keep,under,all,trail,waiting,missing,things,fits,boxFits,sorted:order,at:()=>inside,go(key){inside=key},clear(){inside=null;reset();opened.clear();limits.clear();sort={by:'value',way:-1};for(const id of ['boxCards','boxKinds','boxNote','boxRows','boxPages','boxBasis','boxDate','boxWarning'])$(id).replaceChildren()}}
+ document.addEventListener('DOMContentLoaded',()=>{$('boxBack').onclick=()=>{inside=null;render(chosenPeople())};for(const [id,on] of [['boxList',false],['boxPictures',true]])$(id).onclick=()=>{gallery.set(on);if(!on&&inside)enter(inside);pages.first();renderBook()};$('boxOwn').onclick=()=>{own(!owned);firstPages();renderBook()};$('boxFitted').onclick=()=>{show(!fittings);firstPages();renderBook()}})
+ return {icon,search,alone,reach,render,inKind,blocks,hides,onlyFitted,show,shown:()=>fittings,own,owned:()=>owned,anyOwned,chosenPlaces,changed:()=>fittings||owned,reset,pruned,tag,natureName:x=>x.nature?t(natures[x.nature]):'',tree,keep,under,all,trail,waiting,missing,things,fits,boxFits,sorted:order,at:()=>inside,go(key){inside=key},clear(){gallery.clear();$('boxGallery').replaceChildren();inside=null;reset();opened.clear();limits.clear();sort={by:'value',way:-1};for(const id of ['boxCards','boxKinds','boxNote','boxRows','boxPages','boxBasis','boxDate','boxWarning'])$(id).replaceChildren()}}
 })()

@@ -2,7 +2,7 @@
 window.emaDemo=(()=>{
  const own={}
  let data,example=true,serial=0
- const names={30000144:'Perimeter',10000002:'The Forge'},buyers=[[101,'Kara Voss',201,'Voss Logistics'],[102,'Milo Tarn',202,'Tarn Industries'],[103,'Ilya Renn',203,'Northern Haulers'],[104,'Oda Kessler',201,'Voss Logistics'],[105,'Brann Holt',204,'Red Lantern Trade'],[106,'Sefa Lind',202,'Tarn Industries'],[107,'Jorun Vale',205,'Quiet Harbor'],[108,'Tess Aldmoor',203,'Northern Haulers'],[109,'Nils Ordan',204,'Red Lantern Trade'],[110,'Vera Quill',205,'Quiet Harbor'],[111,'Emric Sand',206,'Ashen Road'],[112,'Lio Marsk',201,'Voss Logistics']]
+ const names={30000144:'Perimeter',10000002:'The Forge'},buyers=[[101,'Lirka Dhoumel',201,'Dhoumel Logistics'],[102,'Milo Tarn',202,'Tarn Industries'],[103,'Ilya Renn',203,'Northern Haulers'],[104,'Oda Kessler',201,'Dhoumel Logistics'],[105,'Brann Holt',204,'Red Lantern Trade'],[106,'Sefa Lind',202,'Tarn Industries'],[107,'Jorun Vale',205,'Vendrask Harbor'],[108,'Tess Aldmoor',203,'Northern Haulers'],[109,'Nils Ordan',204,'Red Lantern Trade'],[110,'Vera Quill',205,'Vendrask Harbor'],[111,'Emric Sand',206,'Teskil Road'],[112,'Lio Marsk',201,'Dhoumel Logistics']]
  const items=[[34,4.35,1000000],[12005,175000000,4],[626,14500000,12],[44992,6120000,40],[35,12.15,500000],[2456,462000,120]]
  const places=[60003760,60008494,60011866,60004588]
  function profileOf(people){
@@ -15,7 +15,7 @@ window.emaDemo=(()=>{
   return accounts
  }
  function sample(){
-  const people=[['Orion','Aris',1,2450000000],['Orion','Nova',2,380000000],['Lyra','Sol',3,91000000],['Lyra','Tala',4,12500000]],rows=[],fees=[]
+  const people=[['Orion','Arisko Vendemar',1,2450000000],['Orion','Novelia Trasken',2,380000000],['Lyra','Solmek Ardvane',3,91000000],['Lyra','Talira Quenvost',4,12500000]],rows=[],fees=[]
   const charge=({character,date,buy,price,total},n)=>{
    fees.push({character,ref:String(30000+n),date,kind:'brokers_fee',amount:-price*total*0.015})
    if(!buy)fees.push({character,ref:String(40000+n),date,kind:'transaction_tax',amount:-price*total*0.034})
@@ -167,8 +167,8 @@ window.emaDemo=(()=>{
   const fr=lang==='fr',day=n=>Date.now()-n*86400000,official=(id,at,text)=>({id,admin:true,name:null,mine:false,at,text,votes:votes[id]})
   return [
    {id:3,admin:false,name:'Rusty Hauler',mine:true,votes:votes[3],kind:'idea',at:day(1.2),title:fr?'Exporter le Palmarès':'Export the ranking',text:fr?'Pouvoir enregistrer la liste de mes meilleurs clients dans un fichier.':'Being able to save the list of my best clients in a file.',posts:[official(5,day(.4),fr?'Bonne idée, je l’ajoute à la liste des prochaines évolutions.':'Good idea, I am adding it to the list of the next changes.')]},
-   {id:2,admin:false,name:'Quiet Miner',mine:false,votes:votes[2],kind:'question',at:day(3),title:fr?'Prévision combinée':'Combined forecast',text:fr?'Que veut dire « prudent » exactement ?':'What does “cautious” mean exactly?',posts:[official(4,day(2.7),fr?'Vous avez 9 chances sur 10 de faire au moins aussi bien.':'You have 9 chances out of 10 of doing at least as well.')]},
-   {id:1,admin:false,name:'Jita Tourist',mine:false,votes:votes[1],kind:'problem',at:day(6),title:fr?'Carte lente sur mon téléphone':'Slow map on my phone',text:fr?'La carte met plusieurs secondes à s’ouvrir.\nLe reste est rapide.':'The map takes several seconds to open.\nThe rest is fast.',posts:[]}]
+   {id:2,admin:false,name:'Quiet Drillbit',mine:false,votes:votes[2],kind:'question',at:day(3),title:fr?'Prévision combinée':'Combined forecast',text:fr?'Que veut dire « prudent » exactement ?':'What does “cautious” mean exactly?',posts:[official(4,day(2.7),fr?'Vous avez 9 chances sur 10 de faire au moins aussi bien.':'You have 9 chances out of 10 of doing at least as well.')]},
+   {id:1,admin:false,name:'Quenvost Wanderer',mine:false,votes:votes[1],kind:'problem',at:day(6),title:fr?'Carte lente sur mon téléphone':'Slow map on my phone',text:fr?'La carte met plusieurs secondes à s’ouvrir.\nLe reste est rapide.':'The map takes several seconds to open.\nThe rest is fast.',posts:[]}]
  }
  return async(action,params)=>{
   if(action==='language'){lang=params.lang;setTimeout(label)}

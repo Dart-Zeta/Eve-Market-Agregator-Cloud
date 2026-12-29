@@ -47,6 +47,7 @@ La version Web est indépendante des programmes Windows décrits plus haut. Raci
 | web/zone.js, news.js | Fuseau horaire choisi, liste des nouveautés (à compléter à chaque publication) |
 | web/functions.js, uses.js | Liste des fonctions comptées et comptage sans nom |
 | web/charts.js, ranking.js, map.js, finance.js, profit.js, gains.js | Écrans Analyse, Palmarès, Carte, Bilan, Trésorerie, Centres de profit, Bénéfice par objet et Prévision |
+| web/shelves.js, gallery.js | Écran Par rangement : contenu et liste, puis vue en images |
 | web/mobile.js | Vue simplifiée pour smartphone |
 | web/admin.html, admin.js | Administration : Comptes connectés et Système, sans ordre, prix ni solde |
 | web/texts.js | Textes générés par `python scripts/web_texts.py` depuis player.tsv, scripts/preview.tsv, web.tsv et web-more.tsv (islandais, néerlandais, coréen, japonais) |

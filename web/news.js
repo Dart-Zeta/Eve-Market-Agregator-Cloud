@@ -2,6 +2,9 @@
 // Add an entry at each release, with the same number as "release" in lib/config.js, and its texts in every language.
 // "list" holds what EMA can do, "look" what only changes the interface and its ease of use.
 const releases=[
+ {id:39,at:'2026-12-29T07:30:00Z',list:[
+  '« Par rangement » peut s’afficher en images : vos stations, vos vaisseaux, vos conteneurs et leur contenu avec les images du jeu. Choisissez « Images » à côté de « Liste ». Un clic sur un objet montre tous les endroits où il se trouve.'],look:[
+  'Dans « Valorisation », le gain latent est plus juste pour les joueurs inscrits récemment : leurs frais étaient sous-estimés.']},
  {id:38,at:'2026-12-28T17:00:00Z',list:[
   'Nouvel écran « Bénéfice par objet » (Beta) dans les Finances : ce que chaque objet vendu vous a vraiment rapporté, après son coût d’achat et ses frais. Les points d’information expliquent le calcul.',
   'Un canal de discussion réunit les joueurs dans EVE Online : « EMA cloud ». Son nom est en bas de page et dans « À propos ».',

@@ -39,7 +39,7 @@ const phone=(()=>{
  function detail(title,tag,cls,rows){
   const box=$('phoneSheet'),list=$('phoneFacts');$('phoneName').replaceChildren(title+' ');if(tag)node($('phoneName'),'span',tag).className=cls
   list.replaceChildren();for(const [k,v] of rows)if(v!=null&&v!==''&&v!==false){node(list,'dt',k);node(list,'dd',v)}
-  $('phoneCopy').replaceChildren(copyButton(title));node($('phoneCopy'),'span',t('Copier le nom'))
+  $('phoneSpots').replaceChildren();$('phoneCopy').replaceChildren(copyButton(title));node($('phoneCopy'),'span',t('Copier le nom'))
   box.showModal();box.scrollTop=0 // the browser scrolls to the first button, at the bottom
  }
  // First lines, then more on demand: no page numbers on a phone.
@@ -163,11 +163,16 @@ const phone=(()=>{
    flip('phoneFitted','Modules montés',shelves.shown(),shelves.show)
    if(!shelves.shown()&&!words.length)node(box,'p',t('Les modules montés sont masqués, mais comptés dans la valeur des vaisseaux.')).className='phoneTotal'
   }
+  // List or pictures, on every step. The pictures are drawn by gallery.js, with the same lines and values.
+  pair(box,[['list',t('Liste')],['pictures',t('Images')]],gallery.on()?'pictures':'list',x=>gallery.set(x==='pictures'))
+  const view=gallery.on()&&(()=>{const el=document.createElement('div');el.className='gallery';return el})(),every=shelves.all(held).filter(x=>x.kind!=='place')
+  const go=key=>{shelves.go(key);$('phoneFind').value='';pages.first();renderBook();scrollTo(0,0)},credit=()=>{const p=node(view,'p',t('Images du jeu')+' : © CCP hf.');p.className='credit'}
+  const o={again:renderBook,go,full:here&&shelves.all(chosen).find(x=>x.key===here.key),blocks:row=>shelves.blocks(row,[here],whole.find(x=>x.key===here.key)?.kids||[],()=>{slid=row.scrollLeft;renderBook();const now=$('phoneBody').querySelector('.natures');if(now)now.scrollLeft=slid}),
+   open(x){detail(x.item,x.copy?t('Copie de plan'):x.category,'',gallery.facts(every,x));gallery.where($('phoneSpots'),every,x,y=>{$('phoneSheet').close();$('phoneFind').value='';shelves.reach(y,chosen);pages.first();renderBook();scrollTo(0,0)})}}
   if(words.length){
-   const every=shelves.all(shelves.pruned(whole)),search=list=>[list.filter(x=>shelves.boxFits(x,words)),list.filter(x=>x.kind==='item'&&shelves.fits(x.item,words))]
-   // What is inside a container found is already in its value.
-   const alone=([a,b])=>[...a,...b].filter(x=>{for(let up=x.up;up;up=up.up)if(a.includes(up))return false;return true})
+   const every=shelves.all(shelves.pruned(whole)),search=list=>shelves.search(list,words),alone=shelves.alone
    const [boxFound,items]=search(all).map(shelves.sorted),once=alone([boxFound,items]),hidden=shelves.hides(chosen,x=>shelves.fits(x.item,words));card(t('Total des lignes trouvées')+' : '+count(boxFound.length+items.length),sum(once));tools(alone(search(every)))
+   if(view&&boxFound.length+items.length){box.append(view);gallery.results(view,boxFound,items,o);credit();return}
    if(boxFound.length){node(box,'h3',t('Rangements trouvés')+' : '+count(boxFound.length));many(box,boxFound,(lines,x)=>lineOf(lines,x,true),'','phoneBoxes')}
    if(items.length){node(box,'h3',t('Objets trouvés')+' : '+count(items.length));many(box,items,(lines,x)=>lineOf(lines,x,true),'','phone')}
    if(!boxFound.length&&!items.length)node(box,'p',t(hidden?shelves.onlyFitted:'Aucun résultat avec ces filtres')).className='none'
@@ -175,6 +180,7 @@ const phone=(()=>{
   }
   if(here){
    const up=here.up,back=node(box,'button','‹ '+(up?up.short||up.name:t('Tous les lieux')),()=>{shelves.go(up?.key||null);pages.first();renderBook();scrollTo(0,0)});back.type='button';back.className='link phoneUp'
+   if(view){box.append(view);gallery.hold(view,here,o);credit();return}
    const top=node(box,'div','');top.className='phoneCard';node(top,'p',here.kind==='place'?t('Lieu'):[here.label&&here.item,shelves.natureName(here),here.person,here.account].filter(Boolean).join(' · '));const b=node(top,'b',here.short||here.name);if(here.kind==='box')b.append(copyButton(here.label||here.item));if(here.short&&here.short!==here.name)node(top,'p',here.name);node(top,'p',prices?worth(here)+' ISK · '+shelves.things(here.kids.length):'—')
    if(here.kind==='place'&&canRename(here.id)){const line=node(top,'div','');line.className='named';renameTools(line,here.id,here.name)}
    const kids=shelves.under(here),parts=kids.filter(x=>x.kind==='part'),own=kids.filter(x=>x.kind!=='part')
@@ -185,6 +191,7 @@ const phone=(()=>{
    return
   }
   card(t('Valeur du stock rangé'),sum(places),'shelf');tools(whole.flatMap(x=>x.kids));const late=shelves.missing(people);if(late)node(box,'p',t('Contenu pas encore lu, au prochain import')+' : '+late).className='phoneTotal'
+  if(view&&places.length){box.append(view);gallery.places(view,places,o);credit();warn(box,people);return}
   many(box,shelves.sorted(places),(lines,x)=>{line(lines,x.short,(x.short===x.name?'':x.name+' · ')+shelves.things(x.kids.length),worth(x)+' ›','','',enter(x),null)},picked.boxKind||shelves.owned()?'Aucun résultat avec ces filtres':'Aucun stock enregistré');warn(box,people)
  }
  // Same totals as the full view, one block at a time, on the whole history.
@@ -246,5 +253,5 @@ const phone=(()=>{
  })
  return {on,frame,render,people,detail,shortScreen:()=>on()&&simple.includes(screen),
   entered(){$('phoneFind').value='';shelves.go(null);if($('phoneSheet').open)$('phoneSheet').close();if(on())scrollTo(0,0)},
-  clear(){block='who';allDays=null;side='sell';behind=false;$('phoneFind').value='';$('phoneBody').replaceChildren();$('phoneFacts').replaceChildren();$('phoneName').replaceChildren();$('phoneCopy').replaceChildren();if($('phoneSheet').open)$('phoneSheet').close()}}
+  clear(){block='who';allDays=null;side='sell';behind=false;$('phoneFind').value='';$('phoneBody').replaceChildren();$('phoneFacts').replaceChildren();$('phoneName').replaceChildren();$('phoneCopy').replaceChildren();$('phoneSpots').replaceChildren();if($('phoneSheet').open)$('phoneSheet').close()}}
 })()
