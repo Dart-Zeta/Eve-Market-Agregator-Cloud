@@ -13,12 +13,6 @@ const profit=(()=>{
  }
  // What each sale cost, at the moving average price paid by the whole profile. known: part of the sale whose purchase was seen.
  // Each fee goes to the place of the sale or order made at the same moment by the same character. CCP gives no other link.
- const trail=list=>list.map(r=>({r,at:Date.parse(r.date)})).sort((x,y)=>x.at-y.at||y.r.buy-x.r.buy)
- // One trade on what is held of an item (h: units, value): the units of a sale whose purchase was seen, and their cost.
- function move(h,r){
-  if(r.buy){h.n+=r.total;h.v+=r.total*r.price;return null}
-  const n=Math.min(h.n,r.total),cost=h.n?h.v*n/h.n:0;h.n-=n;h.v=h.n?h.v-cost:0;return {n,cost}
- }
  // The story of one item: each purchase and sale, with what was held before (was) and after (now).
  function story(type){
   const h={n:0,v:0};return trail(book.rows.filter(r=>r.mode==='trades'&&r.type===type)).map(({r,at})=>{const was={...h},seen=move(h,r);return {r,at,was,now:{...h},...seen}})

@@ -61,4 +61,6 @@ Analyse : toujours donner un gain net, quitte à compter les frais à zéro avec
 
 Finances : une présentation de bilan d’entreprise, simplifiée mais réaliste. GitHub : messages et nouveaux commentaires du code en anglais.
 
+Fonctions à l’essai (31 décembre 2026) : trois écrans réservés à l’administrateur, dans l’Administration, pour ses propres personnages. Ne pas les ouvrir aux joueurs ni les annoncer dans Nouveautés sans demande de Patrick.
+
 Smartphone : une vue simplifiée qui garde l’essentiel, la synthèse et les dernières exécutions en premier, avec l’import. La vue complète pour ordinateur ne change pas.

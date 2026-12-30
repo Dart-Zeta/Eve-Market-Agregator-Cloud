@@ -148,6 +148,20 @@ export async function compare(uids,until,guard=()=>{}){
  }catch(e){console.warn('EMA competitors',e.reason||'failed')}
  return left
 }
+// The market around the items asked by the trial screens of the administration: [type, place, buy, own price or 0].
+// Answers, in the same order, null when nothing could be read, or {best, ahead, orders, sell, open, at}: best price of the others on that side, quantity and number
+// of their orders with a better price than the own one, their lowest sell price. open is false where CCP lists no order at all, as in a private structure.
+export async function around(uid,d,list,until){
+ const own=new Set(await store.standing(uid)),areas=new Map(chars(d).flatMap(c=>Object.entries(c.areas||{}).map(([place,[region]])=>[Number(place),region])))
+ const key=([type,place])=>{const area=marketOf(type,regionOf(place)||areas.get(place));return area&&area+'/'+type},found=new Map(),queue=[...new Set(list.map(key).filter(Boolean))]
+ await Promise.all(Array.from({length:12},async()=>{for(let k;Date.now()<until&&(k=queue.shift());){const book=await bookOf(...k.split('/').map(Number));if(book)found.set(k,book)}}))
+ return list.map(x=>{
+  const [type,place,buy,price]=x,k=key(x),book=found.get(k);if(k&&!book)return null
+  const there=book?.get(type===plexItem?0:place),others=n=>(there?.[n]||[]).filter(o=>!own.has(o[1])),side=others(buy?4:3),pick=(a,way)=>a.length?a.reduce((v,o)=>way*o[0]>way*v?o[0]:v,a[0][0]):0
+  const better=price?side.filter(o=>buy?o[0]>price:o[0]<price):[]
+  return {best:pick(side,buy?1:-1),ahead:better.reduce((n,o)=>n+o[2],0),orders:better.length,sell:pick(others(3),-1),open:!!k&&(!!there||place<1e12),at:book?.at||0}
+ })
+}
 export async function dispatch(action,p,token){
  let uid,current,d
  const guard=x=>{requireOk(x.sessions[hash(token)]>Date.now()&&chars(x).some(c=>c.id===current&&c.status!=='transfer'),403)}
@@ -439,6 +453,12 @@ export async function dispatch(action,p,token){
    requireOk(Array.isArray(p.ids)&&p.ids.length<=500&&p.ids.every(x=>Number.isSafeInteger(x)&&x>0))
    const found=p.ids.length?await whois([...new Set(p.ids)]):{}
    return {corporations:Object.fromEntries(Object.entries(found).filter(([,x])=>x?.[2]).map(([cid,x])=>[cid,x[2]]))}
+  }
+  if(action==='admin-market'){
+   // Trial screens. The administrator's own items and orders only: nothing about a player is read or sent back.
+   const whole=x=>Number.isSafeInteger(x)&&x>0
+   requireOk(Array.isArray(p.items)&&p.items.length<=100&&p.items.every(x=>Array.isArray(x)&&x.length===4&&whole(x[0])&&x[0]<2147483648&&whole(x[1])&&typeof x[2]==='boolean'&&Number.isFinite(x[3])&&x[3]>=0))
+   return {market:p.items.length?await around(uid,d,p.items,Date.now()+45000):[]}
   }
   if(action==='admin-reset'){
    requireOk(p.confirm===true&&typeof p.ref==='string')

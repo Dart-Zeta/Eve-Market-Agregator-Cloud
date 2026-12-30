@@ -1214,6 +1214,23 @@ test('containers: same totals as the stock, nested ships, names, owner only',asy
  await store.reseal?.();assert.equal((await read(token))[0][1].length,2)
  await dispatch('erase',{account:p.accounts[0].id,confirm:true},token);assert.deepEqual(await read(token),[])
 })
+test('trial screens: market around the own orders, for the administrator only',async()=>{
+ fresh();const J=60003760,S=1035466617946,line=(order_id,price,volume_remain,is_buy_order=false,location_id=J)=>({order_id,price,volume_remain,is_buy_order,location_id}),seen=[]
+ world.routes.orders=({cid})=>reply(cid===90000001?[order(1,{is_buy_order:false}),order(2,{is_buy_order:true})]:[order(20,{is_buy_order:false})])
+ world.routes['markets/10000002/orders']=({url,options})=>{seen.push([url.search,options.headers]);return reply([line(1,9,50),line(20,1,1),line(30,8,100),line(31,8.5,40),line(32,9.5,5),line(33,2,7,false,60000000),line(2,3,10,true),line(40,4,11,true),line(41,5,12,true),line(42,6,99,true,60000000)])}
+ const {token,...p}=await login(),{result}=await add(token,'b','Second');for(const x of [cid(p,'Ana').id,cid(result,'Bo').id])await dispatch('sync',{id:x},token)
+ seen.length=0
+ const ask=items=>dispatch('admin-market',{items},token),{market:[sale,buy,plain,private_]}=await ask([[34,J,false,9],[34,J,true,3],[34,J,false,0],[34,S,false,9]])
+ // The orders of both characters of the profile are left out. Only better prices of the same station are ahead.
+ const {at,...rest}=sale;assert.deepEqual(rest,{best:8,ahead:140,orders:2,sell:8,open:true});assert(Math.abs(at-Date.now())<60000)
+ assert.deepEqual([buy.best,buy.ahead,buy.orders,buy.sell],[5,23,2,8]);assert.deepEqual([plain.best,plain.ahead],[8,0]);assert.equal(private_.open,false);assert.equal(private_.best,0)
+ assert.equal(seen.length,1);assert(!/Authorization|9000000|Ana/.test(JSON.stringify(seen)))
+ assert.deepEqual(await ask([]),{market:[]})
+ for(const bad of [null,[[34,J,false]],[['34',J,false,1]],[[34,J,1,1]],[[34,J,false,-1]],Array(101).fill([34,J,false,1])])await assert.rejects(ask(bad),{status:400})
+ // Without an answer from CCP: null, never "no competitor".
+ resetPause();world.routes['markets/10000002/orders']=()=>reply({},{status:503});assert.deepEqual(await ask([[34,J,false,9]]),{market:[null]})
+ const other=await login('c');await assert.rejects(dispatch('admin-market',{items:[]},other.token),{status:403});await assert.rejects(dispatch('admin-market',{items:[]},''))
+})
 test('competitors: cheapest order of the station, own orders left out, read with each import',async()=>{
  fresh();const S=1035466617946,seen=[],sale=(order_id,price,location_id=60003760,is_buy_order=false)=>({order_id,price,location_id,is_buy_order}),mine=(n,x)=>order(n,{is_buy_order:false,...x})
  // Mine: undercut, cheapest with an equal price beside, alone in its station, in a structure CCP lists, in one it does not, PLEX, a purchase.

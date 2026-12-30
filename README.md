@@ -49,7 +49,9 @@ La version Web est indépendante des programmes Windows décrits plus haut. Raci
 | web/charts.js, ranking.js, map.js, finance.js, profit.js, gains.js | Écrans Analyse, Palmarès, Carte, Bilan, Trésorerie, Centres de profit, Bénéfice par objet et Prévision |
 | web/shelves.js, gallery.js | Écran Par rangement : contenu et liste, puis vue en images |
 | web/mobile.js | Vue simplifiée pour smartphone |
-| web/admin.html, admin.js | Administration : Comptes connectés et Système, sans ordre, prix ni solde |
+| web/admin.html, admin.js | Administration : Comptes connectés, Fréquentation, Fonctions utilisées, Langues et Système, sans ordre, prix ni solde d’un joueur |
+| web/trials.js | Écrans à l’essai dans l’Administration : À racheter, À mettre en vente, Ordres à traiter, avec les seules données de l’administrateur |
+| web/book.js | Lecture des données du joueur, noms, montants et copie, partagés entre la page joueur et les écrans à l’essai |
 | web/texts.js | Textes générés par `python scripts/web_texts.py` depuis player.tsv, scripts/preview.tsv, web.tsv et web-more.tsv (islandais, néerlandais, coréen, japonais) |
 | web/api/ema.js, web/api/cron.js | Points d’entrée du serveur |
 | web/lib | Connexion CCP, lectures ESI, règles, stockages Blob et PostgreSQL |

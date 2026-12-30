@@ -1,4 +1,4 @@
-// Administration. Names and visits of each account, but no order, price, balance or token.
+// Administration. Names and visits of each account, but no order, price, balance or token of a player. The screens on trial (trials.js) show the administrator's own.
 const $=id=>document.getElementById(id)
 let lang=Object.hasOwn(labels,sessionStorage.lang)?sessionStorage.lang:'fr'
 const t=k=>texts[lang][k]||k
@@ -21,10 +21,12 @@ let fading
 $('statusClose').onclick=()=>{$('status').textContent='';$('status').className=''}
 function confirmReset(text){
  const box=$('dialog')
- $('dialogText').textContent=text;$('dialogCancel').textContent=t('Annuler');$('dialogOk').textContent=t('Réinitialiser l’historique')
+ $('dialogText').textContent=text;$('dialogCancel').hidden=false;$('dialogOk').className='danger';$('dialogCancel').textContent=t('Annuler');$('dialogOk').textContent=t('Réinitialiser l’historique')
  box.returnValue='';box.showModal();$('dialogCancel').focus()
  return new Promise(done=>{box.onclose=()=>done(box.returnValue==='ok')})
 }
+// An explanation, with one button to close it.
+function tell(text){$('dialogText').textContent=text;$('dialogCancel').hidden=true;$('dialogOk').className='';$('dialogOk').textContent=t('Fermer');$('dialog').onclose=null;$('dialog').showModal()}
 const day=v=>v?new Date(v).toLocaleString(localeOf(lang),{timeZone:'UTC',dateStyle:'short',timeStyle:'short'})+' EVE Time':'—'
 // everyone: with the administrators, for the report of the daily import.
 async function readPlayers(everyone=false){
@@ -112,21 +114,25 @@ function drawPlayers(){
 }
 // The address keeps the open menu after a reload.
 async function show(){
- const p=await api('profile'),view={'#system':'system','#usage':'usage','#functions':'functions','#languages':'languages'}[location.hash]||'players'
+ const p=await api('profile'),view={'#system':'system','#usage':'usage','#functions':'functions','#languages':'languages','#restock':'restock','#selling':'selling','#queue':'queue'}[location.hash]||'players',trial=trials.names.includes(view)
  if(p.lang)lang=p.lang
  document.documentElement.lang=lang
  document.querySelectorAll('[data-i]').forEach(n=>n.textContent=t(n.dataset.i))
  $('menu').setAttribute('aria-label',t('Menu'))
- for(const [id,on] of [['goPlayers',view==='players'],['goUsage',view==='usage'],['goFunctions',view==='functions'],['goLanguages',view==='languages'],['goSystem',view==='system']])if(on)$(id).setAttribute('aria-current','page');else $(id).removeAttribute('aria-current')
- menu.draw();$('screenTitle').textContent=t({system:'Système',usage:'Fréquentation',functions:'Fonctions utilisées',languages:'Langues',players:'Comptes connectés'}[view])
+ for(const [id,on] of [['goPlayers',view==='players'],['goUsage',view==='usage'],['goFunctions',view==='functions'],['goLanguages',view==='languages'],['goSystem',view==='system'],['goRestock',view==='restock'],['goSelling',view==='selling'],['goQueue',view==='queue']])if(on)$(id).setAttribute('aria-current','page');else $(id).removeAttribute('aria-current')
+ menu.draw();$('screenTitle').textContent=t({system:'Système',usage:'Fréquentation',functions:'Fonctions utilisées',languages:'Langues',players:'Comptes connectés',...(trial&&{[view]:trials.title(view)})}[view]);$('trialView').hidden=$('trialInfo').hidden=!trial;if(!trial)trials.leave()
  for(const v of ['players','usage','functions','languages','system'])$(v+'View').hidden=v!==view
- await({system:showSystem,usage:usage.show,functions:showFunctions,languages:showLanguages,players:showPlayers}[view])()
+ await({system:showSystem,usage:usage.show,functions:showFunctions,languages:showLanguages,players:showPlayers}[view]||(()=>trials.show(view,p)))()
 }
 $('goPlayers').onclick=()=>{location.hash='#accounts'}
 $('goUsage').onclick=()=>{location.hash='#usage'}
 $('goFunctions').onclick=()=>{location.hash='#functions'}
 $('goLanguages').onclick=()=>{location.hash='#languages'}
 $('goSystem').onclick=()=>{location.hash='#system'}
+$('goRestock').onclick=()=>{location.hash='#restock'}
+$('goSelling').onclick=()=>{location.hash='#selling'}
+$('goQueue').onclick=()=>{location.hash='#queue'}
+trials.start()
 window.onhashchange=()=>run(show)
 // A table that can be sorted, one line per row. columns: name, what it is sorted on, text; the first ones, up to "texts", are words. Nothing known: last, both ways.
 function grid(name,columns,rows,order,texts,ties,off,draw){
@@ -139,7 +145,7 @@ function grid(name,columns,rows,order,texts,ties,off,draw){
  })
  // On a phone the lines are cards without a header.
  pick.replaceChildren(...columns.map(([k],i)=>new Option(t(k),i)));pick.value=order.by;pick.onchange=()=>sortOn(+pick.value)
- for(const r of pages.show($(name+'sPages'),name+'s',rows,draw)){const tr=node(body,'tr','');tr.className=off(r)?'off':'';columns.forEach(([k,,write],i)=>{const td=node(tr,'td',write(r));td.className=i<texts?'':'num';td.dataset.label=t(k)})}
+ for(const r of pages.show($(name+'sPages'),name+'s',rows,draw)){const tr=node(body,'tr','');tr.className=off(r)?'off':'';columns.forEach(([k,,write],i)=>{const v=write(r),td=node(tr,'td',v instanceof Node?'':v);if(v instanceof Node)td.append(v);td.className=i<texts?'':'num';td.dataset.label=t(k)})}
 }
 // Use of each screen and function by the players, the most used first. Those nobody uses stay in the list: that is what it is for.
 let used=null

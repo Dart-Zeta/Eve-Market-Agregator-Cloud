@@ -43,6 +43,14 @@ const least=(()=>{
   min=Math.ceil(min*100-1e-6)/100
   return {min,cost,fee,paid,tax:min*tax,move,rates:{tax,move:move/min},source,known:Math.min(1,h.n/Math.max(held.get(r.type)||0,r.left)),low:r.price<min}
  }
+ // Same price for something not on sale yet: the fee of the new order depends on the price asked. margin: part of the purchase to gain above it.
+ function fresh(type,who,quantity,margin=0){
+  const h=profit.costs().get(type);if(type===44992||!(h?.n>0))return null
+  const {rates,ordered}=read(),{tax,broker}=rates(who),cost=h.v/h.n,base=(cost+cost*broker*ordered(type))*(1+margin)
+  // The fees depend on the price and have a minimum of their own: each turn comes closer, twenty are more than enough.
+  let min=base;for(let n=0;n<20;n++)min=(base+Math.max(broker*min,floor/quantity)+Math.max(broker*change*min,floor/quantity))/(1-tax)
+  return {min,cost,tax,broker}
+ }
  const partly=x=>x.known<.995,share=v=>new Intl.NumberFormat(localeOf(lang),{style:'percent',maximumFractionDigits:1}).format(v)
  // The sign ≈ when a part of the purchases was not seen.
  const text=x=>x.min==null?'—':(partly(x)?'≈\u00a0':'')+priceOf(x.min)
@@ -52,5 +60,5 @@ const least=(()=>{
   [t('Origine des taux'),t(['Frais réels de ce personnage sur 90 jours','Frais réels de tous vos personnages sur 90 jours','Taux de base du jeu, faute de frais connus'][x.source])]]
  // Where the competitor stands, for an undercut order.
  const against=(x,rival)=>x?.min==null?'':t(rival<x.min?'Sous le minimum':'Au-dessus du minimum')
- return {of,usual:people=>read().usual(people),text,lines,against,title:x=>lines(x).map(l=>l.join(' : ')).join('\n')}
+ return {of,fresh,rates:who=>read().rates(who),change,floor,usual:people=>read().usual(people),text,lines,against,title:x=>lines(x).map(l=>l.join(' : ')).join('\n')}
 })()

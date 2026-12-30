@@ -246,7 +246,7 @@ async function sellers(region,type){
  }
  return keep(offered,k,{value,until:Date.now()+900000}).value
 }
-// Market of an item in a region, per place: [lowest sell price, number of sell orders, highest buy price, sell orders as [price, order]]. Null without an answer.
+// Market of an item in a region, per place: [lowest sell price, number of sell orders, highest buy price, sell orders, buy orders], an order being [price, number, quantity left]. Null without an answer.
 // "at" is the time of the reading. Every page is read: a missing one could hide the lowest price. CCP renews these orders every 5 minutes.
 // PLEX has one market for the whole game: its only place is 0.
 const books=new Map()
@@ -264,8 +264,9 @@ export async function bookOf(region,type){
    if(!r.ok){await r.body?.cancel();return null}
    pages=Number(r.headers.get('x-pages')||1)
    for(const x of await r.json()){
-    const place=type===plex?0:x.location_id;let v=value.get(place);if(!v)value.set(place,v=[null,0,null,[]])
-    if(x.is_buy_order)v[2]=Math.max(v[2]??0,x.price);else{v[0]=Math.min(v[0]??Infinity,x.price);v[1]++;v[3].push([x.price,String(x.order_id)])}
+    const place=type===plex?0:x.location_id;let v=value.get(place);if(!v)value.set(place,v=[null,0,null,[],[]])
+    const line=[x.price,String(x.order_id),x.volume_remain||0]
+    if(x.is_buy_order){v[2]=Math.max(v[2]??0,x.price);v[4].push(line)}else{v[0]=Math.min(v[0]??Infinity,x.price);v[1]++;v[3].push(line)}
    }
   }
  }catch{return null}
