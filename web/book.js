@@ -112,3 +112,39 @@ function move(h,r){
  if(r.buy){h.n+=r.total;h.v+=r.total*r.price;return null}
  const n=Math.min(h.n,r.total),cost=h.n?h.v*n/h.n:0;h.n-=n;h.v=h.n?h.v-cost:0;return {n,cost}
 }
+// What CCP's market says of an item in a place, asked through the server. Kept 5 minutes: CCP does not renew it sooner.
+// items: [type, place, buy, own price or 0]. The screen is already usable meanwhile: again() draws it at each step.
+function marketReader(action){
+ const market=new Map(),keyOf=x=>x.join('|'),me={reading:false,late:false,seen:x=>market.get(keyOf(x)),stop(){turn++;me.reading=false},clear(){me.stop();me.late=false;market.clear()},read}
+ let turn=0
+ async function read(wanted,again){
+  const mine=++turn,ask=()=>wanted.filter(x=>!(me.seen(x)?.asked>Date.now()-300000))
+  let list=ask();me.reading=list.length>0;me.late=false;if(!list.length){again();return}
+  again()
+  try{
+   for(let round=0,before=Infinity;list.length&&list.length<before&&round<5;round++){
+    before=list.length
+    for(let n=0;n<list.length;n+=100){
+     const part=list.slice(n,n+100),answer=(await api(action,{items:part})).market
+     if(mine!==turn)return
+     part.forEach((x,i)=>{if(answer[i])market.set(keyOf(x),{...answer[i],asked:Date.now()})});again()
+    }
+    list=ask()
+   }
+   me.late=list.length>0
+  }catch{me.late=true}
+  if(mine!==turn)return
+  me.reading=false;again()
+ }
+ return me
+}
+// A price to type in the game: the button copies the number alone.
+function takePrice(v){
+ const b=document.createElement('button');b.type='button';b.className='secondary take';b.textContent=exact(v);b.title=t('Copier le prix');b.setAttribute('aria-label',t('Copier le prix')+' : '+exact(v))
+ b.onclick=async e=>{
+  e.stopPropagation()
+  try{await navigator.clipboard.writeText(String(Math.round(v*100)/100))}catch{$('status').className='error';$('status').textContent=t('Copie impossible dans ce navigateur.');return}
+  b.classList.add('done');$('said').textContent=t('Copié')+' : '+exact(v);setTimeout(()=>{b.classList.remove('done');$('said').textContent=''},2000)
+ }
+ return b
+}

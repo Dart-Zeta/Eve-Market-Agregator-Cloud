@@ -223,11 +223,11 @@ const phone=(()=>{
   warn(box,people)
  }
  function more(box){
-  const list=()=>{const el=node(box,'div','');el.className='phoneList';return el},go=(el,to,name)=>{const b=node(el,'button',name||t(screens[to][1]),()=>{location.hash=to});b.type='button';b.className='phoneGo'}
+  const list=()=>{const el=node(box,'div','');el.className='phoneList';return el},go=(el,to,name)=>{const b=node(el,'button',name||t(screens[to][1]),()=>{location.hash=to});b.type='button';b.className='phoneGo';if(beta.includes(to))node(b,'small',' (Beta)')}
   const first=list();if(!demo)go(first,'accounts');go(first,'all');go(first,'ranking');go(first,'about');go(first,'news');if(feedback.allowed()){go(first,'feedback');first.lastChild.dataset.unread='';feedback.badge()}
   const row=node(first,'label',t('Langue'));row.className='phoneGo';const pick=node(row,'select','');pick.dataset.use='lang';for(const [k,v] of Object.entries(labels))pick.add(new Option(v,k));pick.value=lang;pick.disabled=importing;pick.onchange=()=>{$('lang').value=pick.value;$('lang').onchange({target:$('lang')})}
   const where=node(first,'label',t('Fuseau horaire'));where.className='phoneGo';const clock=node(where,'select','');clock.dataset.use='zone';fillZones(clock);clock.disabled=importing;clock.onchange=()=>pickZone(clock.value)
-  node(box,'h3',t('Écrans détaillés'));const second=list();for(const x of ['analysis','review','valuation','map','balance','treasury','centres','gains','forecast'])go(second,x)
+  node(box,'h3',t('Écrans détaillés'));const second=list();for(const x of ['tips','analysis','review','valuation','map','balance','treasury','centres','gains','forecast'])go(second,x)
   if(profile.admin){const a=node(second,'a',t('Administration'));a.href='/admin.html';a.className='phoneGo'}
   node(box,'button',t('Passer à la vue complète'),()=>choose(true)).className='secondary wide'
   if(!demo){const out=node(box,'button',t('Se déconnecter'),()=>$('logout').click());out.className='secondary wide';out.disabled=importing}

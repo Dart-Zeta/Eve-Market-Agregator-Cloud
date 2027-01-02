@@ -1,3 +1,13 @@
+// Prices of the game: four significant digits at most, never under 0.01 ISK.
+const ticks=(()=>{
+ const step=v=>Math.max(.01,10**(Math.floor(Math.log10(v)+1e-12)-3)),clean=v=>Math.max(.01,Math.round(v*100)/100)
+ return {
+  // First price allowed at or above v, just above it, and just under it. Under a power of ten the step is ten times smaller.
+  up:v=>clean(Math.ceil(v/step(v)-1e-7)*step(v)),
+  over:v=>clean((Math.floor(v/step(v)+1e-7)+1)*step(v)),
+  under(v){const e=step(v*(1-1e-9));return clean((Math.ceil(v/e-1e-7)-1)*e)}
+ }
+})()
 // Lowest price of an open sell order that loses nothing: what the item cost, what was paid to put it on sale, the tax, and one price change.
 // Nothing is guessed: without a known purchase there is no minimum, only the reason.
 const least=(()=>{

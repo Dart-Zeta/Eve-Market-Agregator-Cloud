@@ -12,6 +12,6 @@ export const admins=new Set((process.env.EMA_ADMIN_CHARACTERS||'').split(/[\s,;]
 export const cronSecret=process.env.CRON_SECRET||''
 export const ready=!!client&&keys.length>0&&!!process.env.BLOB_READ_WRITE_TOKEN
 // Number of the latest release in web/news.js: a new player has nothing to catch up on.
-export const release=42
+export const release=43
 // Screens and functions whose use is counted: the same names as in web/functions.js, which holds their texts.
-export const functions=['summary','open','all','analysis','ranking','stock','containers','review','valuation','map','balance','treasury','centres','gains','forecast','accounts','about','news','feedback','import','who','period','filter','find','behind','sort','split','rankpick','stockfilter','shelffilter','shelfview','mapfilter','place','reviewpick','gaindetail','worth','curve','fees','copy','zoom','finance','hubs','market','combined','advice','how','info','newsbox','menu','post','lang','zone','add','switch','move','export','restore','sheet','vote']
+export const functions=['summary','open','tips','all','analysis','ranking','stock','containers','review','valuation','map','balance','treasury','centres','gains','forecast','accounts','about','news','feedback','import','who','period','filter','find','behind','sort','split','rankpick','stockfilter','shelffilter','shelfview','mapfilter','place','reviewpick','gaindetail','worth','curve','fees','copy','takeprice','zoom','finance','hubs','market','combined','advice','how','info','newsbox','menu','post','lang','zone','add','switch','move','export','restore','sheet','vote']

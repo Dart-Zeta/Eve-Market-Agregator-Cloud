@@ -8,6 +8,9 @@ import {largest,dayOf} from './ledger.js'
 import {regionOf} from './places.js'
 import {study,unread,jita,amarr,plexItem} from '../valuation.js'
 import {plan,shown,readAuto,saveAuto,maxDays,again} from './auto.js'
+// Most items the map links to their places with pictures. The administrator can change it, for every player.
+const mapUsual=8,mapMost=12,fitsMap=n=>Number.isInteger(n)&&n>=1&&n<=mapMost
+async function mapItems(){const n=store.setting?await store.setting('map').catch(()=>null):null;return fitsMap(n)?n:mapUsual}
 const session=28800000,pageSize=12000,feePage=10000,clientPage=20000
 const label=x=>{requireOk(typeof x==='string'&&x.trim()&&x.trim().length<=40);return x.trim()}
 // The last four came with batch 5. They are kept in "tongue", so that an earlier version of the page still finds a language it knows.
@@ -148,9 +151,10 @@ export async function compare(uids,until,guard=()=>{}){
  }catch(e){console.warn('EMA competitors',e.reason||'failed')}
  return left
 }
-// The market around the items asked by the trial screens of the administration: [type, place, buy, own price or 0].
+// The market around the items asked by the advice on open orders and by the trial screens of the administration: [type, place, buy, own price or 0].
 // Answers, in the same order, null when nothing could be read, or {best, ahead, orders, sell, open, at}: best price of the others on that side, quantity and number
 // of their orders with a better price than the own one, their lowest sell price. open is false where CCP lists no order at all, as in a private structure.
+const marketItems=list=>{const whole=x=>Number.isSafeInteger(x)&&x>0;return Array.isArray(list)&&list.length<=100&&list.every(x=>Array.isArray(x)&&x.length===4&&whole(x[0])&&x[0]<2147483648&&whole(x[1])&&typeof x[2]==='boolean'&&Number.isFinite(x[3])&&x[3]>=0)}
 export async function around(uid,d,list,until){
  const own=new Set(await store.standing(uid)),areas=new Map(chars(d).flatMap(c=>Object.entries(c.areas||{}).map(([place,[region]])=>[Number(place),region])))
  const key=([type,place])=>{const area=marketOf(type,regionOf(place)||areas.get(place));return area&&area+'/'+type},found=new Map(),queue=[...new Set(list.map(key).filter(Boolean))]
@@ -246,11 +250,11 @@ export async function dispatch(action,p,token){
  if(action==='logout-all'){await store.update(uid,x=>{x.sessions={}});return {end:true}}
  if(action==='language')return profile((await store.update(uid,x=>{guard(x);speak(x,language(p.lang))})).d,current)
  if(action==='prefs'){
-  // Display choices of the player: time zone, method of the forecast (own sales, market or combined; market alone was a yes or no before batch 21), blocks of the Stock screen (EVE categories, -1 for the total) and of Valorisation (worthShown, worthSpots), rows per page and main hubs of the profit centres. A list the page does not send stays as it is.
+  // Display choices of the player: time zone, method of the forecast (own sales, market or combined; market alone was a yes or no before batch 21), blocks of the Stock screen (EVE categories, -1 for the total) and of Valorisation (worthShown, worthSpots), places of the advice (tipSpots), rows per page and main hubs of the profit centres. A list the page does not send stays as it is.
   requireOk((p.zone==null||zoneKnown(p.zone))&&(p.market==null||typeof p.market==='boolean')&&(p.forecast==null||['own','market','combined'].includes(p.forecast)))
   const numbers=(x,low,high)=>Array.isArray(x)&&x.length<=100&&x.every(n=>Number.isSafeInteger(n)&&n>=low&&n<high)
-  requireOk([10,50,100].includes(p.rows)&&[p.hubs,p.worthSpots].every(x=>x==null||numbers(x,1,Infinity))&&(p.blocks===null||numbers(p.blocks,-1,1000000))&&(p.worthShown==null||numbers(p.worthShown,0,1000000)))
-  const {d:saved}=await store.update(uid,x=>{guard(x);const lists=Object.fromEntries(['hubs','worthShown','worthSpots'].map(k=>[k,p[k]===undefined?x.prefs?.[k]:p[k]]).filter(l=>l[1]).map(([k,l])=>[k,[...new Set(l)]])),zone=p.zone===undefined?x.prefs?.zone:p.zone,was=x.prefs?.forecast||(x.prefs?.market?'market':'own'),way=p.forecast??(p.market?'market':p.market===false&&was==='market'?'own':was);x.prefs={blocks:p.blocks&&[...new Set(p.blocks)],rows:p.rows,...lists,...zone&&{zone},...way!=='own'&&{forecast:way},...way==='market'&&{market:true}}})
+  requireOk([10,50,100].includes(p.rows)&&[p.hubs,p.worthSpots,p.tipSpots].every(x=>x==null||numbers(x,1,Infinity))&&(p.blocks===null||numbers(p.blocks,-1,1000000))&&(p.worthShown==null||numbers(p.worthShown,0,1000000)))
+  const {d:saved}=await store.update(uid,x=>{guard(x);const lists=Object.fromEntries(['hubs','worthShown','worthSpots','tipSpots'].map(k=>[k,p[k]===undefined?x.prefs?.[k]:p[k]]).filter(l=>l[1]).map(([k,l])=>[k,[...new Set(l)]])),zone=p.zone===undefined?x.prefs?.zone:p.zone,was=x.prefs?.forecast||(x.prefs?.market?'market':'own'),way=p.forecast??(p.market?'market':p.market===false&&was==='market'?'own':was);x.prefs={blocks:p.blocks&&[...new Set(p.blocks)],rows:p.rows,...lists,...zone&&{zone},...way!=='own'&&{forecast:way},...way==='market'&&{market:true}}})
   return {prefs:saved.prefs}
  }
  if(action==='places'){
@@ -323,7 +327,7 @@ export async function dispatch(action,p,token){
   if(action==='feedback-delete'){await store.feedback.remove(uid,master,p);return {}}
   if(action==='feedback-name'){requireOk(!master&&p.name!=null);return {name:await store.feedback.rename(uid,p.name)}}
  }
- if(action==='extras')return store.extras(uid,d,p.from??null,feePage)
+ if(action==='extras'){const part=await store.extras(uid,d,p.from??null,feePage);return p.from==null?{...part,mapItems:await mapItems()}:part}
  if(action==='ledger')return store.ledger(uid,d,p.from??null,feePage)
  if(action==='worth'){
   // Valuation of the stock of some characters over 7, 30 or 90 days, or since the first record (0).
@@ -334,6 +338,12 @@ export async function dispatch(action,p,token){
   return study(await store.worth(uid,p.characters,p.days?back(p.days+7):''),p.days?back(p.days):'',{types:p.types,places:p.places})
  }
  if(action==='rivals-read'){const left=await compare([uid],Date.now()+45000,guard);return {left,rivals:(await store.extras(uid,await store.load(uid),null,1)).rivals}}
+ if(action==='order-prices'){
+  // Advice on open orders: only for what the player has an open order on. Anything else gets no answer, so nobody can read CCP's market through EMA.
+  requireOk(marketItems(p.items));const own=new Set((await store.offers(uid)).map(x=>x.join()))
+  const asked=p.items.filter(x=>own.has(x.slice(0,3).join())),found=asked.length?await around(uid,d,asked,Date.now()+45000):[],by=new Map(asked.map((x,n)=>[x,found[n]]))
+  return {market:p.items.map(x=>by.get(x)??null)}
+ }
  if(action==='nests')return {nests:await store.nests(uid,chars(d).map(c=>c.id))}
  if(action==='worth-read')return {left:await quote([uid],Date.now()+45000,guard)}
  if(action==='price-history'){
@@ -408,7 +418,7 @@ export async function dispatch(action,p,token){
  }
  if(action.startsWith('admin-')){
   requireOk(admins.has(chars(d).find(c=>c.id===current)?.cid),403)
-  if(action==='admin-status')return {...await store.stats(),storage:store.kind,keys:keyState,auto:{configured:cronSecret.length>=16,adjustable:!!store.setting,...await shown()},region:process.env.VERCEL_REGION||'',commit:(process.env.VERCEL_GIT_COMMIT_SHA||'').slice(0,7)}
+  if(action==='admin-status')return {...await store.stats(),storage:store.kind,keys:keyState,auto:{configured:cronSecret.length>=16,adjustable:!!store.setting,...await shown()},map:{adjustable:!!store.setting,items:await mapItems(),most:mapMost},region:process.env.VERCEL_REGION||'',commit:(process.env.VERCEL_GIT_COMMIT_SHA||'').slice(0,7)}
   if(action==='admin-players'){
    // Names and visits only: no order, price, balance or token. The profiles of the administrators are left out, except for the report of the daily import (everyone).
    const {items,unreadable,next}=await store.players(p.cursor),results=(await readAuto()).run?.results||{}
@@ -448,6 +458,11 @@ export async function dispatch(action,p,token){
    console.log('EMA admin automatic import',p.on?'on':'off',p.days)
    return {auto:await shown()}
   }
+  if(action==='admin-map'){
+   requireOk(store.setting&&fitsMap(p.items))
+   await store.saveSetting('map',p.items);console.log('EMA admin map items',p.items)
+   return {items:await mapItems()}
+  }
   if(action==='admin-corporations'){
    // Public names, read from CCP when the administrator opens the list. Nothing is stored.
    requireOk(Array.isArray(p.ids)&&p.ids.length<=500&&p.ids.every(x=>Number.isSafeInteger(x)&&x>0))
@@ -456,8 +471,7 @@ export async function dispatch(action,p,token){
   }
   if(action==='admin-market'){
    // Trial screens. The administrator's own items and orders only: nothing about a player is read or sent back.
-   const whole=x=>Number.isSafeInteger(x)&&x>0
-   requireOk(Array.isArray(p.items)&&p.items.length<=100&&p.items.every(x=>Array.isArray(x)&&x.length===4&&whole(x[0])&&x[0]<2147483648&&whole(x[1])&&typeof x[2]==='boolean'&&Number.isFinite(x[3])&&x[3]>=0))
+   requireOk(marketItems(p.items))
    return {market:p.items.length?await around(uid,d,p.items,Date.now()+45000):[]}
   }
   if(action==='admin-reset'){

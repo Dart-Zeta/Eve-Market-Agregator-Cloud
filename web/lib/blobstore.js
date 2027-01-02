@@ -137,6 +137,8 @@ export const blobStore={
  async nests(uid,ids){return chars(await load(uid)).filter(c=>c.nest&&ids.includes(c.id)).map(c=>[c.id,...c.nest])},
  // Open sell orders with the time of their last comparison, and the cheapest competitors just read: {character: {order: [price, time]}}.
  async selling(uid){return chars(await load(uid)).flatMap(c=>{const at=new Map((c.rivals||[]).map(x=>[x[0],x[2]]));return (c.rows||[]).filter(r=>r.mode==='open'&&!r.buy).map(r=>({...r,character:c.id,compared:at.get(r.ref)||0}))})},
+ // What the open orders are about: [type, place, buy].
+ async offers(uid){return chars(await load(uid)).flatMap(c=>(c.rows||[]).filter(r=>r.mode==='open').map(r=>[r.type,r.location,r.buy]))},
  async standing(uid){return chars(await load(uid)).flatMap(c=>(c.rows||[]).filter(r=>r.mode==='open').map(r=>r.ref))},
  saveRivals:(uid,found,guard)=>update(uid,d=>{guard(d);for(const c of chars(d))if(found[c.id])c.rivals=compared(c.rivals,(c.rows||[]).filter(r=>r.mode==='open'&&!r.buy).map(r=>r.ref),found[c.id])}),
  async ledger(uid,d,from,limit){

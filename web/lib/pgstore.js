@@ -277,6 +277,8 @@ export function pgStore(connectionString){
   }),
   // Numbers of the open orders of the whole profile, both sides.
   standing:uid=>tx(async q=>(await q("select ref from ema_rows where k=$1 and mode='open'",[keyOf(uid)])).rows.map(r=>r.ref)),
+  // What the open orders are about: [type, place, buy].
+  offers:uid=>tx(async q=>(await q("select * from ema_rows where k=$1 and mode='open'",[keyOf(uid)])).rows.map(rowOf).map(r=>[r.type,r.location,r.buy])),
   saveRivals:(uid,found,guard)=>tx(async q=>{
    const {k,d}=await locked(q,uid);guard(d)
    for(const c of chars(d))if(found[c.id]){

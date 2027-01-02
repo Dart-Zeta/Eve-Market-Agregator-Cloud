@@ -114,12 +114,12 @@ function drawPlayers(){
 }
 // The address keeps the open menu after a reload.
 async function show(){
- const p=await api('profile'),view={'#system':'system','#usage':'usage','#functions':'functions','#languages':'languages','#restock':'restock','#selling':'selling','#queue':'queue'}[location.hash]||'players',trial=trials.names.includes(view)
+ const p=await api('profile'),view={'#system':'system','#usage':'usage','#functions':'functions','#languages':'languages','#restock':'restock','#selling':'selling'}[location.hash]||'players',trial=trials.names.includes(view)
  if(p.lang)lang=p.lang
  document.documentElement.lang=lang
  document.querySelectorAll('[data-i]').forEach(n=>n.textContent=t(n.dataset.i))
  $('menu').setAttribute('aria-label',t('Menu'))
- for(const [id,on] of [['goPlayers',view==='players'],['goUsage',view==='usage'],['goFunctions',view==='functions'],['goLanguages',view==='languages'],['goSystem',view==='system'],['goRestock',view==='restock'],['goSelling',view==='selling'],['goQueue',view==='queue']])if(on)$(id).setAttribute('aria-current','page');else $(id).removeAttribute('aria-current')
+ for(const [id,on] of [['goPlayers',view==='players'],['goUsage',view==='usage'],['goFunctions',view==='functions'],['goLanguages',view==='languages'],['goSystem',view==='system'],['goRestock',view==='restock'],['goSelling',view==='selling']])if(on)$(id).setAttribute('aria-current','page');else $(id).removeAttribute('aria-current')
  menu.draw();$('screenTitle').textContent=t({system:'Système',usage:'Fréquentation',functions:'Fonctions utilisées',languages:'Langues',players:'Comptes connectés',...(trial&&{[view]:trials.title(view)})}[view]);$('trialView').hidden=$('trialInfo').hidden=!trial;if(!trial)trials.leave()
  for(const v of ['players','usage','functions','languages','system'])$(v+'View').hidden=v!==view
  await({system:showSystem,usage:usage.show,functions:showFunctions,languages:showLanguages,players:showPlayers}[view]||(()=>trials.show(view,p)))()
@@ -131,7 +131,6 @@ $('goLanguages').onclick=()=>{location.hash='#languages'}
 $('goSystem').onclick=()=>{location.hash='#system'}
 $('goRestock').onclick=()=>{location.hash='#restock'}
 $('goSelling').onclick=()=>{location.hash='#selling'}
-$('goQueue').onclick=()=>{location.hash='#queue'}
 trials.start()
 window.onhashchange=()=>run(show)
 // A table that can be sorted, one line per row. columns: name, what it is sorted on, text; the first ones, up to "texts", are words. Nothing known: last, both ways.
@@ -188,6 +187,7 @@ async function showSystem(){
   for(const e of s.events){const tr=node($('lines'),'tr','');for(const v of [e.day,e.code,number(e.n)])node(tr,'td',v)}
   if(!s.events.length)node(node($('lines'),'tr',''),'td',t('Aucun incident enregistré'))
  }
+ $('mapSet').hidden=!s.map.adjustable;$('mapItems').replaceChildren(...Array.from({length:s.map.most},(_,n)=>new Option(n+1,n+1)));$('mapItems').value=s.map.items
  await showAuto(s.auto)
 }
 // One line per EVE account. The worst result of its characters gives its status.
@@ -221,6 +221,7 @@ function drawAuto(accounts){
  }
 }
 $('autoSave').onclick=()=>run(async()=>{await api('admin-auto',{on:$('autoOn').checked,days:Number($('autoDays').value)});await showSystem();return t('Réglages enregistrés.')})
+$('mapSave').onclick=()=>run(async()=>{await api('admin-map',{items:Number($('mapItems').value)});await showSystem();return t('Réglages enregistrés.')})
 // Back to the player screen just left.
 if(/^[a-z]+$/.test(sessionStorage.screen||''))$('back').href='/#'+sessionStorage.screen
 $('backup').onclick=()=>run(async()=>{

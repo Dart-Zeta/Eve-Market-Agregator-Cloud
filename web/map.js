@@ -8,9 +8,10 @@ const stockMap=(()=>{
  let places=[],lost=[],open=null,shown=[],one=null,filtered=false,framed=null
  // aimed: place to open when the map is ready. fitted: the view shows every place of the character, not the whole map.
  let aimed=null,fitted=false,station=null
- // threads: one to four items found by their name, each with its colour, card and quantity by place. solo: the only one kept, after a click on its card. lit: the one under the pointer.
+ // threads: the few items found by their name, each with its number, colour, card and quantity by place. solo: the only one kept, after a click on its card. lit: the one under the pointer.
  let threads=[],solo=null,lit=null,last=null,hint='',born=0,turning=0
- const web=el('mapThreads'),brush=web.getContext('2d'),colours=['47,168,216','201,133,0','213,81,129','143,111,224']
+ const web=el('mapThreads'),brush=web.getContext('2d'),// Four can be told apart by everybody. No eight can: from two items on, a number goes with the colour.
+  colours=['47,168,216','201,133,0','213,81,129','143,111,224','58,167,109','224,102,47','184,176,58','127,147,168']
  let width=0,height=0,scale=1,x=0,y=0,fit=1,asked=0,flight=0
  // Security colours, from null to high.
  const stops=[[-1,[176,48,72]],[0,[214,88,56]],[.4,[226,180,76]],[.6,[88,199,143]],[1,[74,163,232]]]
@@ -84,7 +85,7 @@ const stockMap=(()=>{
   renameTools(line,id,name)
  }
  // rows: stock lines of the chosen characters, as in the list.
- // few: the one to four items found by a free search. They get their picture beside the map and lines to every place that holds them.
+ // few: the items found by a free search. They get their picture beside the map and lines to every place that holds them.
  function show(rows,item=null,some=false,few=null,note=''){
   last=[rows,item,some,few,note]
   if(few&&frame.clientWidth<700)few=null
@@ -117,27 +118,29 @@ const stockMap=(()=>{
   if(!one&&!fitted&&!threads.length||!places.length){home();return}
   const xs=places.map(p=>p.system.x),ys=places.map(p=>p.system.y),a=Math.min(...xs),b=Math.max(...xs),c=Math.min(...ys),d=Math.max(...ys)
   // The pictures of the items keep their room on each side.
-  const left=threads.some(i=>i.side<0)?196:0,right=threads.some(i=>i.side>0)?196:0
+  const room=threads.length>4?218:196,left=threads.some(i=>i.side<0)?room:0,right=threads.some(i=>i.side>0)?room:0
   const near=Math.max(threads.length?fit*.6:fit,Math.min(fit*(places.length>1?20:7),(width-left-right-(threads.length?64:width<560?90:160))/(b-a||1),(height-(width<560?80:100))/(d-c||1)))
   fly((a+b)/2-(left-right)/2/near,(c+d)/2,near)
  }
  // Cards of the items found: those kept furthest west on the left, so that the lines cross as little as possible.
  function gather(few,rows){
   const boxes=[el('mapLeft'),el('mapRight')],before=document.activeElement?.closest?.('.mapThing')?.dataset.type;for(const b of boxes)b.replaceChildren()
-  frame.classList.toggle('threaded',!!few);lit=null
+  frame.classList.toggle('threaded',!!few);frame.classList.toggle('dense',few?.length>4);frame.classList.toggle('packed',few?.length>8);lit=null
   if(!few){threads=[];weave();return}
   const where=r=>map.systems[map.stations[r.location]]||byId.get(r.location)||byId.get(book.areas?.get(r.location)?.[1])
-  threads=few.map((i,n)=>{
+  threads=few.map(i=>{
    const own=rows.filter(r=>r.type===i.id),spots=new Map(),priced=own.filter(r=>r.value!=null);let away=0
    for(const r of own){const s=where(r);if(s)spots.set(s,(spots.get(s)||0)+r.quantity);else away+=r.quantity}
    const mean=k=>spots.size?[...spots.keys()].reduce((v,s)=>v+s[k],0)/spots.size:0
-   return {type:i.id,cat:i.cat,name:i.name,ink:colours[n],spots,away,at:mean('x'),down:mean('y'),quantity:own.reduce((v,r)=>v+r.quantity,0),value:priced.length?priced.reduce((v,r)=>v+r.value,0):null}
+   return {type:i.id,cat:i.cat,name:i.name,spots,away,at:mean('x'),down:mean('y'),quantity:own.reduce((v,r)=>v+r.quantity,0),value:priced.length?priced.reduce((v,r)=>v+r.value,0):null}
   })
   const row=[...threads].sort((a,b)=>a.at-b.at),half=Math.ceil(row.length/2);row.forEach((i,n)=>{i.side=n<half?-1:1})
-  for(const i of [...threads].sort((a,b)=>a.down-b.down)){
+  // Numbered as they are read: the left column from top to bottom, then the right one.
+  threads.sort((a,b)=>a.side-b.side||a.down-b.down).forEach((i,n)=>{i.no=n+1;i.ink=colours[n%colours.length]})
+  for(const i of threads){
    const card=node(boxes[i.side<0?0:1],'div',''),b=node(card,'button','',()=>{solo=solo===i.type?null:i.type;pages.first('mapPlaces');show(...last)});card.className='mapThing'+(solo!=null&&solo!==i.type?' faded':'');card.dataset.type=i.type;card.style.setProperty('--ink','rgb('+i.ink+')')
    b.type='button';b.className='cover';b.disabled=threads.length===1;b.setAttribute('aria-label',i.name);b.setAttribute('aria-pressed',String(solo===i.type));b.title=threads.length===1?'':t(solo===i.type?'Tous les objets':'Ne garder que cet objet')
-   gallery.picture(card,{type:i.type,cat:i.cat,nature:i.cat===6?1:0},256,i.cat===6);node(card,'b',i.name).append(copyButton(i.name))
+   gallery.picture(card,{type:i.type,cat:i.cat,nature:i.cat===6?1:0},256,i.cat===6&&threads.length<5);if(threads.length>1)node(card,'i',i.no).className='mapNo';node(card,'b',i.name).append(copyButton(i.name))
    node(card,'span','× '+count(i.quantity)+(prices&&i.value!=null?' · '+short(i.value)+' ISK':''));node(card,'span',t('Lieux')+' : '+count(i.spots.size));if(i.away)node(card,'span',t('Non situés sur la carte')+' : × '+count(i.away))
    card.onpointerenter=()=>{lit=i.type;weave()};card.onpointerleave=()=>{lit=null;weave()};b.onfocus=()=>{lit=i.type;weave()};b.onblur=()=>{lit=null;weave()}
    i.card=card
@@ -155,7 +158,7 @@ const stockMap=(()=>{
    if(solo!=null&&solo!==i.type)return
    const r=i.card.getBoundingClientRect(),ax=(i.side<0?r.right:r.left)-base.left,ay=r.top+r.height/2-base.top,faint=lit!=null&&lit!==i.type
    ;[...i.spots.keys()].forEach((s,k)=>{
-    const bx=s.x*scale+x,by=s.y*scale+y,d=Math.max(70,Math.abs(bx-ax))*.45,p=[[ax,ay],[ax-i.side*d,ay],[bx+i.side*d*.7,by+(n-1.5)*14],[bx,by]]
+    const bx=s.x*scale+x,by=s.y*scale+y,d=Math.max(70,Math.abs(bx-ax))*.45,p=[[ax,ay],[ax-i.side*d,ay],[bx+i.side*d*.7,by+(n-(threads.length-1)/2)*(threads.length>4?8:14)],[bx,by]]
     let u=still?1:Math.min(1,Math.max(0,(now-born-250-n*140-Math.min(k,20)*35)/800));u=1-(1-u)**3;if(!u)return
     const mid=(a,b,v)=>[a[0]+(b[0]-a[0])*v,a[1]+(b[1]-a[1])*v],along=v=>{const a=mid(p[0],p[1],v),b=mid(p[1],p[2],v),c=mid(p[2],p[3],v),e=mid(a,b,v),f=mid(b,c,v);return [a,e,mid(e,f,v)]}
     const [c1,c2,end]=along(u),force=faint?.12:many>60?.55:.9
@@ -205,7 +208,7 @@ const stockMap=(()=>{
   node(box,'strong',money(total)+' ISK')
   const line=(parent,p)=>{
    const b=node(parent,'button','',()=>choose(p.key));b.className='mapPlace';b.dataset.key=p.key
-   const title=node(b,'b',p.name);if(p.system)for(const i of threads)if(i.spots.has(p.system)&&(solo==null||solo===i.type)){const dot=node(title,'i','');dot.className='mapDot';dot.title=i.name;dot.style.setProperty('--ink','rgb('+i.ink+')')}
+   const title=node(b,'b',p.name);if(p.system)for(const i of threads)if(i.spots.has(p.system)&&(solo==null||solo===i.type)){const dot=node(title,'i',threads.length>1?i.no:'');dot.className='mapDot'+(threads.length>1?' mapNo':'');dot.title=i.name;dot.style.setProperty('--ink','rgb('+i.ink+')')}
    node(b,'em',one?count(p.quantity):money(p.value))
    if(p.system){
     const s=node(b,'span','');node(s,'b',security(p.system.sec)).style.color=colour(p.system.sec);s.append(' · '+p.system.region+(one?' · '+money(p.value)+' ISK':''))
@@ -293,6 +296,14 @@ const stockMap=(()=>{
   // A name is written only where it covers nothing already written.
   const used=shown.map(({a,b,r})=>[a-r*.7,b-r*.7,a+r*.7,b+r*.7]);if(threads.length){const f=frame.getBoundingClientRect();for(const {card} of threads){const c=card.getBoundingClientRect();used.push([c.left-f.left,c.top-f.top,c.right-f.left,c.bottom-f.top])}}
   pen.textBaseline='middle';pen.lineJoin='round'
+  // The numbers of the items a place holds, in rows of four under it, where nothing is written yet.
+  if(threads.length>1)for(const {p,a,b,r} of shown){
+   const here=threads.filter(i=>i.spots.has(p.system)&&(solo==null||solo===i.type)),rows=Math.ceil(here.length/4),wide=Math.min(4,here.length)*17,top=b+r*.7+4,box=[a-wide/2,top,a+wide/2,top+rows*17]
+   if(!here.length||used.some(u=>box[0]<u[2]&&box[2]>u[0]&&box[1]<u[3]&&box[3]>u[1]))continue
+   used.push(box);pen.font='700 11px '+font;pen.textAlign='center'
+   here.forEach((i,n)=>{const line=Math.floor(n/4),many=Math.min(4,here.length-line*4),u=a+(n%4-(many-1)/2)*17,v=top+line*17+8.5;pen.fillStyle='#050912';pen.beginPath();pen.arc(u,v,8.2,0,7);pen.fill();pen.strokeStyle=`rgb(${i.ink})`;pen.lineWidth=1.8;pen.beginPath();pen.arc(u,v,7.2,0,7);pen.stroke();pen.fillStyle='#fff';pen.fillText(i.no,u,v+.5)})
+   pen.textAlign='left'
+  }
   const write=(text,left,mid,type,ink)=>{
    pen.font=type+' '+font;const w=pen.measureText(text).width,l=left(w),box=[l-4,mid-9,l+w+4,mid+9]
    if(box[0]<0||box[2]>width||mid<10||mid>height-10||used.some(u=>box[0]<u[2]&&box[2]>u[0]&&box[1]<u[3]&&box[3]>u[1]))return false
@@ -330,5 +341,5 @@ const stockMap=(()=>{
  return {jumps:(from,to)=>route(from,byId.get(to)),show,
   // Opened from another screen, on a place or on none. Nothing given: back to the usual map.
   aim(place){if(fitted&&place===undefined&&map)home();fitted=place!==undefined;aimed=fitted?{place}:null;if(!fitted)open=station=null;framed=fitted?framed:null},
-  clear(){gather(null,[]);solo=last=null;aimed=station=null;fitted=false;places=lost=shown=[];open=one=framed=null;el('mapSide').replaceChildren();canvas.title='';ask()},state:()=>({places:places.map(p=>p.key),lost:lost.map(p=>p.key),open,one,solo,threads:threads.map(i=>({type:i.type,name:i.name,ink:i.ink,side:i.side,quantity:i.quantity,places:i.spots.size,away:i.away})),drawn:brush.getImageData(0,0,web.width,web.height).data.some(v=>v),near:scale/fit,spots:shown.map(q=>[q.p.key,q.a,q.b])})}
+  clear(){gather(null,[]);solo=last=null;aimed=station=null;fitted=false;places=lost=shown=[];open=one=framed=null;el('mapSide').replaceChildren();canvas.title='';ask()},state:()=>({places:places.map(p=>p.key),lost:lost.map(p=>p.key),open,one,solo,threads:threads.map(i=>({no:i.no,type:i.type,name:i.name,ink:i.ink,side:i.side,quantity:i.quantity,places:i.spots.size,away:i.away})),drawn:brush.getImageData(0,0,web.width,web.height).data.some(v=>v),near:scale/fit,spots:shown.map(q=>[q.p.key,q.a,q.b])})}
 })()

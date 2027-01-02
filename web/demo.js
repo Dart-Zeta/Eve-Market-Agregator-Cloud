@@ -189,6 +189,14 @@ window.emaDemo=(()=>{
   if(action==='places'){for(const [x,name] of Object.entries(params.places))if(name)own[x]=name;else delete own[x];return {lang,admin:false,feedback:true,places:own,accounts:data.accounts}}
   if(action==='prices')return {prices:Object.fromEntries([...items,[519,1150000],[2048,620000]].map(([type,price])=>[type,price]))}
   if(action==='market')return {market:params.items.map(({type,place})=>{const volume=(items.find(x=>x[0]===type)?.[2]||20)*1.5,rivals=type%4+1;return {type,place,pace:volume/2/(1+rivals),volume,rivals}})}
+  // The same competitors as in the open orders, and a few buyers.
+  if(action==='order-prices'){
+   const open=data.rows.filter(r=>r.mode==='open'),sales=open.filter(r=>!r.buy),far=[1.02,.91,1.004]
+   return {market:params.items.map(([type,place,buy,price])=>{
+    const n=(buy?open.filter(r=>r.buy):sales).findIndex(r=>r.type===type&&r.location===place&&r.price===price);if(!example||n<0)return null
+    const best=buy?Number((price*far[n%3]).toPrecision(4)):n%4===3?0:n%8===5?Number((price*1.08).toPrecision(4)):Math.round(price*[.962,1.013,.9985][n%4]*100)/100,behind=best&&(buy?best>price:best<price)
+    return {best,ahead:behind?12+n*7:0,orders:behind?1+n%3:0,sell:buy?Number((price*1.12).toPrecision(4)):best,open:true,at:Date.now()-60000}})}
+  }
   if(action==='feedback-vote'){const v=votes[params.id];votes[params.id]=[v[0]-(v[2]===true)+(params.up===true),v[1]-(v[2]===false)+(params.up===false),params.up];return {}}
   if(action==='feedback-news')return {unread:1}
   if(action==='feedback')return {name:'Rusty Hauler',next:null,topics:talk()}

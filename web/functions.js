@@ -3,6 +3,7 @@ const functions={
  // Screens, as in app.js.
  summary:'Synthèse',
  open:'Ordres en cours',
+ tips:'Conseils',
  all:'Historique',
  analysis:'Analyse',
  ranking:'Palmarès',
@@ -41,6 +42,7 @@ const functions={
  curve:'Historique des prix d’un objet',
  fees:'Détail des prélèvements',
  copy:'Copie d’un nom',
+ takeprice:'Copie d’un nouveau prix',
  zoom:'Zoom sur la trésorerie',
  finance:'Réglages des Finances',
  hubs:'Choix des hubs',
@@ -62,4 +64,4 @@ const functions={
  sheet:'Export pour tableur',
  vote:'Pouce haut ou bas dans Feedback'
 }
-const functionScreens=19
+const functionScreens=20

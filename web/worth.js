@@ -76,7 +76,7 @@ const worth=(()=>{
    for(const x of shown){
     const [detail,value,under,colour,part]=how.small(x),el=tapLine(wrap,x.name,how.open&&(()=>how.open(x)),how.copy),[a,c]=el.querySelectorAll(':scope>span');if(how.on?.(x))el.classList.add('chosen')
     if(how.tone)el.classList.add(...how.tone(x).split(' '));if(how.dot)spot(a.querySelector('b')||a,x)
-    node(a,'small',detail);if(part!=null){const bar=node(a,'i','');bar.className='portion';node(bar,'i','').style.width=100*part+'%'}
+    node(a,'small',detail);how.below?.(a,x);if(part!=null){const bar=node(a,'i','');bar.className='portion';node(bar,'i','').style.width=100*part+'%'}
     node(c,'b',value);node(c,'small',under).className=colour||'';how.aside?.(node(c,'small',''),x)
    }
   }else{

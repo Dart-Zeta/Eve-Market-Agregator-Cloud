@@ -14,6 +14,16 @@ const info=(()=>{
    'Les taux sont ceux que le personnage a réellement payés sur 90 jours, sinon ceux de tous vos personnages. Sans frais connus, EMA prend les taux de base du jeu : 3 % de frais et 7,5 % de taxe. CCP ne dit pas à quel ordre correspond un frais : le minimum est donc une estimation.',
    '« ≈ » : EMA ne connaît l’achat que d’une partie de vos objets, et calcule avec cette partie. « — » : EMA n’a vu aucun achat de cet objet, ou c’est du PLEX. Le transport n’est pas compté.'],
    ['Exemple : un objet acheté 1 000 000 est en vente à 1 100 000.','Frais de l’achat (2 %) : + 20 000','Frais déjà payés (2 % de 1 100 000) : + 22 000','Total à récupérer : 1 042 000','Taxe de vente (3,4 %) et un changement de prix (1 %) : 4,4 % du prix de vente','Minimum : 1 042 000 ÷ 95,6 % = 1 089 958']],
+  todo:['À faire',['EMA compare votre ordre au meilleur prix des autres joueurs dans la même station. Voici les conseils possibles :',
+   '• Baisser le prix : un joueur vend moins cher que vous. Exemple : vous vendez à 100 M et il vend à 95 M. À 94,99 M, vous êtes de nouveau le moins cher.','• Monter le prix : un joueur achète plus cher que vous. Exemple : vous achetez à 50 M et il achète à 51 M. À 51,01 M, vous êtes servi avant lui.',
+   '• Ne pas suivre, sous votre prix minimum : pour repasser devant, vous vendriez à perte. Exemple : il vend à 95 M et votre minimum est de 97 M. Gardez votre prix.','• Ne pas suivre, revente à perte : pour repasser devant, vous achèteriez trop cher. Exemple : il achète à 99 M et l’objet se vend 100 M. Les frais et la taxe coûtent plus que l’écart de 1 M.',
+   '• Vous pouvez monter le prix : vous êtes le moins cher, avec plus de 5 % d’écart. Exemple : vous vendez à 100 M et le suivant à 110 M. À 109,9 M, vous restez le moins cher et vous gagnez plus.','• Vous pouvez baisser le prix : vous achetez au meilleur prix, avec plus de 5 % d’écart. Exemple : vous achetez à 50 M et le suivant à 45 M. À 45,01 M, vous restez devant et vous payez moins.',
+   '• Vos personnages se concurrencent : deux de vos personnages ont un ordre pour le même objet dans la même station. Un seul suffit.','• Expire bientôt : il reste moins de 5 jours avant la fin de l’ordre.']],
+  apart:['Écart','La différence entre le meilleur prix des autres joueurs dans la station et le vôtre. Pour une vente, c’est le prix le plus bas. Pour un achat, c’est le prix le plus haut. En rouge : un joueur est mieux placé que vous.',['Vente : vous vendez à 100 M et un joueur à 95 M. L’écart est de −5 %.','Achat : vous achetez à 100 M et un joueur à 105 M. L’écart est de +5 %.']],
+  ahead:['Quantité devant vous','Le nombre d’unités que les autres joueurs proposent à un meilleur prix que le vôtre. Elles partent avant les vôtres.','Exemple : trois joueurs vendent 71 unités en tout, moins cher que vous. Un acheteur prend d’abord ces 71 unités.'],
+  newprice:['Nouveau prix','Le prix qui vous remet devant les autres joueurs, avec le plus petit écart que le jeu accepte : un prix a au plus 4 chiffres significatifs. Cliquez dessus pour le copier, puis collez-le dans EVE.','Exemple : un joueur vend à 95 M. Le prix juste en dessous est 94,99 M.'],
+  change:['Frais du changement',['Ce que le jeu prend quand vous modifiez le prix : la moitié de vos frais de courtage sur le nouveau montant, et les frais complets sur la hausse si vous montez le prix. Jamais moins de 100 ISK.','C’est une estimation : EMA part des frais que vous avez vraiment payés et ne connaît pas vos compétences. Certaines réduisent ces frais.'],'Exemple : avec 1,5 % de frais, passer un ordre de 100 M à 95 M coûte environ 712 500 ISK.'],
+  stake:['ISK en jeu','Ce qu’il reste à vendre ou à acheter dans l’ordre : la quantité restante multipliée par votre prix. Les ordres les plus importants sont en haut de la liste.','Exemple : il reste 3 unités à 212 M. L’ISK en jeu est de 636 M.'],
   realised:['Bénéfice réalisé',['Ce que vos ventes vous ont vraiment rapporté pendant la période : ventes − coût d’achat − frais et taxes.',
    'Seuls les objets déjà vendus comptent. Vos ordres en cours et vos objets pas encore vendus ne sont pas comptés : ce n’est pas une prévision.','Pour une même période et les mêmes personnages, le total est le même que dans « Centres de profit ».'],
    'Exemple : vous achetez 10 objets et vous en vendez 4. Le calcul prend ces 4 objets, avec leur coût d’achat et leurs frais. Les 6 autres n’y sont pas.'],
@@ -42,13 +52,13 @@ const info=(()=>{
  let from=null
  // A long explanation is a list: one line each.
  const write=(id,x)=>Array.isArray(x)?$(id).replaceChildren(...x.map(v=>{const e=document.createElement('span');e.textContent=t(v).replace(/(\d) (?=\d{3}|%)/g,'$1\u202f');return e})):$(id).textContent=t(x)
- function show(key){
-  const [title,text,example]=notes[key];$('infoTitle').textContent=t(title);write('infoText',text);write('infoExample',example)
+ function show(key,[title,text,example='']=notes[key]){
+  $('infoTitle').textContent=t(title);write('infoText',text);write('infoExample',example)
   from=document.activeElement?.dataset?.about;$('infoBox').showModal();$('infoBox').scrollTop=0 // the browser scrolls to the button, at the bottom
  }
- function point(key){
-  const b=document.createElement('button');b.type='button';b.className='info';b.textContent='i';b.dataset.about=key;b.title=t('Explication');b.setAttribute('aria-label',t('Explication')+' : '+t(notes[key][0]));b.setAttribute('aria-haspopup','dialog')
-  b.onclick=e=>{e.stopPropagation();show(key)}
+ function point(key,own){
+  const b=document.createElement('button');b.type='button';b.className='info';b.textContent='i';b.dataset.about=key;b.title=t('Explication');b.setAttribute('aria-label',t('Explication')+' : '+(own?own()[0]:t(notes[key][0])));b.setAttribute('aria-haspopup','dialog')
+  b.onclick=e=>{e.stopPropagation();own?show(key,own()):show(key)}
   return b
  }
  document.addEventListener('DOMContentLoaded',()=>{
@@ -57,5 +67,6 @@ const info=(()=>{
   box.onclose=()=>{if(from&&!document.activeElement?.dataset?.about)document.querySelector('.info[data-about="'+from+'"]')?.focus()}
  })
  // scan: the points written in the page, again when the language changes.
- return {point,notes,scan(){for(const e of document.querySelectorAll('[data-info]'))e.replaceChildren(point(e.dataset.info))}}
+ // own: a point that explains one line, with words already in the player's language.
+ return {point,own:point,notes,scan(){for(const e of document.querySelectorAll('[data-info]'))e.replaceChildren(point(e.dataset.info))}}
 })()

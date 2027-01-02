@@ -2,6 +2,11 @@
 // Add an entry at each release, with the same number as "release" in lib/config.js, and its texts in every language.
 // "list" holds what EMA can do, "look" what only changes the interface and its ease of use.
 const releases=[
+ {id:43,at:'2027-01-02T14:50:00Z',list:[
+  'Nouvel écran « Conseils », en bêta, dans le menu des ordres. EMA compare chacun de vos ordres au meilleur prix des autres joueurs dans la même station et vous dit s’il faut baisser le prix, le monter ou ne pas suivre. Un point d’information explique chaque conseil.',
+  'Sur ordinateur, la recherche libre de la « Carte » relie maintenant jusqu’à 8 objets à leurs lieux de stockage, au lieu de 4. Chaque objet a un numéro, repris sur la carte et dans la liste des lieux.'],look:[
+  'Dans « Bénéfice par objet », le gain sur l’achat est affiché sans décimales, et la case reste vide quand l’achat est inconnu. Un coût de moins de 1 ISK s’affiche avec ses décimales.',
+  '« Par rangement » n’est plus en bêta.']},
  {id:42,at:'2026-12-29T13:45:00Z',list:[
   'Dans « Bénéfice par objet », ouvrez un objet pour voir le calcul du bénéfice pour une unité. Chaque chiffre en bleu explique d’où il vient : vos achats et l’évolution de leur prix moyen, vos ventes une par une, et vos frais.'],look:[
   'Dans « Bénéfice par objet », le pourcentage est maintenant calculé sur votre prix d’achat moyen : +8 % sur l’achat veut dire que 100 ISK d’achat vous ont rapporté 8 ISK, une fois les frais payés.',

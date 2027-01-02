@@ -28,9 +28,11 @@ const gains=(()=>{
   for(const r of rows.values())r.profit=r.sure>0?r.sure-r.cost+r.fee:null
   return {rows:[...rows.values()],rest,left}
  }
+ // A known cost under 1 ISK keeps its decimals: it must not read as nothing paid.
+ const paidIn=v=>v>0&&v<1?exact(v):minus(v)
  const cls=v=>v<0?'neg':'',money=v=>v==null?'—':[minus(v),cls(Math.round(v)),exact(v).replace('-','−')+' ISK'],unit=v=>v==null?'—':[Math.abs(v)<100?exact(v).replace('-','−'):minus(v),cls(v),exact(v).replace('-','−')+' ISK']
  const partly=x=>x.profit!=null&&x.lost>.5,approx=x=>partly(x)?'≈\u00a0':''
- const signed=v=>(v>=.005?'+':'')+unit(v)[0],back=x=>x.cost>0?x.profit/x.cost:null,share=v=>v==null?'—':(v>0?'+':'')+kit().percent(v),onCost=v=>v==null?'':t('{n} sur l’achat').replace('{n}',share(v))
+ const signed=v=>(v>=.005?'+':'')+unit(v)[0],back=x=>x.cost>0?x.profit/x.cost:null,whole=v=>new Intl.NumberFormat(localeOf(lang),{style:'percent',maximumFractionDigits:0,signDisplay:'never'}).format(v),share=v=>(v>=.005?'+':v<=-.005?'−':'')+whole(v),onCost=v=>v==null?'':t('{n} sur l’achat').replace('{n}',share(v))
  const date=at=>zone.date(at,{day:lang==='is'?'2-digit':'numeric',month:lang==='is'?'2-digit':'short',...(Date.now()-at>300*day?{year:'2-digit'}:{})})
  // Where a figure comes from: one window, a view for the item, then one for each figure. The list under it stays as it was.
  function open(type,about='item'){
@@ -58,7 +60,7 @@ const gains=(()=>{
    const e=part(t('Le calcul pour une unité'));row(e,t('Vendu, en moyenne'),one(x.sell/x.sold),'sell')
    if(known){
     row(e,t('Acheté, en moyenne'),'− '+one(x.cost/x.sold),'buy');row(e,t('Frais et taxes'),Math.abs(x.fee)<.005?'0':'− '+one(-x.fee/x.sold),'fee');row(e,t('Gain sur chacun'),signed(x.each),null,'sum '+(cls(x.each)||'won'))
-    const ratio=back(x);if(ratio!=null){const p=part(t('Le pourcentage'));row(p,t('Gain sur chacun'),signed(x.each));row(p,t('Prix d’achat moyen'),one(x.cost/x.sold));row(p,one(x.each)+' ÷ '+one(x.cost/x.sold),share(ratio),null,'sum');node(p,'p',t(ratio<0?'Pour 100 ISK mis à l’achat, vous en avez perdu {n}, une fois les frais payés.':'Pour 100 ISK mis à l’achat, vous en avez gagné {n}, une fois les frais payés.').replace('{n}',Math.abs(ratio*100).toLocaleString(localeOf(lang),{maximumFractionDigits:1})))}
+    const ratio=back(x);if(ratio!=null){const p=part(t('Le pourcentage'));row(p,t('Gain sur chacun'),signed(x.each));row(p,t('Prix d’achat moyen'),one(x.cost/x.sold));row(p,one(x.each)+' ÷ '+one(x.cost/x.sold),share(ratio),null,'sum');node(p,'p',t(ratio<0?'Pour 100 ISK mis à l’achat, vous en avez perdu {n}, une fois les frais payés.':'Pour 100 ISK mis à l’achat, vous en avez gagné {n}, une fois les frais payés.').replace('{n}',Math.abs(ratio*100).toLocaleString(localeOf(lang),{maximumFractionDigits:Math.abs(ratio)<.01?2:0,useGrouping:'always'})))}
    }
    node(box,'p',t('Choisissez un chiffre en bleu pour voir d’où il vient.'))
    if(x.lost>.5)node(box,'p',t('Ventes sans achat connu')+' : '+minus(x.lost)+' ISK. '+t('Non comptées dans le bénéfice')+'.')
@@ -78,7 +80,7 @@ const gains=(()=>{
   // The cost of a sale is the average on that day. Sales that follow each other at the same average make one line.
   top(t('Ce que chaque unité vendue vous avait coûté, en moyenne.'),isk(x.cost/x.sold));const e=part(t('D’où vient ce chiffre')),groups=[]
   for(const s of mine)if(s.n){const paid=s.cost/s.n,g=groups.at(-1);if(g&&Math.abs(g.paid-paid)<=1e-9*paid){g.n+=s.n;g.cost+=s.cost;g.to=s.at}else groups.push({paid,n:s.n,cost:s.cost,at:s.at,to:s.at})}
-  told(e,'gainCosts',groups,g=>row(e,[...new Set([date(g.at),date(g.to)])].join(' → ')+' · '+count(g.n)+' × '+one(g.paid),minus(g.cost)));row(e,minus(x.cost)+' ÷ '+count(x.sold),one(x.cost/x.sold),null,'sum')
+  told(e,'gainCosts',groups,g=>row(e,[...new Set([date(g.at),date(g.to)])].join(' → ')+' · '+count(g.n)+' × '+one(g.paid),paidIn(g.cost)));row(e,paidIn(x.cost)+' ÷ '+count(x.sold),one(x.cost/x.sold),null,'sum')
   const list=part(t('Comment la moyenne a évolué'));node(list,'p',t('Chaque achat change la moyenne, une vente ne la change pas. Tous vos personnages sont réunis, et les achats d’avant la période comptent aussi.'))
   told(list,'gainSteps',steps,s=>{const {r,was,now}=s,left=t('Il en reste')+' : '+count(now.n),mean=h=>one(h.v/h.n)
    if(r.buy)step(list,date(s.at)+' · '+t('Achat')+' × '+count(r.total),t('Prix moyen')+' : '+mean(now),[t('Prix unitaire')+' : '+one(r.price)+' · '+left,was.n&&Math.abs(was.v/was.n-r.price)>.005&&'('+count(was.n)+' × '+mean(was)+' + '+count(r.total)+' × '+one(r.price)+') ÷ '+count(now.n)])
@@ -102,7 +104,7 @@ const gains=(()=>{
    best&&['Meilleur objet',best.name,approx(best)+'+'+minus(best.profit)+' ISK','best'],
    losses.length&&['Vendus à perte',count(losses.length),minus(sum(x=>x.profit,losses))+' ISK','loss'],
    lost>.5&&['Ventes sans achat connu',minus(lost),t('Non comptées dans le bénéfice'),'',lost,'unseen']].filter(Boolean))
-  if(sell>0)node($('gainCards').firstChild,'span',t('Vous avez vendu pour {ventes} ISK. Ces objets vous avaient coûté {achats} ISK, et les frais {frais} ISK.').replace('{ventes}',()=>minus(sell)).replace('{achats}',()=>minus(cost)).replace('{frais}',()=>minus(-fee)))
+  if(sell>0)node($('gainCards').firstChild,'span',t('Vous avez vendu pour {ventes} ISK. Ces objets vous avaient coûté {achats} ISK, et les frais {frais} ISK.').replace('{ventes}',()=>minus(sell)).replace('{achats}',()=>paidIn(cost)).replace('{frais}',()=>minus(-fee)))
   const note=$('gainNote'),end=$('gainEnd');note.replaceChildren();end.replaceChildren()
   say(note,feeGaps(sold(from()),people).map(([x,late])=>x+'. '+t(late?'Avant cette date, les frais manquent et le bénéfice est trop haut.':'Sans frais connus, le bénéfice est trop haut.')),'warn')
   $('gainEmpty').hidden=list.length>0;$('gainEmpty').textContent=t(rows.length?'Aucun résultat avec ces filtres':'Aucune vente sur cette période');$('gainRows').hidden=!list.length
@@ -113,8 +115,8 @@ const gains=(()=>{
   const line=(name,under,x)=>({name:t(name),under,sold:null,sell:null,cost:null,each:null,margin:null,...x})
   // A figure of the table opens the view that explains it.
   const link=(v,x,about)=>{const [text,colour,title]=[].concat(v);return text==='—'||x.type==null&&!(x.rest&&about==='fee')?v:['',colour,title,td=>{const b=node(td,'button',text,()=>open(x.type,x.rest?'rest':about));b.type='button';b.className='link'}]}
-  worth.table('gainRows',view,[['name','Objet'],['sold','Vendus',x=>x.sold==null?'—':[count(x.sold),'',partly(x)?t('Ventes sans achat connu')+' : '+count(x.all-x.units):'']],['sell','Total des ventes',x=>link(money(x.sell),x,'sell')],['cost','Coût d’achat',x=>link(money(x.cost),x,'buy'),'bought'],['fee','Frais et taxes',x=>link(money(x.fee==null?null:-x.fee),x,'fee'),'charged'],
-   ['profit','Bénéfice',x=>x.profit==null?'—':[approx(x)+minus(x.profit),'gained '+cls(Math.round(x.profit)),exact(x.profit).replace('-','−')+' ISK']],['each','Gain sur chacun',x=>unit(x.each)],['margin','Gain sur l’achat',x=>x.margin==null?'—':[share(x.margin),cls(x.margin)],'margin']],list,
+  worth.table('gainRows',view,[['name','Objet'],['sold','Vendus',x=>x.sold==null?'—':[count(x.sold),'',partly(x)?t('Ventes sans achat connu')+' : '+count(x.all-x.units):'']],['sell','Total des ventes',x=>link(money(x.sell),x,'sell')],['cost','Coût d’achat',x=>link(x.cost==null?'—':[paidIn(x.cost),'',exact(x.cost)+' ISK'],x,'buy'),'bought'],['fee','Frais et taxes',x=>link(money(x.fee==null?null:-x.fee),x,'fee'),'charged'],
+   ['profit','Bénéfice',x=>x.profit==null?'—':[approx(x)+minus(x.profit),'gained '+cls(Math.round(x.profit)),exact(x.profit).replace('-','−')+' ISK']],['each','Gain sur chacun',x=>unit(x.each)],['margin','Gain sur l’achat',x=>x.margin==null?'':[share(x.margin),cls(x.margin)],'margin']],list,
    {again:render,copy:true,open:x=>open(x.type),hint:t('Voir le calcul'),last:x=>x.profit==null,tone:x=>x.profit==null?'weak':'plain',under:x=>x.under??[x.category,x.profit==null&&t('Achat inconnu')].filter(Boolean).join(' · '),
     rest:Math.abs(waiting)<.5?null:line('Frais sans vente',t('Objets non vendus pendant la période, ou PLEX'),{rest:true,fee:waiting,profit:waiting}),
     total:line('Total',lost>.5?t('Sans les ventes dont l’achat est inconnu'):'',{sell,cost,fee,profit:total,margin:cost>0?total/cost:null}),

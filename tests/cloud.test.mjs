@@ -496,10 +496,10 @@ test('display choices follow the player',async()=>{
  await dispatch('prefs',{blocks:null,rows:50},x.token);assert.deepEqual((await login()).prefs.hubs,[60003760,1035466617946])
  await dispatch('prefs',{blocks:null,rows:10,hubs:null},x.token);assert.equal((await login()).prefs.hubs??null,null)
  // Blocks of Valorisation: own choices, which a page that does not know them never erases.
- await dispatch('prefs',{blocks:[6],rows:10,worthShown:[7,7,0],worthSpots:[60003760,1035466617946]},x.token);await dispatch('prefs',{blocks:[8],rows:10},x.token)
- let kept=(await login()).prefs;assert.deepEqual([kept.blocks,kept.worthShown,kept.worthSpots],[[8],[7,0],[60003760,1035466617946]])
- await dispatch('prefs',{blocks:null,rows:10,worthShown:null,worthSpots:null},x.token);kept=(await login()).prefs;assert.deepEqual(kept,{blocks:null,rows:10})
- for(const bad of [{worthShown:[-1]},{worthShown:'6'},{worthSpots:[0]},{worthSpots:Array(101).fill(5)}])await assert.rejects(dispatch('prefs',{blocks:null,rows:10,...bad},x.token),{status:400})
+ await dispatch('prefs',{blocks:[6],rows:10,worthShown:[7,7,0],worthSpots:[60003760,1035466617946],tipSpots:[60008494]},x.token);await dispatch('prefs',{blocks:[8],rows:10},x.token)
+ let kept=(await login()).prefs;assert.deepEqual([kept.blocks,kept.worthShown,kept.worthSpots,kept.tipSpots],[[8],[7,0],[60003760,1035466617946],[60008494]])
+ await dispatch('prefs',{blocks:null,rows:10,worthShown:null,worthSpots:null,tipSpots:null},x.token);kept=(await login()).prefs;assert.deepEqual(kept,{blocks:null,rows:10})
+ for(const bad of [{worthShown:[-1]},{worthShown:'6'},{worthSpots:[0]},{tipSpots:[0]},{worthSpots:Array(101).fill(5)}])await assert.rejects(dispatch('prefs',{blocks:null,rows:10,...bad},x.token),{status:400})
  // Names of player structures: this profile only, cleaned, and removed on request.
  const name=places=>dispatch('places',{places},x.token),spot='1035466617946'
  assert.deepEqual((await name({[spot]:'  Mon \u202e\n <b>coffre</b> '})).places,{[spot]:'Mon <b>coffre</b>'});assert.deepEqual((await login()).places,{[spot]:'Mon <b>coffre</b>'})
@@ -1230,6 +1230,29 @@ test('trial screens: market around the own orders, for the administrator only',a
  // Without an answer from CCP: null, never "no competitor".
  resetPause();world.routes['markets/10000002/orders']=()=>reply({},{status:503});assert.deepEqual(await ask([[34,J,false,9]]),{market:[null]})
  const other=await login('c');await assert.rejects(dispatch('admin-market',{items:[]},other.token),{status:403});await assert.rejects(dispatch('admin-market',{items:[]},''))
+})
+test('advice: a player gets the market of their own open orders, and of nothing else',async()=>{
+ fresh();const J=60003760,A=60008494,asked=[]
+ world.routes.orders=({cid})=>reply(cid===90000001?[order(1,{is_buy_order:false,location_id:J})]:cid===90000002?[order(2,{is_buy_order:true,location_id:J})]:[])
+ world.routes['markets/10000002/orders']=({url})=>{asked.push(url.search);return reply([{order_id:30,price:8,volume_remain:100,is_buy_order:false,location_id:J},{order_id:31,price:4,volume_remain:7,is_buy_order:true,location_id:J}])}
+ const {token,...p}=await login(),{result}=await add(token,'b','Second');for(const x of [cid(p,'Ana').id,cid(result,'Bo').id])await dispatch('sync',{id:x},token)
+ resetPause();asked.length=0
+ const ask=(items,who=token)=>dispatch('order-prices',{items},who)
+ const {market:[sale,buy,place,type]}=await ask([[34,J,false,9],[34,J,true,3],[34,A,false,9],[35,J,false,9]])
+ assert.deepEqual([sale.best,sale.ahead,buy.best,buy.ahead],[8,100,4,7]);assert.deepEqual([place,type],[null,null]);assert(asked.length>0&&asked.every(x=>!x.includes('type_id=35')))
+ // Another player has no order there: no answer, and nothing asked from CCP.
+ const other=await login('c'),n=asked.length;assert.deepEqual(await ask([[34,J,false,9]],other.token),{market:[null]});assert.equal(asked.length,n)
+ for(const bad of [null,[[34,J,false]],[['34',J,false,1]],Array(101).fill([34,J,false,1])])await assert.rejects(ask(bad),{status:400})
+ await assert.rejects(ask([],''),{status:403})
+})
+test('map: number of items linked to their places, 8 at first, set by the administrator',async()=>{
+ fresh();const x=await login(),y=await login('c'),seen=async who=>(await dispatch('extras',{},who.token)).mapItems
+ assert.equal(await seen(y),8);await assert.rejects(dispatch('admin-map',{items:5},y.token),{status:403})
+ for(const items of [0,13,2.5,'5',null])await assert.rejects(dispatch('admin-map',{items},x.token),{status:400})
+ if(!isPg){assert.equal((await dispatch('admin-status',{},x.token)).map.adjustable,false);return assert.rejects(dispatch('admin-map',{items:5},x.token),{status:400})}
+ try{assert.deepEqual(await dispatch('admin-map',{items:12},x.token),{items:12});assert.equal(await seen(y),12);assert.deepEqual((await dispatch('admin-status',{},x.token)).map,{adjustable:true,items:12,most:12})
+  await store.saveSetting('map',99);assert.equal(await seen(y),8)
+ }finally{await store.saveSetting('map',8)}
 })
 test('competitors: cheapest order of the station, own orders left out, read with each import',async()=>{
  fresh();const S=1035466617946,seen=[],sale=(order_id,price,location_id=60003760,is_buy_order=false)=>({order_id,price,location_id,is_buy_order}),mine=(n,x)=>order(n,{is_buy_order:false,...x})

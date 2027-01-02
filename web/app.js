@@ -31,9 +31,9 @@ const administrator='Dart Ofrez'
 // Chat channel of the players, in the game. Its name is never translated.
 const channel='EMA cloud'
 // One address per screen, so the browser's back button and the administration return to it.
-const screens={summary:['goSummary','Synthèse'],open:['goOpen','Ordres en cours'],all:['goAll','Historique'],analysis:['goAnalysis','Analyse'],ranking:['goRanking','Palmarès'],stock:['goStock','Mes stocks'],containers:['goContainers','Par rangement'],review:['goReview','Analyse du stock'],valuation:['goValuation','Valorisation'],map:['goMap','Carte'],balance:['goBalance','Bilan'],treasury:['goTreasury','Trésorerie'],centres:['goCentres','Centres de profit'],gains:['goGains','Bénéfice par objet'],forecast:['goForecast','Prévision'],accounts:['goAccounts','Comptes EVE'],about:['goAbout','À propos'],news:['goNews','Nouveautés'],feedback:['goFeedback','Feedback'],more:['goMore','Plus']}
+const screens={summary:['goSummary','Synthèse'],open:['goOpen','Ordres en cours'],tips:['goTips','Conseils'],all:['goAll','Historique'],analysis:['goAnalysis','Analyse'],ranking:['goRanking','Palmarès'],stock:['goStock','Mes stocks'],containers:['goContainers','Par rangement'],review:['goReview','Analyse du stock'],valuation:['goValuation','Valorisation'],map:['goMap','Carte'],balance:['goBalance','Bilan'],treasury:['goTreasury','Trésorerie'],centres:['goCentres','Centres de profit'],gains:['goGains','Bénéfice par objet'],forecast:['goForecast','Prévision'],accounts:['goAccounts','Comptes EVE'],about:['goAbout','À propos'],news:['goNews','Nouveautés'],feedback:['goFeedback','Feedback'],more:['goMore','Plus']}
 let screen='summary',feesOpen=false
-const isBrief=name=>name==='summary',onBook=['summary','open','all','analysis','ranking'],onFinance=['balance','treasury','centres','gains','forecast'],beta=['containers','gains']
+const isBrief=name=>name==='summary',onBook=['summary','open','all','analysis','ranking'],onFinance=['balance','treasury','centres','gains','forecast'],beta=['tips','gains']
 // Today's sales first on the summary, everything elsewhere: each keeps its own choice of side and period.
 const firstChoice=brief=>brief?{side:'sell',period:'day'}:{side:'',period:''}
 let otherChoice=firstChoice(false)
@@ -50,23 +50,23 @@ function readAddress(){
 }
 for(const [id,x] of Object.entries(firstChoice(true)))$(id).value=x
 readAddress()
-// Display choices, saved in the profile: time zone, rows per page, and the blocks each screen shows: categories of Mes stocks (blocks) and of Valorisation (worthShown), places of Valorisation (worthSpots) and hubs of the profit centres (hubs).
+// Display choices, saved in the profile: time zone, rows per page, and the blocks each screen shows: categories of Mes stocks (blocks) and of Valorisation (worthShown), places of Valorisation (worthSpots) and of the advice (tipSpots), and hubs of the profit centres (hubs).
 const firstBlocks=[6,7,8,18,25]
 // Older choices hold -1, the total, which always shows now. Without any category but the unknown one (0), the usual blocks come back.
 const realBlocks=list=>{const own=(list||[]).filter(x=>x!==-1);return own.some(x=>x)?own:null}
-const firstHubs=[60003760,60008494,60011866,60004588,60005686],display=['blocks','hubs','worthShown','worthSpots']
-const usual={blocks:firstBlocks,hubs:firstHubs,worthShown:firstBlocks,worthSpots:firstHubs}
-let prefs={rows:10,blocks:null,hubs:null,worthShown:null,worthSpots:null,zone:null,forecast:'own'},saving=0
-function readPrefs(p){prefs={rows:p?.rows||10,blocks:realBlocks(p?.blocks),hubs:p?.hubs||null,worthShown:realBlocks(p?.worthShown),worthSpots:p?.worthSpots?.length?p.worthSpots:null,zone:p?.zone||null,forecast:p?.forecast||(p?.market?'market':'own')};setZone(prefs.zone);for(const id of display)picked[id]=new Set(prefs[id]||usual[id])}
+const firstHubs=[60003760,60008494,60011866,60004588,60005686],display=['blocks','hubs','worthShown','worthSpots','tipSpots']
+const usual={blocks:firstBlocks,hubs:firstHubs,worthShown:firstBlocks,worthSpots:firstHubs,tipSpots:firstHubs}
+let prefs={rows:10,blocks:null,hubs:null,worthShown:null,worthSpots:null,tipSpots:null,zone:null,forecast:'own'},saving=0
+function readPrefs(p){prefs={rows:p?.rows||10,blocks:realBlocks(p?.blocks),hubs:p?.hubs||null,worthShown:realBlocks(p?.worthShown),worthSpots:p?.worthSpots?.length?p.worthSpots:null,tipSpots:p?.tipSpots?.length?p.tipSpots:null,zone:p?.zone||null,forecast:p?.forecast||(p?.market?'market':'own')};setZone(prefs.zone);for(const id of display)picked[id]=new Set(prefs[id]||usual[id])}
 function savePrefs(change){
  Object.assign(prefs,change);clearTimeout(saving)
  saving=setTimeout(async()=>{saving=0;try{await api('prefs',prefs)}catch(e){$('status').className='error';$('status').textContent=t(e.message)}},300)
 }
-const filters=['side','period','find','assetFind','worthFind','boxFind','boxName','gainFind','mapFind'],typedIn=['find','assetFind','worthFind','boxFind','boxName','gainFind','mapFind']
+const filters=['side','period','find','assetFind','worthFind','boxFind','boxName','gainFind','mapFind','tipSide','tipFind'],typedIn=['find','assetFind','worthFind','boxFind','boxName','gainFind','mapFind','tipFind']
 // Open orders: only those a competitor undercuts.
 let behindOnly=false
 // Ticked categories and items. Null means all, including what a later import brings.
-const picked={characters:null,state:null,category:null,itemType:null,meta:null,place:null,assetCategory:null,assetGroup:null,assetMeta:null,assetPlace:null,mapCategory:null,mapItem:null,worthCategory:null,worthGroup:null,worthMeta:null,worthPlace:null,boxCategory:null,boxKind:null,boxPlace:null,gainCategory:null,...Object.fromEntries(display.map(id=>[id,new Set(usual[id])]))}
+const picked={characters:null,state:null,category:null,itemType:null,meta:null,place:null,assetCategory:null,assetGroup:null,assetMeta:null,assetPlace:null,mapCategory:null,mapItem:null,worthCategory:null,worthGroup:null,worthMeta:null,worthPlace:null,boxCategory:null,boxKind:null,boxPlace:null,gainCategory:null,tipPlace:null,...Object.fromEntries(display.map(id=>[id,new Set(usual[id])]))}
 // CCP average prices, asked when the Stocks screen opens.
 let prices=null,pricesAt=0,asking=false,assetPage=0,assetSort='value',assetDirection=-1
 // Latest executions of the summary.
@@ -87,7 +87,7 @@ function resetFilters(){
 // Back to the first page of every list.
 function firstPages(){page=assetPage=tradesPage=forecastPage=0;ranking.first();pages.first()}
 // A reset button is grey when the screen already shows its first choices.
-const shownFilters={summary:['side','period','find','category','itemType','place'],open:['side','period','find','category','itemType','place'],all:['side','period','state','find','category','itemType','place'],analysis:['side','period','category','meta','place'],ranking:['period','find','category','itemType','place'],stock:['assetFind','assetCategory','assetGroup','assetMeta','assetPlace'],map:['mapCategory','mapItem','mapFind'],gains:['gainCategory','gainFind'],containers:['boxCategory','boxKind','boxFind','boxName','boxPlace'],valuation:['worthFind','worthCategory','worthGroup','worthMeta','worthPlace']}
+const shownFilters={summary:['side','period','find','category','itemType','place'],open:['side','period','find','category','itemType','place'],all:['side','period','state','find','category','itemType','place'],analysis:['side','period','category','meta','place'],ranking:['period','find','category','itemType','place'],stock:['assetFind','assetCategory','assetGroup','assetMeta','assetPlace'],map:['mapCategory','mapItem','mapFind'],gains:['gainCategory','gainFind'],tips:['tipSide','tipPlace','tipFind'],containers:['boxCategory','boxKind','boxFind','boxName','boxPlace'],valuation:['worthFind','worthCategory','worthGroup','worthMeta','worthPlace']}
 function renderResets(){
  const first=firstChoice(isBrief(screen));if(isBrief(screen)&&profile&&book&&!soldToday(chosenPeople()))first.period=''
  const changed=['accounts','characters',...(shownFilters[screen]||[])].some(id=>Object.hasOwn(picked,id)?picked[id]:$(id).value!==(first[id]||''))||screen==='ranking'&&!!ranking.chosen()||screen==='open'&&behindOnly||screen==='containers'&&shelves.changed()
@@ -100,7 +100,7 @@ function switchScreen(){
  const manage=screen==='accounts'
  document.body.classList.toggle('manage',manage)
  document.body.classList.toggle('connected',!!profile||loading||failed)
- $('book').hidden=!book||!onBook.includes(screen);$('summary').hidden=!isBrief(screen);$('ordersPart').hidden=!['open','all'].includes(screen);$('ranking').hidden=screen!=='ranking';$('side').parentNode.hidden=screen==='ranking';$('analysis').hidden=$('metaField').hidden=screen!=='analysis';$('totals').hidden=screen==='ranking';$('counters').hidden=['analysis','ranking'].includes(screen);$('itemTypeField').hidden=$('findField').hidden=screen==='analysis';$('blocksField').hidden=!book||screen!=='stock';$('worthShownField').hidden=$('worthSpotsField').hidden=!book||screen!=='valuation';$('assets').hidden=!book||screen!=='stock';$('mapView').hidden=!book||screen!=='map';$('valuation').hidden=!book||screen!=='valuation';$('review').hidden=!book||screen!=='review';$('containers').hidden=!book||screen!=='containers';$('behindField').hidden=screen!=='open'
+ $('book').hidden=!book||!onBook.includes(screen);$('summary').hidden=!isBrief(screen);$('ordersPart').hidden=!['open','all'].includes(screen);$('ranking').hidden=screen!=='ranking';$('side').parentNode.hidden=screen==='ranking';$('analysis').hidden=$('metaField').hidden=screen!=='analysis';$('totals').hidden=screen==='ranking';$('counters').hidden=['analysis','ranking'].includes(screen);$('itemTypeField').hidden=$('findField').hidden=screen==='analysis';$('blocksField').hidden=!book||screen!=='stock';$('worthShownField').hidden=$('worthSpotsField').hidden=!book||screen!=='valuation';$('tipSpotsField').hidden=$('tipView').hidden=!book||screen!=='tips';$('assets').hidden=!book||screen!=='stock';$('mapView').hidden=!book||screen!=='map';$('valuation').hidden=!book||screen!=='valuation';$('review').hidden=!book||screen!=='review';$('containers').hidden=!book||screen!=='containers';$('behindField').hidden=screen!=='open'
  $('finance').hidden=!book||!onFinance.includes(screen);$('financeZone').hidden=zone===eveTime;for(const id of ['balanceMonth','cashStep','centreBy','horizon','gainPeriod'])if($('finance').hidden)$(id).hidden=true
  for(const el of document.querySelectorAll('.mapField'))el.hidden=$('mapView').hidden||el.id==='mapFindField'&&phone.device
  $('management').hidden=!manage;$('aboutScreen').hidden=screen!=='about';$('newsScreen').hidden=screen!=='news';$('feedbackScreen').hidden=screen!=='feedback';for(const id of ['accounts','charactersField'])$(id).hidden=['about','news','feedback'].includes(screen)
@@ -114,7 +114,7 @@ function switchScreen(){
 }
 async function loadBook(){
  const {rows,extras}=await readBook()
- const data={rows,fees:extras.fees,clients:{},rivals:rivalMap(extras.rivals)}
+ const data={rows,fees:extras.fees,clients:{},rivals:rivalMap(extras.rivals),mapItems:extras.mapItems||8}
  for(let from=0;from!=null;){const part=await api('clients',{from});for(const [c,n,...who] of part.clients)(data.clients[c]??=[])[n]=who;from=part.next}
  await nameEverything(data)
  book=data
@@ -304,7 +304,7 @@ const placeWords=['Tous les lieux','Lieux','Aucun lieu sélectionné']
 const itemWords=['Tous les objets','Objets','Aucun objet sélectionné'],categoryWords=['Toutes les catégories','Catégories','Aucune catégorie sélectionnée']
 const metaWords=['Tous les méta-groupes','Méta-groupes','Aucun méta-groupe sélectionné']
 const peopleWords=['Tous les personnages','Personnages','Aucun personnage sélectionné'],groupWords=['Tous les types','Types','Aucun type sélectionné']
-const words={characters:peopleWords,state:['Tous les états','États','Aucun état sélectionné'],phoneWho:peopleWords,category:categoryWords,itemType:itemWords,assetCategory:categoryWords,assetGroup:groupWords,assetMeta:metaWords,meta:metaWords,place:placeWords,assetPlace:placeWords,mapCategory:categoryWords,mapItem:itemWords,worthCategory:categoryWords,worthGroup:groupWords,worthMeta:metaWords,worthPlace:placeWords,boxCategory:categoryWords,boxPlace:placeWords,gainCategory:categoryWords,blocks:['Toutes les catégories','Catégories affichées','Aucune catégorie affichée'],hubs:['Tous les lieux','Hubs affichés','Aucun hub affiché'],worthShown:['Toutes les catégories','Catégories affichées','Aucune catégorie affichée'],worthSpots:['Lieux affichés','Lieux affichés','Aucun lieu affiché']}
+const words={characters:peopleWords,state:['Tous les états','États','Aucun état sélectionné'],phoneWho:peopleWords,category:categoryWords,itemType:itemWords,assetCategory:categoryWords,assetGroup:groupWords,assetMeta:metaWords,meta:metaWords,place:placeWords,assetPlace:placeWords,mapCategory:categoryWords,mapItem:itemWords,worthCategory:categoryWords,worthGroup:groupWords,worthMeta:metaWords,worthPlace:placeWords,boxCategory:categoryWords,boxPlace:placeWords,gainCategory:categoryWords,blocks:['Toutes les catégories','Catégories affichées','Aucune catégorie affichée'],hubs:['Tous les lieux','Hubs affichés','Aucun hub affiché'],worthShown:['Toutes les catégories','Catégories affichées','Aucune catégorie affichée'],worthSpots:['Lieux affichés','Lieux affichés','Aucun lieu affiché'],tipPlace:placeWords,tipSpots:['Lieux affichés','Lieux affichés','Aucun lieu affiché']}
 const lists=Object.fromEntries(Object.keys(words).map(id=>[id,[]])),everything={...lists},most=500
 // Lists where only one line can be chosen.
 const single=new Set(['mapItem'])
@@ -323,7 +323,7 @@ function closePanel(id,focus){
  if($(id+'Panel').hidden)return
  $(id+'Panel').hidden=true;$(id).setAttribute('aria-expanded','false');if(focus)$(id).focus()
  // Nothing left to show: the usual blocks come back.
- if(['blocks','worthShown'].includes(id)&&!realBlocks([...picked[id]])||id==='worthSpots'&&!picked[id].size)usualBlocks(id)
+ if(['blocks','worthShown'].includes(id)&&!realBlocks([...picked[id]])||['worthSpots','tipSpots'].includes(id)&&!picked[id].size)usualBlocks(id)
 }
 function pick(id,ids,on){
  const now=new Set(picked[sameAs(id)]||everything[id])
@@ -443,6 +443,7 @@ function renderBook(){
  if(phone.shortScreen()){phone.render();return}
  if(screen==='stock'){renderAssets();return}
  if(screen==='map'){renderMap();return}
+ if(screen==='tips'){tips.render(chosenPeople());return}
  if(screen==='review'){review.render(chosenPeople());return}
  if(screen==='containers'){shelves.render(chosenPeople());return}
  if(screen==='valuation'){worth.render(chosenPeople());return}
@@ -722,11 +723,11 @@ function renderMap(){
  if(picked.mapItem&&!items.some(i=>picked.mapItem.has(i.id)))picked.mapItem=null
  choices('mapCategory',cats,cats);choices('mapItem',items,items)
  const one=picked.mapItem&&[...picked.mapItem][0]
- // A free search, on a computer: every item whose name holds the words. Up to four, they are linked to their places on the map.
+ // A free search, on a computer: every item whose name holds the words. Up to the number set by the administrator (eight at first), they are linked to their places on the map.
  const words=phone.device?[]:plain($('mapFind').value).split(/\s+/).filter(Boolean),hit=new Map(),fits=id=>{if(!hit.has(id))hit.set(id,words.every(w=>plain(types.get(id).name).includes(w)));return hit.get(id)}
  const rows=book.rows.filter(r=>r.mode==='stock'&&people.has(r.character)&&(one?r.type===one:!picked.mapCategory||picked.mapCategory.has(types.get(r.type).cat))&&(!words.length||fits(r.type)))
  const found=words.length?sorted([...new Set(rows.map(r=>r.type))].map(id=>types.get(id))):[]
- stockMap.show(rows.map(r=>assetLine(r,types,people)),one?types.get(one).name:null,!!picked.mapCategory||!!one||words.length>0,found.length&&found.length<5?found:null,found.length>4?t('Objets trouvés')+' : '+count(found.length)+'. '+t('Précisez le nom : à partir de 4 objets ou moins, leurs images sont reliées à leurs lieux.'):'')
+ stockMap.show(rows.map(r=>assetLine(r,types,people)),one?types.get(one).name:null,!!picked.mapCategory||!!one||words.length>0,found.length&&found.length<=book.mapItems?found:null,found.length>book.mapItems?t('Objets trouvés')+' : '+count(found.length)+'. '+t('Précisez le nom : quand il reste {n} objets au plus, leurs images sont reliées à leurs lieux.').replace('{n}',count(book.mapItems)):'')
  renderResets()
 }
 // Blocks of the stock: a quick way to the category filter, which they share. The first click keeps one category, the next ones add or remove.
@@ -741,7 +742,7 @@ function stockBlock(box,{cls,name,list,id,now,on,off,title,ready,pick,quantity})
  el.className=cls+(list.length?'':' none')+(now?on?' on':' off':'');el.setAttribute('aria-pressed',String(on));if(!off)el.title=t(title)
  node(el,'span',name);// Nothing priced in a block: a dash, not a value of zero.
  const priced=ready&&(!list.length||list.some(r=>r.value!=null)),b=node(el,'b',priced?amount(sum('value')):'—');b.title=priced?exact(sum('value')):'';if(priced)node(b,'small','ISK')
- if(quantity)node(el,'span',t('Quantité')+' : '+count(sum('quantity')))
+ if(quantity)node(el,'span',t(quantity===true?'Quantité':quantity)+' : '+count(sum('quantity')))
  return b
 }
 // The blocks are drawn again at each click: the focus and the sideways scroll stay.
@@ -752,7 +753,7 @@ function redraw(box,fill){
 const addMore='Cliquez pour n’afficher que cette catégorie, puis sur d’autres blocs pour les ajouter ou les retirer.',addPlace='Cliquez pour n’afficher que ce lieu, puis sur d’autres blocs pour les ajouter ou les retirer.'
 // Blocks of the places the player chose to show (picked[show]): the main hubs first, then the largest. One more holds every other place, so that the sum stays the total.
 // They share the choice of the list "Hub" (picked[key]). all: lines before the filters, for the order. found: lines of every place.
-function drawHubs(boxId,key,show,all,found){
+function drawHubs(boxId,key,show,all,found,unit='Quantité'){
  const held=new Set(all.map(x=>x.place)),sums=new Map();for(const x of all)sums.set(x.place,(sums.get(x.place)||0)+(x.value||0));placeChoices(show,held)
  const more=[...picked[show]].filter(x=>held.has(x)&&!hubs.some(([hub])=>hub===x)).sort((a,b)=>sums.get(b)-sums.get(a)||a-b)
  const seen=[...hubs.filter(([x])=>picked[show].has(x)).map(([x,name])=>[x,name,'h'+hubs.findIndex(([hub])=>hub===x)]),...more.map((x,n)=>[x,placeName(x),'p'+n%4])]
@@ -764,7 +765,7 @@ function drawHubs(boxId,key,show,all,found){
  }
  redraw($(boxId),()=>{
   const lines=id=>found.filter(r=>id?r.place===id:!main.has(r.place)&&(!now||!on.has(0)||now.has(r.place)))
-  ;[...seen,...others.length?[[0,t('Autres lieux'),'h5']]:[]].forEach(([id,name,cls])=>stockBlock($(boxId),{cls,name,list:lines(id),id,now:!!now,on:on.has(id),off:!groups.includes(id),title:addPlace,ready:true,pick:choose,quantity:true}))
+  ;[...seen,...others.length?[[0,t('Autres lieux'),'h5']]:[]].forEach(([id,name,cls])=>stockBlock($(boxId),{cls,name,list:lines(id),id,now:!!now,on:on.has(id),off:!groups.includes(id),title:addPlace,ready:true,pick:choose,quantity:unit}))
  })
  $(boxId).hidden=false
 }
@@ -895,7 +896,7 @@ $('feesNext').onclick=()=>{feesPage++;renderFees()}
 $('prev').onclick=()=>{page--;renderBook()}
 $('next').onclick=()=>{page++;renderBook()}
 function resetAll(){resetFilters();draw()}
-const resets=['reset','tradesReset','assetReset','analysisReset','rankingReset','mapReset','worthReset','boxReset','gainReset']
+const resets=['reset','tradesReset','assetReset','analysisReset','rankingReset','mapReset','worthReset','boxReset','gainReset','tipReset']
 for(const id of resets)$(id).onclick=resetAll
 $('behind').onclick=()=>{behindOnly=!behindOnly;firstPages();renderBook()}
 for(const [id,period] of [['whenDay','day'],['whenAll','']])$(id).onclick=()=>{$('period').value=period;if(isBrief(screen))ownPeriod=true;tradesPage=0;renderBook()}
@@ -1029,7 +1030,7 @@ function eraseAccount(a){
 $('eraseSure').onchange=()=>{$('eraseOk').disabled=!$('eraseSure').checked}
 $('eraseExport').onclick=async()=>{$('eraseExport').disabled=true;await run(exportData);$('eraseExport').disabled=false}
 function clearSession(){
- book=null;jobs=null;clearTimeout(saving);saving=0;readPrefs();stockMap.clear();analysis.clear();finance.clear();worth.clear();review.clear();shelves.clear();feedback.clear();phone.clear();uses.clear();feesSize=10;$('jobs').hidden=true;resetFilters();delete sessionStorage.screen
+ book=null;jobs=null;clearTimeout(saving);saving=0;readPrefs();stockMap.clear();analysis.clear();finance.clear();worth.clear();tips.clear();review.clear();shelves.clear();feedback.clear();phone.clear();uses.clear();feesSize=10;$('jobs').hidden=true;resetFilters();delete sessionStorage.screen
  history.replaceState(null,'','/');readAddress()
  for(const key of ['lines','itemType','category','itemTypePanel','categoryPanel','counters','tradesDate','tradesEmpty','bars','cash','worth','nextRead','assetBlocks','assetDate','oldest','lastImport','columns','basis','mapBasis','mapDate','mapWarning','assetWarning','placePanel','assetPlacePanel','blocksPanel','hubsPanel','worthShownPanel','worthSpotsPanel','worthShown','worthSpots','hubs','place','assetPlace','blocks','remaining','orderWarning','rivalRead','behind'])$(key).replaceChildren()
  for(const id of ['characters','phoneWho','assetCategory','assetGroup','assetMeta','meta','mapCategory','mapItem','worthCategory','worthGroup','worthMeta','worthPlace','boxCategory','boxPlace','gainCategory'])for(const x of [id,id+'Panel'])$(x).replaceChildren()
@@ -1242,7 +1243,7 @@ $('restoreFile').onchange=e=>{
    for(let n=0;n<rows.length;n+=2000)total+=(await api('restore',{id:c.id,rows:rows.slice(n,n+2000)})).restored
   }
   // Display choices of the file. An unusable one is ignored.
-  if(data.prefs)await api('prefs',{rows:data.prefs.rows,blocks:data.prefs.blocks??null,hubs:data.prefs.hubs??null,zone:data.prefs.zone??null,worthShown:data.prefs.worthShown??null,worthSpots:data.prefs.worthSpots??null,forecast:data.prefs.forecast||(data.prefs.market?'market':'own')}).then(d=>readPrefs(d.prefs)).catch(e=>{if(!profile)throw e})
+  if(data.prefs)await api('prefs',{rows:data.prefs.rows,blocks:data.prefs.blocks??null,hubs:data.prefs.hubs??null,zone:data.prefs.zone??null,worthShown:data.prefs.worthShown??null,worthSpots:data.prefs.worthSpots??null,tipSpots:data.prefs.tipSpots??null,forecast:data.prefs.forecast||(data.prefs.market?'market':'own')}).then(d=>readPrefs(d.prefs)).catch(e=>{if(!profile)throw e})
   if(data.places)await api('places',{places:data.places}).catch(e=>{if(!profile)throw e})
   await loadBook()
   return t('Lignes restaurées')+' : '+count(total)

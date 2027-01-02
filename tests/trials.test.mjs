@@ -22,5 +22,5 @@ test('lowest price of an item not on sale yet: every fee is covered, and the wan
  assert.equal(page.least.fresh(35,1,1),null);assert.equal(page.least.fresh(44992,1,1),null)
 })
 test('the player page never names the trial screens',()=>{
- for(const file of ['index.html','demo.html','app.js','mobile.js','news.js','functions.js'])assert(!/trials|restock|admin-market/.test(source(file)),file)
+ for(const file of ['index.html','demo.html','app.js','mobile.js','news.js','functions.js','tips.js'])assert(!/trials|restock|admin-market/.test(source(file)),file)
 })
