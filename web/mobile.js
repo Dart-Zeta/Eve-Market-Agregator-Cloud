@@ -1,7 +1,7 @@
 // Simplified view for phones: summary, open orders and stock as short lines, the other screens inside the same frame.
 // Same data and same amounts as the full view. A computer never gets it, whatever the size of its window.
 const phone=(()=>{
- const device=matchMedia('(pointer:coarse)').matches&&Math.min(screen.width,screen.height)<=600
+ const device=handheld
  const simple=['summary','open','stock','containers','ranking','more']
  let wanted=true,allDays=null,side='sell',block='who',behind=false,slid=0
  try{wanted=localStorage.emaView!=='full'}catch{}
@@ -39,7 +39,7 @@ const phone=(()=>{
  function detail(title,tag,cls,rows){
   const box=$('phoneSheet'),list=$('phoneFacts');$('phoneName').replaceChildren(title+' ');if(tag)node($('phoneName'),'span',tag).className=cls
   list.replaceChildren();for(const [k,v] of rows)if(v!=null&&v!==''&&v!==false){node(list,'dt',k);node(list,'dd',v)}
-  $('phoneSpots').replaceChildren();$('phoneCopy').replaceChildren(copyButton(title));node($('phoneCopy'),'span',t('Copier le nom'))
+  $('phoneSpots').replaceChildren();
   box.showModal();box.scrollTop=0 // the browser scrolls to the first button, at the bottom
  }
  // First lines, then more on demand: no page numbers on a phone.
@@ -253,5 +253,5 @@ const phone=(()=>{
  })
  return {hubName,on,device,frame,render,people,detail,shortScreen:()=>on()&&simple.includes(screen),
   entered(){$('phoneFind').value='';shelves.go(null);if($('phoneSheet').open)$('phoneSheet').close();if(on())scrollTo(0,0)},
-  clear(){block='who';allDays=null;side='sell';behind=false;$('phoneFind').value='';$('phoneBody').replaceChildren();$('phoneFacts').replaceChildren();$('phoneName').replaceChildren();$('phoneCopy').replaceChildren();$('phoneSpots').replaceChildren();if($('phoneSheet').open)$('phoneSheet').close()}}
+  clear(){block='who';allDays=null;side='sell';behind=false;$('phoneFind').value='';$('phoneBody').replaceChildren();$('phoneFacts').replaceChildren();$('phoneName').replaceChildren();$('phoneSpots').replaceChildren();if($('phoneSheet').open)$('phoneSheet').close()}}
 })()

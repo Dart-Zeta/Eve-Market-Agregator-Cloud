@@ -2,6 +2,12 @@
 // Add an entry at each release, with the same number as "release" in lib/config.js, and its texts in every language.
 // "list" holds what EMA can do, "look" what only changes the interface and its ease of use.
 const releases=[
+ {id:44,at:'2027-01-02T16:12:00Z',list:[
+  '« Conseils » lit maintenant les prix de tous vos ordres, en commençant par ceux que vous affichez. Avant, les achats pouvaient manquer quand vous aviez beaucoup d’ordres.',
+  'Dans « Conseils », un filtre « À faire » permet de choisir les conseils à afficher.',
+  'Sur ordinateur, la « Carte » relie aussi un objet à tous ses lieux quand vous le choisissez dans « Nom de l’objet », ou quand vous ouvrez un lieu puis cliquez sur un objet de sa liste.'],look:[
+  'Dans « Conseils », le nouveau prix a une icône de copie, et le bouton indique « Copié » après le clic.',
+  'Sur smartphone, les boutons de copie ont disparu : ils ne servent que sur l’ordinateur où vous jouez.']},
  {id:43,at:'2027-01-02T14:50:00Z',list:[
   'Nouvel écran « Conseils », en bêta, dans le menu des ordres. EMA compare chacun de vos ordres au meilleur prix des autres joueurs dans la même station et vous dit s’il faut baisser le prix, le monter ou ne pas suivre. Un point d’information explique chaque conseil.',
   'Sur ordinateur, la recherche libre de la « Carte » relie maintenant jusqu’à 8 objets à leurs lieux de stockage, au lieu de 4. Chaque objet a un numéro, repris sur la carte et dans la liste des lieux.'],look:[

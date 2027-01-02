@@ -66,7 +66,7 @@ const filters=['side','period','find','assetFind','worthFind','boxFind','boxName
 // Open orders: only those a competitor undercuts.
 let behindOnly=false
 // Ticked categories and items. Null means all, including what a later import brings.
-const picked={characters:null,state:null,category:null,itemType:null,meta:null,place:null,assetCategory:null,assetGroup:null,assetMeta:null,assetPlace:null,mapCategory:null,mapItem:null,worthCategory:null,worthGroup:null,worthMeta:null,worthPlace:null,boxCategory:null,boxKind:null,boxPlace:null,gainCategory:null,tipPlace:null,...Object.fromEntries(display.map(id=>[id,new Set(usual[id])]))}
+const picked={characters:null,state:null,category:null,itemType:null,meta:null,place:null,assetCategory:null,assetGroup:null,assetMeta:null,assetPlace:null,mapCategory:null,mapItem:null,worthCategory:null,worthGroup:null,worthMeta:null,worthPlace:null,boxCategory:null,boxKind:null,boxPlace:null,gainCategory:null,tipPlace:null,tipKind:null,...Object.fromEntries(display.map(id=>[id,new Set(usual[id])]))}
 // CCP average prices, asked when the Stocks screen opens.
 let prices=null,pricesAt=0,asking=false,assetPage=0,assetSort='value',assetDirection=-1
 // Latest executions of the summary.
@@ -87,7 +87,7 @@ function resetFilters(){
 // Back to the first page of every list.
 function firstPages(){page=assetPage=tradesPage=forecastPage=0;ranking.first();pages.first()}
 // A reset button is grey when the screen already shows its first choices.
-const shownFilters={summary:['side','period','find','category','itemType','place'],open:['side','period','find','category','itemType','place'],all:['side','period','state','find','category','itemType','place'],analysis:['side','period','category','meta','place'],ranking:['period','find','category','itemType','place'],stock:['assetFind','assetCategory','assetGroup','assetMeta','assetPlace'],map:['mapCategory','mapItem','mapFind'],gains:['gainCategory','gainFind'],tips:['tipSide','tipPlace','tipFind'],containers:['boxCategory','boxKind','boxFind','boxName','boxPlace'],valuation:['worthFind','worthCategory','worthGroup','worthMeta','worthPlace']}
+const shownFilters={summary:['side','period','find','category','itemType','place'],open:['side','period','find','category','itemType','place'],all:['side','period','state','find','category','itemType','place'],analysis:['side','period','category','meta','place'],ranking:['period','find','category','itemType','place'],stock:['assetFind','assetCategory','assetGroup','assetMeta','assetPlace'],map:['mapCategory','mapItem','mapFind'],gains:['gainCategory','gainFind'],tips:['tipSide','tipPlace','tipKind','tipFind'],containers:['boxCategory','boxKind','boxFind','boxName','boxPlace'],valuation:['worthFind','worthCategory','worthGroup','worthMeta','worthPlace']}
 function renderResets(){
  const first=firstChoice(isBrief(screen));if(isBrief(screen)&&profile&&book&&!soldToday(chosenPeople()))first.period=''
  const changed=['accounts','characters',...(shownFilters[screen]||[])].some(id=>Object.hasOwn(picked,id)?picked[id]:$(id).value!==(first[id]||''))||screen==='ranking'&&!!ranking.chosen()||screen==='open'&&behindOnly||screen==='containers'&&shelves.changed()
@@ -304,7 +304,7 @@ const placeWords=['Tous les lieux','Lieux','Aucun lieu sélectionné']
 const itemWords=['Tous les objets','Objets','Aucun objet sélectionné'],categoryWords=['Toutes les catégories','Catégories','Aucune catégorie sélectionnée']
 const metaWords=['Tous les méta-groupes','Méta-groupes','Aucun méta-groupe sélectionné']
 const peopleWords=['Tous les personnages','Personnages','Aucun personnage sélectionné'],groupWords=['Tous les types','Types','Aucun type sélectionné']
-const words={characters:peopleWords,state:['Tous les états','États','Aucun état sélectionné'],phoneWho:peopleWords,category:categoryWords,itemType:itemWords,assetCategory:categoryWords,assetGroup:groupWords,assetMeta:metaWords,meta:metaWords,place:placeWords,assetPlace:placeWords,mapCategory:categoryWords,mapItem:itemWords,worthCategory:categoryWords,worthGroup:groupWords,worthMeta:metaWords,worthPlace:placeWords,boxCategory:categoryWords,boxPlace:placeWords,gainCategory:categoryWords,blocks:['Toutes les catégories','Catégories affichées','Aucune catégorie affichée'],hubs:['Tous les lieux','Hubs affichés','Aucun hub affiché'],worthShown:['Toutes les catégories','Catégories affichées','Aucune catégorie affichée'],worthSpots:['Lieux affichés','Lieux affichés','Aucun lieu affiché'],tipPlace:placeWords,tipSpots:['Lieux affichés','Lieux affichés','Aucun lieu affiché']}
+const words={characters:peopleWords,state:['Tous les états','États','Aucun état sélectionné'],phoneWho:peopleWords,category:categoryWords,itemType:itemWords,assetCategory:categoryWords,assetGroup:groupWords,assetMeta:metaWords,meta:metaWords,place:placeWords,assetPlace:placeWords,mapCategory:categoryWords,mapItem:itemWords,worthCategory:categoryWords,worthGroup:groupWords,worthMeta:metaWords,worthPlace:placeWords,boxCategory:categoryWords,boxPlace:placeWords,gainCategory:categoryWords,blocks:['Toutes les catégories','Catégories affichées','Aucune catégorie affichée'],hubs:['Tous les lieux','Hubs affichés','Aucun hub affiché'],worthShown:['Toutes les catégories','Catégories affichées','Aucune catégorie affichée'],worthSpots:['Lieux affichés','Lieux affichés','Aucun lieu affiché'],tipPlace:placeWords,tipKind:['Tous les conseils','Conseils','Aucun conseil sélectionné'],tipSpots:['Lieux affichés','Lieux affichés','Aucun lieu affiché']}
 const lists=Object.fromEntries(Object.keys(words).map(id=>[id,[]])),everything={...lists},most=500
 // Lists where only one line can be chosen.
 const single=new Set(['mapItem'])
@@ -726,7 +726,8 @@ function renderMap(){
  // A free search, on a computer: every item whose name holds the words. Up to the number set by the administrator (eight at first), they are linked to their places on the map.
  const words=phone.device?[]:plain($('mapFind').value).split(/\s+/).filter(Boolean),hit=new Map(),fits=id=>{if(!hit.has(id))hit.set(id,words.every(w=>plain(types.get(id).name).includes(w)));return hit.get(id)}
  const rows=book.rows.filter(r=>r.mode==='stock'&&people.has(r.character)&&(one?r.type===one:!picked.mapCategory||picked.mapCategory.has(types.get(r.type).cat))&&(!words.length||fits(r.type)))
- const found=words.length?sorted([...new Set(rows.map(r=>r.type))].map(id=>types.get(id))):[]
+ // Chosen in the list, an item is linked to its places as well.
+ const found=words.length||one&&!phone.device?sorted([...new Set(rows.map(r=>r.type))].map(id=>types.get(id))):[]
  stockMap.show(rows.map(r=>assetLine(r,types,people)),one?types.get(one).name:null,!!picked.mapCategory||!!one||words.length>0,found.length&&found.length<=book.mapItems?found:null,found.length>book.mapItems?t('Objets trouvés')+' : '+count(found.length)+'. '+t('Précisez le nom : quand il reste {n} objets au plus, leurs images sont reliées à leurs lieux.').replace('{n}',count(book.mapItems)):'')
  renderResets()
 }

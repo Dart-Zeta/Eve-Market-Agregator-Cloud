@@ -95,13 +95,17 @@ function icon(path){
  const make=name=>document.createElementNS('http://www.w3.org/2000/svg',name),svg=make('svg'),line=make('path')
  svg.setAttribute('viewBox','0 0 16 16');svg.setAttribute('aria-hidden','true');line.setAttribute('d',path);svg.append(line);return svg
 }
+// A phone cannot paste in the game: no copy there, on any screen.
+const handheld=typeof matchMedia==='function'&&matchMedia('(pointer:coarse)').matches&&Math.min(screen.width,screen.height)<=600
+const sheetIcon='M5.5 5.5h8v8h-8zM3 10.5H2.5v-8h8V3',doneIcon='M3 8.5l3.2 3.2L13 4.8'
 function copyButton(name){
- const b=document.createElement('button'),sheet='M5.5 5.5h8v8h-8zM3 10.5H2.5v-8h8V3';b.type='button';b.className='copy';b.title=t('Copier le nom');b.setAttribute('aria-label',t('Copier le nom')+' : '+name);b.append(icon(sheet))
+ if(handheld)return document.createDocumentFragment()
+ const b=document.createElement('button');b.type='button';b.className='copy';b.title=t('Copier le nom');b.setAttribute('aria-label',t('Copier le nom')+' : '+name);b.append(icon(sheetIcon))
  b.onclick=async e=>{
   e.stopPropagation()
   try{await navigator.clipboard.writeText(name)}catch{$('status').className='error';$('status').textContent=t('Copie impossible dans ce navigateur.');return}
-  b.classList.add('done');b.replaceChildren(icon('M3 8.5l3.2 3.2L13 4.8'));$('said').textContent=t('Nom copié')+' : '+name
-  setTimeout(()=>{b.classList.remove('done');b.replaceChildren(icon(sheet));$('said').textContent=''},2000)
+  b.classList.add('done');b.replaceChildren(icon(doneIcon));$('said').textContent=t('Nom copié')+' : '+name
+  setTimeout(()=>{b.classList.remove('done');b.replaceChildren(icon(sheetIcon));$('said').textContent=''},2000)
  }
  return b
 }
@@ -113,21 +117,24 @@ function move(h,r){
  const n=Math.min(h.n,r.total),cost=h.n?h.v*n/h.n:0;h.n-=n;h.v=h.n?h.v-cost:0;return {n,cost}
 }
 // What CCP's market says of an item in a place, asked through the server. Kept 5 minutes: CCP does not renew it sooner.
-// items: [type, place, buy, own price or 0]. The screen is already usable meanwhile: again() draws it at each step.
+// items: [type, place, buy, own price or 0]. rank: the items on screen come first, looked at again before each group of 100. The screen is already usable meanwhile: again() draws it at each step.
 function marketReader(action){
- const market=new Map(),keyOf=x=>x.join('|'),me={reading:false,late:false,seen:x=>market.get(keyOf(x)),stop(){turn++;me.reading=false},clear(){me.stop();me.late=false;market.clear()},read}
- let turn=0
- async function read(wanted,again){
-  const mine=++turn,ask=()=>wanted.filter(x=>!(me.seen(x)?.asked>Date.now()-300000))
+ const market=new Map(),keyOf=x=>x.join('|'),me={reading:false,late:false,seen:x=>market.get(keyOf(x)),stop(){turn++;me.reading=false},clear(){me.stop();era++;me.late=false;market.clear()},read}
+ let turn=0,era=0
+ async function read(wanted,again,rank){
+  const mine=++turn,then=era,ask=()=>wanted.filter(x=>!(me.seen(x)?.asked>Date.now()-300000))
   let list=ask();me.reading=list.length>0;me.late=false;if(!list.length){again();return}
   again()
   try{
    for(let round=0,before=Infinity;list.length&&list.length<before&&round<5;round++){
     before=list.length
-    for(let n=0;n<list.length;n+=100){
-     const part=list.slice(n,n+100),answer=(await api(action,{items:part})).market
+    while(list.length){
+     if(rank)list.sort((a,b)=>rank(b)-rank(a))
+     const part=list.splice(0,100),answer=(await api(action,{items:part})).market
+     if(then!==era)return
+     part.forEach((x,i)=>{if(answer[i])market.set(keyOf(x),{...answer[i],asked:Date.now()})})
      if(mine!==turn)return
-     part.forEach((x,i)=>{if(answer[i])market.set(keyOf(x),{...answer[i],asked:Date.now()})});again()
+     again()
     }
     list=ask()
    }
@@ -138,13 +145,16 @@ function marketReader(action){
  }
  return me
 }
-// A price to type in the game: the button copies the number alone.
+// A price to type in the game: the button copies the number alone, with a point for the decimals.
 function takePrice(v){
- const b=document.createElement('button');b.type='button';b.className='secondary take';b.textContent=exact(v);b.title=t('Copier le prix');b.setAttribute('aria-label',t('Copier le prix')+' : '+exact(v))
+ const b=document.createElement(handheld?'span':'button');b.textContent=exact(v);if(handheld)return b
+ const face=()=>b.replaceChildren(exact(v),icon(sheetIcon));face();b.type='button';b.className='secondary take';b.title=t('Copier le prix');b.setAttribute('aria-label',t('Copier le prix')+' : '+exact(v))
  b.onclick=async e=>{
   e.stopPropagation()
   try{await navigator.clipboard.writeText(String(Math.round(v*100)/100))}catch{$('status').className='error';$('status').textContent=t('Copie impossible dans ce navigateur.');return}
-  b.classList.add('done');$('said').textContent=t('Copié')+' : '+exact(v);setTimeout(()=>{b.classList.remove('done');$('said').textContent=''},2000)
+  // Same width while the button says that it is done.
+  b.style.setProperty('min-width',b.offsetWidth+'px');b.classList.add('done');b.replaceChildren(t('Copié'),icon(doneIcon));$('said').textContent=t('Copié')+' : '+exact(v)
+  setTimeout(()=>{b.classList.remove('done');b.style.removeProperty('min-width');face();$('said').textContent=''},2000)
  }
  return b
 }
